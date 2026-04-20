@@ -12,9 +12,14 @@ typedef enum {
     HANDSHAKE_SWAP_MEMORIA,
     //Dsp hay que agregarle mas para el resto de checkpoints
 
-    // --- Operaciones de Memoria ---
-    LECTURA_MEMORIA,
-    ESCRITURA_MEMORIA,
+     //Operaciones de Kernel Memory (Checkpoint 2) ---
+    PEDIDO_INSTRUCCION,   
+    CREAR_PROCESO,        
+    PEDIDO_ESPACIO_LIBRE, 
+    LECTURA_MEMORIA,      
+    ESCRITURA_MEMORIA,    
+
+    // -- Generales
     RESPUESTA_OK,
     RESPUESTA_ERROR
 } op_code;
