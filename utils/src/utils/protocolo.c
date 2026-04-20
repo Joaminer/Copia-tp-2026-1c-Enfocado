@@ -31,7 +31,7 @@ int recibir_operacion(int socket_cliente) {
  */
 void enviar_mensaje(char* mensaje, int socket_cliente) {
     op_code codigo = MENSAJE;
-    //Sumamos 1 para incluir el caracter nulo "\0" (indica el fin del string)
+    
     int tamaño_mensaje = strlen(mensaje) + 1; 
     
     //Calculamos el tamaño total del paquete que vamos a enviar
@@ -83,4 +83,230 @@ void enviar_handshake_memory_stick(int socket_cliente, int tamaño_memoria) {
     send(socket_cliente, stream, tamaño_paquete, 0);
 
     free(stream);
+}
+
+
+// SERIALIZACIÓN DEL PCB
+
+
+t_buffer* pcb_serializar(t_pcb* pcb) {
+    // 1. Calculamos el tamaño exacto
+    uint32_t size = sizeof(uint32_t) * 2 + sizeof(t_estado) + sizeof(uint32_t) * 4;
+    
+    // 2. Creamos el buffer con nuestra función
+    t_buffer* buffer = buffer_create(size);
+
+    // 3. Agregamos los datos limpiamente
+    buffer_add_uint32(buffer, pcb->pid);
+    buffer_add_uint32(buffer, pcb->program_counter);
+    buffer_add(buffer, &(pcb->estado_actual), sizeof(t_estado)); // estado es un enum, usamos el genérico
+    buffer_add_uint32(buffer, pcb->registros_cpu.AX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.BX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.CX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.DX);
+
+    return buffer;
+}
+
+t_pcb* pcb_deserializar(t_buffer* buffer) {
+    t_pcb* pcb = malloc(sizeof(t_pcb));
+    buffer->offset = 0; // Reiniciamos el offset para leer desde el principio
+
+    pcb->pid = buffer_read_uint32(buffer);
+    pcb->program_counter = buffer_read_uint32(buffer);
+    buffer_read(buffer, &(pcb->estado_actual), sizeof(t_estado));
+    pcb->registros_cpu.AX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.BX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.CX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.DX = buffer_read_uint32(buffer);
+
+    return pcb;
+}
+
+
+
+//  FUNCIONES DE ABSTRACCIÓN DE BUFFER (Caja de Herramientas)
+
+
+t_buffer* buffer_create(uint32_t size) {
+    t_buffer* buffer = malloc(sizeof(t_buffer));
+    buffer->size = size;
+    buffer->offset = 0;
+    buffer->stream = malloc(size);
+    return buffer;
+}
+
+void buffer_destroy(t_buffer* buffer) {
+    free(buffer->stream);
+    free(buffer);
+}
+
+// Para empaquetar (Escribir en el buffer)
+void buffer_add(t_buffer* buffer, void* data, uint32_t size) {
+    memcpy(buffer->stream + buffer->offset, data, size);
+    buffer->offset += size;
+}
+
+void buffer_add_uint32(t_buffer* buffer, uint32_t data) {
+    buffer_add(buffer, &data, sizeof(uint32_t));
+}
+
+// Para desempaquetar (Leer del buffer)
+void buffer_read(t_buffer* buffer, void* data, uint32_t size) {
+    memcpy(data, buffer->stream + buffer->offset, size);
+    buffer->offset += size;
+}
+
+uint32_t buffer_read_uint32(t_buffer* buffer) {
+    uint32_t data;
+    buffer_read(buffer, &data, sizeof(uint32_t));
+    return data;
+}
+
+void enviar_pcb(int socket, t_pcb* pcb, op_code codigo_operacion) {
+    // 1. Creamos el paquete y le asignamos el buffer serializado
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = codigo_operacion;
+    paquete->buffer = pcb_serializar(pcb);
+
+    // 2. Armamos el stream final a enviar 
+    int bytes_a_enviar = paquete->buffer->size + sizeof(op_code) + sizeof(uint32_t); 
+    void* a_enviar = malloc(bytes_a_enviar); 
+    int offset = 0; 
+
+    memcpy(a_enviar + offset, &(paquete->codigo_operacion), sizeof(op_code)); 
+    offset += sizeof(op_code); 
+    memcpy(a_enviar + offset, &(paquete->buffer->size), sizeof(uint32_t)); 
+    offset += sizeof(uint32_t); 
+    memcpy(a_enviar + offset, paquete->buffer->stream, paquete->buffer->size); 
+
+    // 3. Enviamos 
+    send(socket, a_enviar, bytes_a_enviar, 0); 
+
+    // 4. Limpiamos memoria 
+    free(a_enviar); 
+    buffer_destroy(paquete->buffer); // Usamos nuestra función destructora
+    free(paquete); 
+}
+
+/**
+ * @brief Se llama DESPUÉS de haber leído el código de operación con recibir_operacion().
+ * Recibe el tamaño del buffer, luego el stream de datos, y lo deserializa.
+ */
+t_pcb* recibir_pcb(int socket) {
+    uint32_t size;
+    
+  
+    // Usamos MSG_WAITALL para asegurarnos de que lleguen los 4 bytes completos del uint32_t
+    if (recv(socket, &size, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+        // hubo un error o el cliente se desconectó a la mitad
+        return NULL; 
+    }
+
+    // Creamos un buffer temporal 
+    t_buffer* buffer = buffer_create(size);
+
+
+    if (recv(socket, buffer->stream, size, MSG_WAITALL) <= 0) {
+        buffer_destroy(buffer);
+        return NULL; 
+    }
+
+    //  Transformamos el buffer
+    t_pcb* pcb = pcb_deserializar(buffer);
+
+
+    buffer_destroy(buffer);
+
+    return pcb;
+}
+
+// --- FUNCIONES PARA TEXTOS VARIABLES ---
+
+/**
+ * Agrega un string al buffer. Automáticamente guarda la longitud primero.
+ */
+void buffer_add_string(t_buffer* buffer, uint32_t length, char* string) {
+    // Primero guardamos el int con el tamaño
+    buffer_add_uint32(buffer, length);
+    // Después guardamos el texto en sí
+    buffer_add(buffer, string, length);
+}
+
+
+char* buffer_read_string(t_buffer* buffer, uint32_t* length) {
+    // Primero leemos cuánto mide el texto
+    *length = buffer_read_uint32(buffer);
+    
+    // Reservamos la memoria 
+    char* string = malloc(*length);
+    
+    // Leemos los caracteres
+    buffer_read(buffer, string, *length);
+    
+    return string;
+}
+
+
+// ENVÍO Y RECEPCIÓN DE INSTRUCCIONES VARIABLES
+
+
+//   La usa Kernel Memory para mandarle la instrucción a la CPU
+
+void enviar_instruccion(int socket, char* instruccion) {
+    
+    uint32_t longitud = strlen(instruccion) + 1;
+    
+    //  Armamos el paquete
+    t_paquete* paquete = malloc(sizeof(t_paquete));
+    paquete->codigo_operacion = INSTRUCCION;
+    
+    
+    paquete->buffer = buffer_create(sizeof(uint32_t) + longitud);
+    
+ 
+    buffer_add_string(paquete->buffer, longitud, instruccion);
+    
+   
+    int bytes_a_enviar = paquete->buffer->size + sizeof(op_code) + sizeof(uint32_t);
+    void* a_enviar = malloc(bytes_a_enviar);
+    int offset = 0;
+
+    memcpy(a_enviar + offset, &(paquete->codigo_operacion), sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(a_enviar + offset, &(paquete->buffer->size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(a_enviar + offset, paquete->buffer->stream, paquete->buffer->size);
+
+    send(socket, a_enviar, bytes_a_enviar, 0);
+
+    //  Limpiamos todo
+    free(a_enviar);
+    buffer_destroy(paquete->buffer);
+    free(paquete);
+}
+
+/**
+ * La usa la CPU después de leer el OP_CODE, para extraer el texto.
+ */
+char* recibir_instruccion(int socket) {
+    uint32_t size;
+    
+    // 1. Recibimos el tamaño del payload
+    if (recv(socket, &size, sizeof(uint32_t), MSG_WAITALL) <= 0) return NULL;
+
+    // 2. Recibimos el buffer entero
+    t_buffer* buffer = buffer_create(size);
+    if (recv(socket, buffer->stream, size, MSG_WAITALL) <= 0) {
+        buffer_destroy(buffer);
+        return NULL;
+    }
+
+    // 3. Extraemos el string (nuestra función se encarga del malloc internamente)
+    uint32_t longitud_string;
+    char* instruccion = buffer_read_string(buffer, &longitud_string);
+
+    buffer_destroy(buffer);
+    
+    return instruccion;
 }
