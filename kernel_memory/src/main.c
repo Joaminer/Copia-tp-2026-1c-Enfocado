@@ -22,6 +22,12 @@ void* manejar_cliente_memoria(void* arg) {
         switch (codigo_operacion) {
             case HANDSHAKE_CPU_MEMORIA:
                 log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
+                
+                //  TEST DE INSTRUCCIÓN 
+                log_info(logger, "Enviando ráfaga de instrucciones...");
+                enviar_instruccion(socket_cliente, "SET AX 10");
+                enviar_instruccion(socket_cliente, "SUM AX BX");
+                enviar_instruccion(socket_cliente, "EXIT");
                 break;
             case HANDSHAKE_MS_MEMORIA:
                 log_info(logger, "¡Se conectó un Memory Stick!");
@@ -64,7 +70,12 @@ int main(int argc, char* argv[]) {
 
     // 3. Levantamos el server pasándole NULL a la IP para que escuche en todas las interfaces locales
     int servidor = iniciar_servidor(NULL, puerto_escucha, logger);
-
+    if (servidor == -1) {
+        log_error(logger, "Fallo al iniciar el servidor (¿Puerto ocupado?). Cerrando módulo.");
+        config_destroy(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
     // 4. Usamos el nuevo cerebro de memoria
     atender_clientes_multihilo(servidor, logger, manejar_cliente_memoria);
 

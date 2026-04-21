@@ -27,6 +27,23 @@ void* manejar_cliente_scheduler(void* arg) {
                     log_info(logger, "Es la CPU con ID: %d", id_cpu_recibido);
                 }
                 break;
+            
+            //  TEST RECIBIR PCB 
+            case PCB_DISPATCH:
+                t_pcb* pcb_recibido = recibir_pcb(socket_cliente);
+                if(pcb_recibido != NULL) {
+                    log_info(logger, "Scheduler recibió PCB. AX original: %d", pcb_recibido->registros_cpu.AX);
+                    
+                    // Lo modificamos simulando que el Scheduler hizo algo
+                    pcb_recibido->registros_cpu.AX = 9999; 
+                    pcb_recibido->estado_actual = READY;
+                    
+                    log_info(logger, "Devolviendo PCB modificado a la CPU...");
+                    enviar_pcb(socket_cliente, pcb_recibido, PCB_DISPATCH);
+                    
+                    free(pcb_recibido); 
+                }
+                break;
             case HANDSHAKE_IO_KERNEL:
                 log_info(logger, "¡Se conectó una Interfaz de Entrada/Salida (IO)!");
                 break;
@@ -56,7 +73,12 @@ int main(int argc, char *argv[]) {
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
     int servidor = iniciar_servidor(NULL, puerto_escucha, logger);
-
+    if (servidor == -1) {
+        log_error(logger, "Fallo al iniciar el servidor (¿Puerto ocupado?). Cerrando módulo.");
+        config_destroy(config);
+        log_destroy(logger);
+        return EXIT_FAILURE;
+    }
     // Usamos el nuevo cerebro del scheduler
     atender_clientes_multihilo(servidor, logger, manejar_cliente_scheduler);
 

@@ -109,11 +109,12 @@ int main(int argc, char* argv[]) {
     // --- PASO 3: Sockets (Actuar como Servidor para las CPUs) ---
     int socket_servidor = iniciar_servidor(NULL, puerto_escucha, logger);
     if (socket_servidor == -1) {
-        free(memoria_fisica);
+        log_error(logger, "Fallo al iniciar el servidor (¿Puerto ocupado?). Cerrando módulo.");
         config_destroy(config);
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+    
 
     log_info(logger, "Memory Stick listo escuchando a las CPUs en el puerto %s", puerto_escucha);
 

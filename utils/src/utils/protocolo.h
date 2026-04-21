@@ -12,7 +12,7 @@ int recibir_operacion(int socket_cliente);
 void enviar_mensaje(char* mensaje, int socket_cliente);
 void enviar_handshake_memory_stick(int socket_cliente, int tamaño_memoria);
 
-lhj
+
 //  FUNCIONES DE ABSTRACCIÓN DE BUFFER
 
 t_buffer* buffer_create(uint32_t size);
