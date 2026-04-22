@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
     char* path_config = argv[1];
     int id_cpu = atoi(argv[2]); // Convertimos el ID a número
 
-    // Armamos un nombre de log dinámico para no pisar los logs si abren varias CPUs
+    // Armamos un nombre de log dinámico para no pisar los logs si abren varias CPUs2
     char log_name[30];
     sprintf(log_name, "cpu_%d.log", id_cpu);
     
