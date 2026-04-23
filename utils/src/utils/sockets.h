@@ -15,6 +15,27 @@ typedef struct {
     int socket_cliente;
     t_log* logger;
 } t_args_cliente;
+typedef struct {
+    t_log *logger;
+    t_config *config;
+    char *puerto_escucha;
+
+
+    t_informacion_planificador *info_planificacion;  
+} t_kernel_info_inicial;
+
+
+
+
+typedef struct 
+{
+    int quantum;
+    char *algoritmo;
+    char *path_inicial;
+    int socket_cliente_kernel_memory;
+    //todos los recursos que usaran los planificadores
+}t_informacion_planificador;
+
 
 //Funciones para el Server (Kernel Memory, Kernel Scheduler)
 int iniciar_servidor(char* ip, char* puerto, t_log* logger);

@@ -189,6 +189,47 @@ void enviar_pcb(int socket, t_pcb* pcb, op_code codigo_operacion) {
     free(paquete); 
 }
 
+
+void enviar_solicitud_creacion(int socket, uint32_t pid, char *path) {
+    // 1. Creamos el buffer para el stream (el contenido del paquete)
+    t_buffer* buffer = malloc(sizeof(t_buffer));
+    
+    // Calculamos el tamaño necesario: PID (4 bytes) + Tam Path (4 bytes) + Path (N bytes)
+    uint32_t tam_path = strlen(path) + 1; // +1 por el '\0'
+    buffer->size = sizeof(uint32_t) + sizeof(uint32_t) + tam_path;
+    buffer->stream = malloc(buffer->size);
+    
+    // Serializamos (metemos los datos en el stream)
+    int offset = 0;
+    memcpy(buffer->stream + offset, &pid, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(buffer->stream + offset, &tam_path, sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(buffer->stream + offset, path, tam_path);
+
+    // 2. Armamos el paquete final para enviar
+    // Estructura: [OP_CODE] [TAM_BUFFER] [STREAM]
+    int bytes_totales = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
+    void* a_enviar = malloc(bytes_totales);
+    
+    int offset_paquete = 0;
+    op_code codigo = INIT_PROC; 
+    
+    memcpy(a_enviar + offset_paquete, &codigo, sizeof(op_code));
+    offset_paquete += sizeof(op_code);
+    memcpy(a_enviar + offset_paquete, &(buffer->size), sizeof(uint32_t));
+    offset_paquete += sizeof(uint32_t);
+    memcpy(a_enviar + offset_paquete, buffer->stream, buffer->size);
+
+    // 3. Enviamos por el socket
+    send(socket, a_enviar, bytes_totales, 0);
+
+    // 4. Limpiamos absolutamente todo
+    free(a_enviar);
+    free(buffer->stream);
+    free(buffer);
+}
+
 /**
  * @brief Se llama DESPUÉS de haber leído el código de operación con recibir_operacion().
  * Recibe el tamaño del buffer, luego el stream de datos, y lo deserializa.
