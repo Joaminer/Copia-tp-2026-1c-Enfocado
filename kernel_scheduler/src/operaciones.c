@@ -105,13 +105,13 @@ void *manejar_cliente_scheduler(void *arg)
                         break;
                 }
 
-                // 4. ¡LA REGLA DE ORO DEL CORTO PLAZO!
-                // Sin importar si el proceso terminó, se bloqueó, o se le acabó el tiempo...
-                // ¡La CPU AHORA ESTÁ LIBRE! Despertamos al Corto Plazo para que mande el siguiente.
+                
+                // Sin importar si el proceso terminó, se bloqueó, o se le acabó el tiempo
+                // La CPU AHORA ESTÁ LIBRE Despertamos al Corto Plazo para que mande el siguiente.
                 sem_post(&(contexto->sem_cpu_libre));
             }
             break;
-        // --- LA CPU SE CONECTA POR DISPATCH ---
+        //  LA CPU SE CONECTA POR DISPATCH 
         case HANDSHAKE_CPU_DISPATCH:
             log_info(logger, "¡Se conectó la CPU al puerto de Dispatch!");
             contexto->socket_cpu_dispatch = socket_cliente;
