@@ -20,20 +20,20 @@ int main(int argc, char *argv[])
     pthread_t hilo_planificador_largo, hilo_planificador_corto, hilo_planificador_mediano;
     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, ctx->info_planificacion);
 
-    pthread_create(&hilo_planificador, NULL, planificador_mediano_plazo, ctx->info_planificacion);
+    //pthread_create(&hilo_planificador, NULL, planificador_mediano_plazo, ctx->info_planificacion); -- A desarrollar --
 
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 
 
     // Usamos el nuevo cerebro del scheduler
-    atender_clientes_multihilo(servidor, kernel_context->logger, manejar_cliente_scheduler);
+    atender_clientes_multihilo(servidor, ctx->logger, manejar_cliente_scheduler);
 
     pthread_join(hilo_planificador_corto);
     pthread_join(hilo_planificador_largo);
 
-    config_destroy(kernel_context->config);
-    log_destroy(kernel_context->logger);
-    free(kernel_context);
+    config_destroy(ctx->config);
+    log_destroy(ctx->logger);
+    free(ctx);
 
     return 0;
 }

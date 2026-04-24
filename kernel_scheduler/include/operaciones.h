@@ -36,9 +36,31 @@ typedef struct
     int socket_cliente_kernel_memory;
     //todos los recursos que usaran los planificadores
     t_queue ready;
+    sem_t sem_multiprogramacion;
 }t_informacion_planificador;
 
+typedef struct 
+{
+    int quantum;
+    char *algoritmo;
+    char *path_inicial;
+    int socket_cliente_kernel_memory;
+    
+    // --- COLAS ---
+    t_queue* cola_new;
+    t_queue* cola_ready;
+    t_queue* cola_exit;
 
+    // --- MUTEX (Uno por cola) ---
+    pthread_mutex_t m_cola_new;
+    pthread_mutex_t m_cola_ready;
+    pthread_mutex_t m_cola_exit;
+
+    // --- SEMÁFOROS ---
+    sem_t sem_procesos_new;       // Avisa que hay procesos esperando en NEW
+    sem_t sem_procesos_ready;     // Avisa al Corto Plazo que hay trabajo
+    sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
+} t_informacion_planificador;
 
 //obviamenteeee hay que hacerlo mas particionado , pero funciona por ahora
 void* manejar_cliente_scheduler(void* arg);

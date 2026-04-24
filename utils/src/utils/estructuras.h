@@ -48,28 +48,19 @@ typedef struct
 } t_registros;
 
 // 3.bloque de control (PCB)
-typedef struct
-{
+typedef struct {
     uint32_t pid;
     uint32_t program_counter;
     t_estado estado_actual;
     t_registros registros_cpu;
-} t_pcb;
-typedef struct
-{
-    uint32_t pid;
-    uint32_t prioridad; // Lo necesito para el multicolas
-    t_estado estado_actual;
-    char *path_script; // creo que es necesario, para mandarlo al kernel_memory y pueda saber de donde conseguir la informacion
-                       // tiene sentido, la labor del kernel_memory es de gestionar digamos la informacion
-                       // si la abro en el planificador, viola su rol
-
+    
+    // --- AGREGADOS PARA EL SCHEDULER ---
+    uint32_t prioridad; 
     uint32_t quantum;
-    t_registros registros_cpu;
-    t_list *recursos_asignados;
-    int socket_cpu; // de esta forma sabre donde esta ejecutando dicho proceso , en que cpu esta.
-} t_pcb_v2;
-
+    char* path_script;         // (No se manda a la CPU, solo se usa local)
+    t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
+    int socket_cpu;            // (No se manda a la CPU, solo se usa local)
+} t_pcb;
 typedef struct
 {
     uint32_t size;   // Tamaño del payload
