@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <sys/socket.h> // Necesario para MSG_DONTWAIT
 
 // Incluimos biblioteca compartida
 #include "utils/sockets.h"
@@ -9,20 +10,16 @@
 #include "utils/estructuras.h"
 
 int main(int argc, char* argv[]) {
-    // Validamos que nos pasen la config y el ID de la CPU
     if (argc < 3) {
         printf("Uso: ./bin/cpu [Archivo Config] [Identificador]\n");
         return EXIT_FAILURE;
     }
 
     char* path_config = argv[1];
-    int id_cpu = atoi(argv[2]); // Convertimos el ID a número
+    int id_cpu = atoi(argv[2]); 
 
-    // Armamos un nombre de log dinámico para no pisar los logs si abren varias CPUs2
     char log_name[30];
     sprintf(log_name, "cpu_%d.log", id_cpu);
-    
-    // Nivel de log a INFO como pide el enunciado
     t_log* logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
     t_config* config = config_create(path_config);
 
@@ -32,79 +29,101 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // Leemos las IPs y Puertos de los módulos a los que nos tenemos que conectar
     char* ip_kernel_scheduler = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
     char* puerto_kernel_scheduler = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
-    
     char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
     char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
 
-    //  1. CONEXIÓN AL KERNEL SCHEDULER 
-    int conexion_scheduler = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
-    if (conexion_scheduler != -1) {
-        log_info(logger, "Conectado exitosamente al Kernel Scheduler");
-       enviar_codigo_operacion(conexion_scheduler, HANDSHAKE_CPU_KERNEL);
-        send(conexion_scheduler, &id_cpu, sizeof(int), 0);
-
-        //  TEST SERIALIZACIÓN DE PCB 
-        // PCB de mentira
-        t_pcb* pcb_prueba = malloc(sizeof(t_pcb));
-        pcb_prueba->pid = 42;
-        pcb_prueba->program_counter = 15;
-        pcb_prueba->estado_actual = EXEC;
-        pcb_prueba->registros_cpu.AX = 100;
-        pcb_prueba->registros_cpu.BX = 200;
-        pcb_prueba->registros_cpu.CX = 300;
-        pcb_prueba->registros_cpu.DX = 400;
-
-        log_info(logger, "Enviando PCB de prueba al Scheduler (PID: %d)", pcb_prueba->pid);
-        
-        
-        enviar_pcb(conexion_scheduler, pcb_prueba, PCB_DISPATCH);
-        
-        free(pcb_prueba); // Liberamos la memoria local
-        int op = recibir_operacion(conexion_scheduler);
-        if (op == PCB_DISPATCH) {
-            t_pcb* pcb_rebotado = recibir_pcb(conexion_scheduler);
-            log_info(logger, "CPU recibió el rebote. Nuevo AX: %d (Debería ser 9999)", pcb_rebotado->registros_cpu.AX);
-            free(pcb_rebotado);
-        }
+    // --- 1. CONEXIÓN AL KERNEL SCHEDULER (DISPATCH) ---
+    int conexion_dispatch = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
+    if (conexion_dispatch != -1) {
+        log_info(logger, "Conectado al Scheduler (Puerto Dispatch)");
+        enviar_codigo_operacion(conexion_dispatch, HANDSHAKE_CPU_DISPATCH);
+        send(conexion_dispatch, &id_cpu, sizeof(int), 0);
     } else {
-        log_error(logger, "Fallo al conectar con Kernel Scheduler...");
+        log_error(logger, "Fallo al conectar Dispatch con Scheduler");
+        return EXIT_FAILURE;
     }
 
+    // --- 2. CONEXIÓN AL KERNEL SCHEDULER (INTERRUPT) ---
+    int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
+    if (conexion_interrupt != -1) {
+        log_info(logger, "Conectado al Scheduler (Puerto Interrupt)");
+        enviar_codigo_operacion(conexion_interrupt, HANDSHAKE_CPU_INTERRUPT);
+        send(conexion_interrupt, &id_cpu, sizeof(int), 0);
+    } else {
+        log_error(logger, "Fallo al conectar Interrupt con Scheduler");
+        return EXIT_FAILURE;
+    }
 
-    //  2. CONEXIÓN AL KERNEL MEMORY 
+    // --- 3. CONEXIÓN AL KERNEL MEMORY ---
     int conexion_memoria = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_memoria != -1) {
         log_info(logger, "Conectado exitosamente al Kernel Memory");
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
-
-        // - TEST RECIBIR INSTRUCCIÓN -
-        // Rafaga de instrucciones
-        for(int i = 0; i < 3; i++) {
-            int op_memoria = recibir_operacion(conexion_memoria);
-            if (op_memoria == INSTRUCCION) {
-                char* inst = recibir_instruccion(conexion_memoria);
-                log_info(logger, "Instrucción %d recibida: %s", i+1, inst);
-                free(inst);
-            }
-        }
-
     } else {
         log_error(logger, "Fallo al conectar con Kernel Memory...");
+        return EXIT_FAILURE;
     }
 
-    //  3. CONEXIÓN A MEMORY STICK(s) 
-    // (Falta definir cómo se descubren
+    // ===============================================================
+    //            EL MOTOR DE LA CPU (CICLO DE EJECUCIÓN)
+    // ===============================================================
 
-    // Para evitar que el programa se cierre de golpe y cierre los sockets en esta prueba:
-    printf("Presione ENTER para desconectar la CPU y cerrar el programa...\n");
-    getchar();
+    while (1) { 
+        log_info(logger, "Esperando que el Scheduler me mande un PCB...");
+        int operacion = recibir_operacion(conexion_dispatch);
+        
+        if (operacion == PCB_DISPATCH) {
+            t_pcb* pcb_actual = recibir_pcb(conexion_dispatch);
+            if(pcb_actual == NULL) break; // Si se desconecta el scheduler, salimos
 
-    // Limpieza general
-    if(conexion_scheduler != -1) liberar_conexion(conexion_scheduler);
+            log_info(logger, "¡Llegó el PID %d! Iniciando ejecución...", pcb_actual->pid);
+
+            int seguir_ejecutando = 1;
+
+            while (seguir_ejecutando) { 
+                
+                //  FETCH 
+                // TODO: Mandar PC a memoria y recibir la instrucción.
+                pcb_actual->program_counter++;
+
+                //  DECODE 
+                // TODO: Separar instrucción y parámetros.
+
+                //  EXECUTE 
+                // TODO: Ejecutar la instrucción sobre pcb_actual->registros_cpu.
+                // IMPORTANTE: Si es EXIT, poné seguir_ejecutando = 0 y cambiá el estado.
+
+
+                //  CHECK INTERRUPT 
+                // Leemos el puerto de interrupciones sin quedarnos trabados (MSG_DONTWAIT)
+                op_code codigo_interrupcion;
+                int bytes_leidos = recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT);
+                
+                if (bytes_leidos > 0 && codigo_interrupcion == INTERRUPCION_QUANTUM) {
+                    log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
+                    
+                    pcb_actual->estado_actual = READY; 
+                    seguir_ejecutando = 0; 
+                }
+            }
+
+            //  DEVOLVER EL PCB AL SCHEDULER 
+            log_info(logger, "Devolviendo el PCB %d al Scheduler...", pcb_actual->pid);
+            enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH); 
+            
+            free(pcb_actual); 
+        } else if (operacion == -1) {
+            log_error(logger, "El Kernel Scheduler se desconectó.");
+            break;
+        }
+    }
+
+    //  LIMPIEZA 
+    if(conexion_dispatch != -1) liberar_conexion(conexion_dispatch);
+    if(conexion_interrupt != -1) liberar_conexion(conexion_interrupt);
     if(conexion_memoria != -1) liberar_conexion(conexion_memoria);
     log_destroy(logger);
     config_destroy(config);

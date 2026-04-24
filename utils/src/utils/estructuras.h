@@ -8,7 +8,6 @@ typedef enum
     MENSAJE,
     HANDSHAKE_KERNEL_MEMORIA,
     HANDSHAKE_CPU_MEMORIA,
-    HANDSHAKE_CPU_KERNEL,
     HANDSHAKE_IO_KERNEL,
     HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
@@ -16,6 +15,14 @@ typedef enum
     ESCRITURA_MEMORIA,
     RESPUESTA_OK,
     RESPUESTA_ERROR,
+
+    // HANDSHAKE_CPU_KERNEL por estos dos:
+    HANDSHAKE_CPU_DISPATCH,
+    HANDSHAKE_CPU_INTERRUPT,
+    
+    //código que le vamos a mandar a cpu cuando se le acabe el tiempo
+    INTERRUPCION_QUANTUM,
+
     // --- NUEVAS OPERACIONES CP2 ---
     PCB_DISPATCH,  // Para mandar el PCB del Scheduler a la CPU
     PCB_INTERRUPT, // Para devolver el PCB por interrupción

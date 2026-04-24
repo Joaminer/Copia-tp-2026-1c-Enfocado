@@ -46,6 +46,11 @@ typedef struct
     char *path_inicial;
     int socket_cliente_kernel_memory;
     
+   
+    int socket_cpu_dispatch;
+    int socket_cpu_interrupt;     // <-- NUEVO: Para saber por dónde mandarle a la CPU
+    sem_t sem_cpu_libre; // <-- NUEVO: Para saber si la CPU está trabajando 
+
     // --- COLAS ---
     t_queue* cola_new;
     t_queue* cola_ready;
