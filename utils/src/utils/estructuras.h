@@ -3,26 +3,39 @@
 
 #include <stdint.h> // Para usar uint32_t y tamaños exactos
 
-typedef enum {
+typedef enum
+{
     MENSAJE,
     HANDSHAKE_KERNEL_MEMORIA,
     HANDSHAKE_CPU_MEMORIA,
-    HANDSHAKE_CPU_KERNEL,
     HANDSHAKE_IO_KERNEL,
-    HANDSHAKE_MS_MEMORIA, 
+    HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
     LECTURA_MEMORIA,
     ESCRITURA_MEMORIA,
     RESPUESTA_OK,
     RESPUESTA_ERROR,
+
+    // HANDSHAKE_CPU_KERNEL por estos dos:
+    HANDSHAKE_CPU_DISPATCH,
+    HANDSHAKE_CPU_INTERRUPT,
+    
+    //código que le vamos a mandar a cpu cuando se le acabe el tiempo
+    INTERRUPCION_QUANTUM,
+
     // --- NUEVAS OPERACIONES CP2 ---
-    PCB_DISPATCH,       // Para mandar el PCB del Scheduler a la CPU
-    PCB_INTERRUPT,      // Para devolver el PCB por interrupción
-    INSTRUCCION         // Para pedir/recibir instrucciones de texto
+    PCB_DISPATCH,  // Para mandar el PCB del Scheduler a la CPU
+    PCB_INTERRUPT, // Para devolver el PCB por interrupción
+    INSTRUCCION,    // Para pedir/recibir instrucciones de texto
+    INIT_PROC,
+
+    //IO
+    IO_SYSCALL,
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
-typedef enum {
+typedef enum
+{
     NEW,
     READY,
     EXEC,
@@ -33,11 +46,15 @@ typedef enum {
 } t_estado;
 
 // 2. Definimos los registros de la CPU
-typedef struct {
-    uint32_t AX; 
+typedef struct
+{
+    uint32_t AX;
     uint32_t BX;
     uint32_t CX;
     uint32_t DX;
+
+    //tabla segmentos
+    //pc
 } t_registros;
 
 // 3.bloque de control (PCB)
@@ -46,16 +63,25 @@ typedef struct {
     uint32_t program_counter;
     t_estado estado_actual;
     t_registros registros_cpu;
+    
+    // --- AGREGADOS PARA EL SCHEDULER ---
+    uint32_t prioridad; 
+    uint32_t quantum;
+    char* path_script;         // (No se manda a la CPU, solo se usa local)
+    t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
+    int socket_cpu;            // (No se manda a la CPU, solo se usa local)
 } t_pcb;
-
-typedef struct {
-    uint32_t size;   // Tamaño del payload 
-    uint32_t offset; // Desplazamiento dentro del payload 
-    void* stream;    // Payload 
+typedef struct
+{
+    uint32_t size;   // Tamaño del payload
+    uint32_t offset; // Desplazamiento dentro del payload
+    void *stream;    // Payload
 } t_buffer;
 
-typedef struct {
-    op_code codigo_operacion; 
-    t_buffer* buffer; 
+typedef struct
+{
+    op_code codigo_operacion;
+    t_buffer *buffer;
 } t_paquete;
+
 #endif
