@@ -2,7 +2,7 @@
 #define ESTRUCTURAS_H_
 
 #include <stdint.h> // Para usar uint32_t y tamaños exactos
-
+#include <commons/collections/list.h>
 typedef enum
 {
     MENSAJE,
@@ -93,7 +93,7 @@ typedef struct
 } t_paquete;
 
 typedef struct {
-    uint32_t dir_logica;
+    uint32_t direccion_fisica;
     uint32_t tamanio;
-} t_memory_access;
+} t_acceso_memoria;
 #endif

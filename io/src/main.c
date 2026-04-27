@@ -156,444 +156,132 @@ int main(int argc, char* argv[]) {
     cleanup_module();
     return EXIT_SUCCESS;
 }
-./testear_todo.sh
+utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
 ========================================
 🔨 COMPILANDO MÓDULOS...
 ========================================
 --> Limpiando y compilando utils...
-In file included from src/utils/protocolo.h:4,
-                 from src/utils/protocolo.c:1:
-src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from src/utils/protocolo.h:5,
-                 from src/utils/protocolo.c:1:
-src/utils/estructuras.h:79:5: error: unknown type name ‘t_list’
-   79 |     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-      |     ^~~~~~
-In file included from src/utils/protocolo.c:1:
-src/utils/protocolo.h:46:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   46 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.h:47:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   47 | t_list* buffer_read_access_list(t_buffer* buffer);
-      | ^~~~~~
-      | va_list
-src/utils/protocolo.h:50:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   50 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size);
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.h:51:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   51 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-src/utils/protocolo.c:385:56: error: unknown type name ‘t_acceso_memoria’
-  385 | static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
-      |                                                        ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:390:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  390 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.c:400:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  400 | t_list* buffer_read_access_list(t_buffer* buffer) {
-      | ^~~~~~
-      | va_list
+src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  394 |     for(int i = 0; i < count; i++) {
+      |                      ^
 src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:402:5: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  402 |     t_list* list = list_create();
-      |     ^~~~~~
-      |     va_list
-src/utils/protocolo.c:402:20: warning: implicit declaration of function ‘list_create’; did you mean ‘log_create’? [-Wimplicit-function-declaration]
-  402 |     t_list* list = list_create();
-      |                    ^~~~~~~~~~~
-      |                    log_create
-src/utils/protocolo.c:402:20: warning: initialization of ‘int *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
 src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
   404 |     for(int i = 0; i < count; i++) {
       |                      ^
-src/utils/protocolo.c:405:9: error: unknown type name ‘t_acceso_memoria’
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |         ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: error: ‘t_acceso_memoria’ undeclared (first use in this function)
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |                                                  ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/protocolo.c:406:15: error: request for member ‘direccion_fisica’ in something not a structure or union
-  406 |         access->direccion_fisica = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:407:15: error: request for member ‘tamanio’ in something not a structure or union
-  407 |         access->tamanio = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:408:9: warning: implicit declaration of function ‘list_add’ [-Wimplicit-function-declaration]
-  408 |         list_add(list, access);
-      |         ^~~~~~~~
-src/utils/protocolo.c: At top level:
-src/utils/protocolo.c:414:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  414 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.c:440:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  440 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-make: *** [Makefile:28: obj/protocolo.o] Error 1
+src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
+   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~
+src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
+src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |             ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |                                                  ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
+src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
+  150 |             args->socket_cliente = socket_cliente;
+      |                 ^~
+src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
+  151 |             args->logger = logger;
+      |                 ^~
+make: *** [Makefile:28: obj/sockets.o] Error 1
 --> Limpiando y compilando kernel_memory...
-In file included from src/utils/protocolo.h:4,
-                 from src/utils/protocolo.c:1:
-src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from src/utils/protocolo.h:5,
-                 from src/utils/protocolo.c:1:
-src/utils/estructuras.h:79:5: error: unknown type name ‘t_list’
-   79 |     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-      |     ^~~~~~
-In file included from src/utils/protocolo.c:1:
-src/utils/protocolo.h:46:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   46 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.h:47:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   47 | t_list* buffer_read_access_list(t_buffer* buffer);
-      | ^~~~~~
-      | va_list
-src/utils/protocolo.h:50:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   50 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size);
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.h:51:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   51 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-src/utils/protocolo.c:385:56: error: unknown type name ‘t_acceso_memoria’
-  385 | static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
-      |                                                        ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:390:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  390 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.c:400:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  400 | t_list* buffer_read_access_list(t_buffer* buffer) {
-      | ^~~~~~
-      | va_list
+src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  394 |     for(int i = 0; i < count; i++) {
+      |                      ^
 src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:402:5: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  402 |     t_list* list = list_create();
-      |     ^~~~~~
-      |     va_list
-src/utils/protocolo.c:402:20: warning: implicit declaration of function ‘list_create’; did you mean ‘log_create’? [-Wimplicit-function-declaration]
-  402 |     t_list* list = list_create();
-      |                    ^~~~~~~~~~~
-      |                    log_create
-src/utils/protocolo.c:402:20: warning: initialization of ‘int *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
 src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
   404 |     for(int i = 0; i < count; i++) {
       |                      ^
-src/utils/protocolo.c:405:9: error: unknown type name ‘t_acceso_memoria’
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |         ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: error: ‘t_acceso_memoria’ undeclared (first use in this function)
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |                                                  ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/protocolo.c:406:15: error: request for member ‘direccion_fisica’ in something not a structure or union
-  406 |         access->direccion_fisica = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:407:15: error: request for member ‘tamanio’ in something not a structure or union
-  407 |         access->tamanio = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:408:9: warning: implicit declaration of function ‘list_add’ [-Wimplicit-function-declaration]
-  408 |         list_add(list, access);
-      |         ^~~~~~~~
-src/utils/protocolo.c: At top level:
-src/utils/protocolo.c:414:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  414 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.c:440:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  440 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-make[1]: *** [Makefile:28: obj/protocolo.o] Error 1
+src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
+   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~
+src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
+src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |             ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |                                                  ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
+src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
+  150 |             args->socket_cliente = socket_cliente;
+      |                 ^~
+src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
+  151 |             args->logger = logger;
+      |                 ^~
+make[1]: *** [Makefile:28: obj/sockets.o] Error 1
 make: *** [Makefile:61: ../utils/libutils.a] Error 2
 --> Limpiando y compilando kernel_scheduler...
-In file included from src/utils/protocolo.h:4,
-                 from src/utils/protocolo.c:1:
-src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from src/utils/protocolo.h:5,
-                 from src/utils/protocolo.c:1:
-src/utils/estructuras.h:79:5: error: unknown type name ‘t_list’
-   79 |     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-      |     ^~~~~~
-In file included from src/utils/protocolo.c:1:
-src/utils/protocolo.h:46:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   46 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.h:47:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   47 | t_list* buffer_read_access_list(t_buffer* buffer);
-      | ^~~~~~
-      | va_list
-src/utils/protocolo.h:50:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   50 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size);
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.h:51:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   51 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-src/utils/protocolo.c:385:56: error: unknown type name ‘t_acceso_memoria’
-  385 | static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
-      |                                                        ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:390:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  390 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.c:400:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  400 | t_list* buffer_read_access_list(t_buffer* buffer) {
-      | ^~~~~~
-      | va_list
+src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  394 |     for(int i = 0; i < count; i++) {
+      |                      ^
 src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:402:5: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  402 |     t_list* list = list_create();
-      |     ^~~~~~
-      |     va_list
-src/utils/protocolo.c:402:20: warning: implicit declaration of function ‘list_create’; did you mean ‘log_create’? [-Wimplicit-function-declaration]
-  402 |     t_list* list = list_create();
-      |                    ^~~~~~~~~~~
-      |                    log_create
-src/utils/protocolo.c:402:20: warning: initialization of ‘int *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
 src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
   404 |     for(int i = 0; i < count; i++) {
       |                      ^
-src/utils/protocolo.c:405:9: error: unknown type name ‘t_acceso_memoria’
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |         ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: error: ‘t_acceso_memoria’ undeclared (first use in this function)
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |                                                  ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/protocolo.c:406:15: error: request for member ‘direccion_fisica’ in something not a structure or union
-  406 |         access->direccion_fisica = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:407:15: error: request for member ‘tamanio’ in something not a structure or union
-  407 |         access->tamanio = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:408:9: warning: implicit declaration of function ‘list_add’ [-Wimplicit-function-declaration]
-  408 |         list_add(list, access);
-      |         ^~~~~~~~
-src/utils/protocolo.c: At top level:
-src/utils/protocolo.c:414:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  414 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.c:440:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  440 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-make[1]: *** [Makefile:28: obj/protocolo.o] Error 1
+src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
+   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~
+src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
+src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |             ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |                                                  ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
+src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
+  150 |             args->socket_cliente = socket_cliente;
+      |                 ^~
+src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
+  151 |             args->logger = logger;
+      |                 ^~
+make[1]: *** [Makefile:28: obj/sockets.o] Error 1
 make: *** [Makefile:66: ../utils/libutils.a] Error 2
 --> Limpiando y compilando memory_stick...
 /usr/bin/ld: cannot find -lutils: No such file or directory
-^Cmake: *** Deleting file 'bin/memory_stick'
-make: *** wait: No child processes.  Stop.
-make: *** Waiting for unfinished jobs....
-make: *** wait: No child processes.  Stop.
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:22: bin/memory_stick] Error 1
 --> Limpiando y compilando swap...
 Compilando src/utils/protocolo.c...
 gcc -Wall -Wextra -g -I./src -c src/utils/protocolo.c -o obj/protocolo.o
-In file included from ../utils/src/utils/protocolo.h:4,
-                 from ../utils/src/utils/protocolo.c:1:
-../utils/src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-../utils/src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-../utils/src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from ../utils/src/utils/protocolo.h:5,
-                 from ../utils/src/utils/protocolo.c:1:
-../utils/src/utils/estructuras.h:79:5: error: unknown type name ‘t_list’
-   79 |     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-      |     ^~~~~~
-In file included from ../utils/src/utils/protocolo.c:1:
-../utils/src/utils/protocolo.h:46:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   46 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
-      |                                               ^~~~~~
-      |                                               va_list
-../utils/src/utils/protocolo.h:47:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   47 | t_list* buffer_read_access_list(t_buffer* buffer);
-      | ^~~~~~
-      | va_list
-../utils/src/utils/protocolo.h:50:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   50 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size);
-      |                                                                ^~~~~~
-      |                                                                va_list
-../utils/src/utils/protocolo.h:51:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   51 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-../utils/src/utils/protocolo.c:385:56: error: unknown type name ‘t_acceso_memoria’
-  385 | static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
-      |                                                        ^~~~~~~~~~~~~~~~
-../utils/src/utils/protocolo.c:390:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  390 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
-      |                                               ^~~~~~
-      |                                               va_list
-../utils/src/utils/protocolo.c:400:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  400 | t_list* buffer_read_access_list(t_buffer* buffer) {
-      | ^~~~~~
-      | va_list
+../utils/src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+../utils/src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  394 |     for(int i = 0; i < count; i++) {
+      |                      ^
 ../utils/src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-../utils/src/utils/protocolo.c:402:5: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  402 |     t_list* list = list_create();
-      |     ^~~~~~
-      |     va_list
-../utils/src/utils/protocolo.c:402:20: warning: implicit declaration of function ‘list_create’; did you mean ‘log_create’? [-Wimplicit-function-declaration]
-  402 |     t_list* list = list_create();
-      |                    ^~~~~~~~~~~
-      |                    log_create
-../utils/src/utils/protocolo.c:402:20: warning: initialization of ‘int *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
 ../utils/src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
   404 |     for(int i = 0; i < count; i++) {
       |                      ^
-../utils/src/utils/protocolo.c:405:9: error: unknown type name ‘t_acceso_memoria’
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |         ^~~~~~~~~~~~~~~~
-../utils/src/utils/protocolo.c:405:50: error: ‘t_acceso_memoria’ undeclared (first use in this function)
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |                                                  ^~~~~~~~~~~~~~~~
-../utils/src/utils/protocolo.c:405:50: note: each undeclared identifier is reported only once for each function it appears in
-../utils/src/utils/protocolo.c:406:15: error: request for member ‘direccion_fisica’ in something not a structure or union
-  406 |         access->direccion_fisica = buffer_read_uint32(buffer);
-      |               ^~
-../utils/src/utils/protocolo.c:407:15: error: request for member ‘tamanio’ in something not a structure or union
-  407 |         access->tamanio = buffer_read_uint32(buffer);
-      |               ^~
-../utils/src/utils/protocolo.c:408:9: warning: implicit declaration of function ‘list_add’ [-Wimplicit-function-declaration]
-  408 |         list_add(list, access);
-      |         ^~~~~~~~
-../utils/src/utils/protocolo.c: At top level:
-../utils/src/utils/protocolo.c:414:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  414 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-      |                                                                ^~~~~~
-      |                                                                va_list
-../utils/src/utils/protocolo.c:440:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  440 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-make[1]: *** [Makefile:28: obj/protocolo.o] Error 1
-In file included from src/main.c:1:
-../utils/src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-../utils/src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-../utils/src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-make: *** [Makefile:90: obj/main.o] Error 1
+Compilando src/utils/sockets.c...
+gcc -Wall -Wextra -g -I./src -c src/utils/sockets.c -o obj/sockets.o
+../utils/src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
+   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~
+../utils/src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
+../utils/src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |             ^~~~~~~~~~~~~~
+../utils/src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |                                                  ^~~~~~~~~~~~~~
+../utils/src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
+../utils/src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
+  150 |             args->socket_cliente = socket_cliente;
+      |                 ^~
+../utils/src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
+  151 |             args->logger = logger;
+      |                 ^~
+make[1]: *** [Makefile:28: obj/sockets.o] Error 1
+/usr/bin/ld: cannot find -lutils: No such file or directory
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:84: bin/swap] Error 1
 --> Limpiando y compilando cpu...
-In file included from src/main.c:8:
-../utils/src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
 src/main.c: In function ‘main’:
 src/main.c:96:33: warning: implicit declaration of function ‘string_split’ [-Wimplicit-function-declaration]
    96 |                 char** tokens = string_split(instruccion_completa, " ");
@@ -608,103 +296,36 @@ src/main.c:117:43: warning: implicit declaration of function ‘get_valor_regist
 src/main.c:149:17: warning: implicit declaration of function ‘string_array_destroy’ [-Wimplicit-function-declaration]
   149 |                 string_array_destroy(tokens);
       |                 ^~~~~~~~~~~~~~~~~~~~
-make: *** [Makefile:18: src/main.o] Error 1
+/usr/bin/ld: cannot find -lutils: No such file or directory
+collect2: error: ld returned 1 exit status
+make: *** [Makefile:13: bin/cpu] Error 1
 --> Limpiando y compilando io...
-In file included from src/utils/protocolo.h:4,
-                 from src/utils/protocolo.c:1:
-src/utils/sockets.h:20:5: error: unknown type name ‘t_config’
-   20 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:24:5: error: unknown type name ‘t_informacion_planificador’
-   24 |     t_informacion_planificador *info_planificacion;
-      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:42:5: error: unknown type name ‘t_config’
-   42 |     t_config *config;
-      |     ^~~~~~~~
-src/utils/sockets.h:47:3: error: conflicting types for ‘t_kernel_info_inicial’; have ‘struct <anonymous>’
-   47 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:25:3: note: previous declaration of ‘t_kernel_info_inicial’ with type ‘t_kernel_info_inicial’
-   25 | } t_kernel_info_inicial;
-      |   ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:59:2: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-   59 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.h:37:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-   37 | }t_informacion_planificador;
-      |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-In file included from src/utils/protocolo.h:5,
-                 from src/utils/protocolo.c:1:
-src/utils/estructuras.h:79:5: error: unknown type name ‘t_list’
-   79 |     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-      |     ^~~~~~
-In file included from src/utils/protocolo.c:1:
-src/utils/protocolo.h:46:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   46 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.h:47:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   47 | t_list* buffer_read_access_list(t_buffer* buffer);
-      | ^~~~~~
-      | va_list
-src/utils/protocolo.h:50:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   50 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size);
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.h:51:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-   51 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-src/utils/protocolo.c:385:56: error: unknown type name ‘t_acceso_memoria’
-  385 | static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
-      |                                                        ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:390:47: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  390 | void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
-      |                                               ^~~~~~
-      |                                               va_list
-src/utils/protocolo.c:400:1: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  400 | t_list* buffer_read_access_list(t_buffer* buffer) {
-      | ^~~~~~
-      | va_list
+src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+  394 |     for(int i = 0; i < count; i++) {
+      |                      ^
 src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:402:5: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  402 |     t_list* list = list_create();
-      |     ^~~~~~
-      |     va_list
-src/utils/protocolo.c:402:20: warning: implicit declaration of function ‘list_create’; did you mean ‘log_create’? [-Wimplicit-function-declaration]
-  402 |     t_list* list = list_create();
-      |                    ^~~~~~~~~~~
-      |                    log_create
-src/utils/protocolo.c:402:20: warning: initialization of ‘int *’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
 src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
   404 |     for(int i = 0; i < count; i++) {
       |                      ^
-src/utils/protocolo.c:405:9: error: unknown type name ‘t_acceso_memoria’
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |         ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: error: ‘t_acceso_memoria’ undeclared (first use in this function)
-  405 |         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
-      |                                                  ^~~~~~~~~~~~~~~~
-src/utils/protocolo.c:405:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/protocolo.c:406:15: error: request for member ‘direccion_fisica’ in something not a structure or union
-  406 |         access->direccion_fisica = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:407:15: error: request for member ‘tamanio’ in something not a structure or union
-  407 |         access->tamanio = buffer_read_uint32(buffer);
-      |               ^~
-src/utils/protocolo.c:408:9: warning: implicit declaration of function ‘list_add’ [-Wimplicit-function-declaration]
-  408 |         list_add(list, access);
-      |         ^~~~~~~~
-src/utils/protocolo.c: At top level:
-src/utils/protocolo.c:414:64: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  414 | void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-      |                                                                ^~~~~~
-      |                                                                va_list
-src/utils/protocolo.c:440:65: error: unknown type name ‘t_list’; did you mean ‘va_list’?
-  440 | void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-      |                                                                 ^~~~~~
-      |                                                                 va_list
-make[1]: *** [Makefile:28: obj/protocolo.o] Error 1
+src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
+   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+      |                             ^~~~~~~~~~~~~~~~~~~~~
+src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
+src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |             ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
+  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
+      |                                                  ^~~~~~~~~~~~~~
+src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
+src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
+  150 |             args->socket_cliente = socket_cliente;
+      |                 ^~
+src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
+  151 |             args->logger = logger;
+      |                 ^~
+make[1]: *** [Makefile:28: obj/sockets.o] Error 1
 make: *** [Makefile:61: ../utils/libutils.a] Error 2
 ✅ ¡Todo compilado con éxito!
 ========================================
