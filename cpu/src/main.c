@@ -3,12 +3,19 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <sys/socket.h> // Necesario para MSG_DONTWAIT
-
+#include <commons/string.h>
 // Incluimos biblioteca compartida
 #include "utils/sockets.h"
 #include "utils/protocolo.h"
 #include "utils/estructuras.h"
 
+uint32_t get_valor_registro(t_pcb* pcb, char* registro) {
+    if(strcmp(registro, "AX") == 0) return pcb->registros_cpu.AX;
+    if(strcmp(registro, "BX") == 0) return pcb->registros_cpu.BX;
+    if(strcmp(registro, "CX") == 0) return pcb->registros_cpu.CX;
+    if(strcmp(registro, "DX") == 0) return pcb->registros_cpu.DX;
+    return atoi(registro); // Por si en vez de un registro nos mandan un número directo
+}
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         printf("Uso: ./bin/cpu [Archivo Config] [Identificador]\n");

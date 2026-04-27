@@ -10,11 +10,11 @@
 #include <string.h>
 #include <commons/log.h> //Logger del commons
 
-// //Struct que le pasa datos al hilo
-// typedef struct {
-//     int socket_cliente;
-//     t_log* logger;
-// } t_args_cliente;
+ //Struct que le pasa datos al hilo
+ typedef struct {
+     int socket_cliente;
+     t_log* logger;
+ } t_args_cliente;
 // typedef struct {
 //     t_log *logger;
 //     t_config *config;

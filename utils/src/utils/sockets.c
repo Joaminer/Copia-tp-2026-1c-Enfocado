@@ -44,43 +44,43 @@ int iniciar_servidor(char* ip, char* puerto, t_log* logger) {
 }
 
 
-int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-    int socket_servidor;
-    struct addrinfo hints, *servinfo;
+// int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
+//     int socket_servidor;
+//     struct addrinfo hints, *servinfo;
 
-    //Inicializamos los hints para decirle al SO que conexion queremos
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_UNSPEC;     //IPv4 o IPv6
-    hints.ai_socktype = SOCK_STREAM; //TCP
-    hints.ai_flags = AI_PASSIVE;     //Usar la IP local si "ip" es NULL
+//     //Inicializamos los hints para decirle al SO que conexion queremos
+//     memset(&hints, 0, sizeof(hints));
+//     hints.ai_family = AF_UNSPEC;     //IPv4 o IPv6
+//     hints.ai_socktype = SOCK_STREAM; //TCP
+//     hints.ai_flags = AI_PASSIVE;     //Usar la IP local si "ip" es NULL
 
-    //Sacamos la info de la red del sistema
-    getaddrinfo(ctx->ip, ctx->puerto_memoria, &hints, &servinfo); //LA IPPPPPPP
+//     //Sacamos la info de la red del sistema
+//     getaddrinfo(ctx->ip, ctx->puerto_memoria, &hints, &servinfo); //LA IPPPPPPP
 
-    //Creamos el socket con esa info
-    socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+//     //Creamos el socket con esa info
+//     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
     
-    //Evita el error "Address already in use" al reiniciar el servidor
-    int yes = 1;
-    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+//     //Evita el error "Address already in use" al reiniciar el servidor
+//     int yes = 1;
+//     setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
 
-    //Asociamos el socket a nuestro puerto e IP local (Bind, como la Binding tool)
-    if (bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen) == -1) {
-        log_error(logger, "Error al intentar hacer bind en el puerto %s", puerto);
-        freeaddrinfo(servinfo);
-        return -1;
-    }
+//     //Asociamos el socket a nuestro puerto e IP local (Bind, como la Binding tool)
+//     if (bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen) == -1) {
+//         log_error(logger, "Error al intentar hacer bind en el puerto %s", puerto);
+//         freeaddrinfo(servinfo);
+//         return -1;
+//     }
 
-    //Ponemos el socket a escuchar conexiones entrantes (Listen)
-    listen(socket_servidor, SOMAXCONN); //SOMAXCONN es la cantidad máxima de conexiones en cola que permite el SO
+//     //Ponemos el socket a escuchar conexiones entrantes (Listen)
+//     listen(socket_servidor, SOMAXCONN); //SOMAXCONN es la cantidad máxima de conexiones en cola que permite el SO
 
-    log_info(logger, "Servidor levantado correctamente en el puerto %s", puerto);
+//     log_info(logger, "Servidor levantado correctamente en el puerto %s", puerto);
 
-    //Liberamos la memoria de la estructura servinfo
-    freeaddrinfo(servinfo);
-    return socket_servidor;
+//     //Liberamos la memoria de la estructura servinfo
+//     freeaddrinfo(servinfo);
+//     return socket_servidor;
 
-}
+// }
 
 /**
  * @brief Se queda bloqueado esperando a que un cliente se conecte.
