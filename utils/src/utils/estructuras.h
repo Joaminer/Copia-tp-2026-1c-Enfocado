@@ -92,4 +92,8 @@ typedef struct
     t_buffer *buffer;
 } t_paquete;
 
+typedef struct {
+    uint32_t dir_logica;
+    uint32_t tamanio;
+} t_memory_access;
 #endif

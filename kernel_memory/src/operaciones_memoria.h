@@ -14,4 +14,5 @@ void espacio_libre(int socket_cliente,   t_log* logger);
 void leer_memoria(int socket_cliente, uint32_t pid, t_log* logger);
 void escribir_memoria(int socket_cliente, uint32_t pid, t_log* logger);
 
+
 #endif /* OPERACIONES_MEMORIA_H_ */

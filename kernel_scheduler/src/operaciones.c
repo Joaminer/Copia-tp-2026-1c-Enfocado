@@ -476,3 +476,23 @@ void* handle_io_stdout(void* args) {
     free(std_args);
     return NULL;
 }
+
+t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio) {
+    // Creamos la lista que espera IO
+    t_list* lista_accesos = list_create();
+
+    // Creamos un acceso a memoria
+    t_memory_access* acceso = malloc(sizeof(t_memory_access));
+    acceso->dir_logica = dir_logica;
+    acceso->tamanio = tamanio;
+
+    // Lo agregamos a la lista
+    list_add(lista_accesos, acceso);
+
+    // NOTA : En entregas futuras, si el TP usa Paginación,
+    // acá vamos a tener que hacer un while() calculando si el 'tamanio' 
+    // supera el fin de la página actual, y en ese caso, crear múltiples 
+    // 't_memory_access' y agregarlos a la lista.
+
+    return lista_accesos;
+}

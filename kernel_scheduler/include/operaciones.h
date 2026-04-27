@@ -60,7 +60,7 @@ typedef struct
 void* manejar_cliente_scheduler(void* arg);
 t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[]);
 void *iniciar_planificador(void *arg);
-
+t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio);
 //  IO (Asincronico)
 typedef struct { //Pasamos datos a los hilos de IO
     t_pcb* pcb;
