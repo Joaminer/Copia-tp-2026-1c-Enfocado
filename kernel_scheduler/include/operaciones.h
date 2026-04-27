@@ -1,32 +1,21 @@
 #ifndef OPERACIONES_H
 #define OPERACIONES_H
 
-
-
-
 #include <utils/protocolo.h>
 #include <stdlib.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include "utils/sockets.h"
-
 #include <commons/collections/queue.h>
-
 
 typedef struct {
     t_log *logger;
     t_config *config;
     char *puerto_escucha;
 
-
     t_informacion_planificador *info_planificacion;  
 
-
-
 } t_kernel_info_inicial;
-
-
-
 
 typedef struct 
 {
@@ -72,6 +61,21 @@ void* manejar_cliente_scheduler(void* arg);
 t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[]);
 void *iniciar_planificador(void *arg);
 
+//  IO (Asincronico)
+typedef struct { //Pasamos datos a los hilos de IO
+    t_pcb* pcb;
+    uint32_t sleep_time_ms;
+} t_io_sleep_args;
 
+typedef struct {
+    t_pcb* pcb;
+    uint32_t size;
+    t_list* memory_accesses;
+} t_io_std_args;
+
+//Enviamos peticiones al IO
+void* handle_io_sleep(void* args);
+void* handle_io_stdin(void* args);
+void* handle_io_stdout(void* args);
 
 #endif

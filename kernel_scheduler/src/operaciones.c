@@ -1,5 +1,6 @@
 #include "operaciones.h"
 t_informacion_planificador *contexto=NULL;
+t_log* logger = NULL;
 // Variable global nueva (para saber a quién interrumpir)
 uint32_t pid_en_ejecucion = -1;
 
@@ -131,6 +132,56 @@ void *manejar_cliente_scheduler(void *arg)
         case HANDSHAKE_IO_KERNEL:
             log_info(logger, "¡Se conectó una Interfaz de Entrada/Salida (IO)!");
             break;
+
+        // LOGICA PARA EL IO
+        case IO_SYSCALL: {
+            //Recibimos la interfaz que se pidio SLEEP, STDIN o STDOUT
+            char* interface = recibir_mensaje(socket_cliente);
+            
+            if (strcmp(interface, "SLEEP") == 0) {
+                uint32_t time = recv_uint32(socket_cliente);
+                
+                //Esperamos el PCB
+                recibir_operacion(socket_cliente); //Consumimos el PCB_DISPATCH
+                t_pcb* pcb = recibir_pcb(socket_cliente);
+                
+                t_io_sleep_args* args = malloc(sizeof(t_io_sleep_args));
+                args->pcb = pcb;
+                args->sleep_time_ms = time;
+                
+                pthread_t thread;
+                pthread_create(&thread, NULL, handle_io_sleep, (void*)args);
+                pthread_detach(thread);
+            } 
+            else if (strcmp(interface, "STDIN") == 0 || strcmp(interface, "STDOUT") == 0) {
+                uint32_t addr = recv_uint32(socket_cliente);
+                uint32_t size = recv_uint32(socket_cliente);
+                
+                recibir_operacion(socket_cliente);
+                t_pcb* pcb = recibir_pcb(socket_cliente);
+                
+                t_io_std_args* args = malloc(sizeof(t_io_std_args));
+                args->pcb = pcb;
+                args->size = size;
+
+                //El Scheduler deberia generar la lista de accesos, en base a la dir_logica
+                args->memory_accesses = translate_logical_to_list(pcb, addr, size); 
+
+                /**
+                 * HAY QUE DESARROLLA "translate_logical_to_list": Este debe crear el struct "t_memory_access" con la dirección logica y tamaño
+                 * Asi el KERNEL MEMORY se encarga de traduccir a "Direccion Logica" cuando reciba el pedido
+                 */
+                
+                pthread_t thread;
+                void* (*handler)(void*) = (strcmp(interface, "STDIN") == 0) ? handle_io_stdin : handle_io_stdout;
+                pthread_create(&thread, NULL, handler, (void*)args);
+                pthread_detach(thread);
+            }
+            
+            free(interface);
+            sem_post(&(contexto->sem_cpu_libre)); //La CPU queda libre para el siguiente proceso
+            break;
+        }
         default:
             log_warning(logger, "Operación desconocida en Scheduler. Código: %d", codigo_operacion);
             break;
@@ -338,4 +389,104 @@ t_pcb_v2 *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
     //  El quantum lo tomás del archivo de configuración
     // pcb->quantum = config_get_int_value(config, "RR_QUANTUM");
     return pcb;
+}
+
+
+//  FUNCIONES PARA EL IO
+
+void* handle_io_sleep(void* args) {
+    t_io_sleep_args* sleep_args = (t_io_sleep_args*)args;
+    
+    //Le mandamos al IO correspondiente
+    send_op_code(contexto->socket_io_sleep, MESSAGE); // Usamos MESSAGE temporalmente o uno nuevo
+    send(contexto->socket_io_sleep, &(sleep_args->pcb->pid), sizeof(uint32_t), 0);
+    send(contexto->socket_io_sleep, &(sleep_args->sleep_time_ms), sizeof(uint32_t), 0);
+
+    //Esperamos el OK
+    if(recibir_operacion(contexto->socket_io_sleep) == RESPONSE_OK) {
+        log_info(logger, "## (%d) finalizó IO (SLEEP) y pasa a READY", sleep_args->pcb->pid);
+        
+        //Lo devolvemos a la cola de ready
+        pthread_mutex_lock(&(contexto->m_cola_ready));
+        sleep_args->pcb->estado_actual = READY;
+        queue_push(contexto->cola_ready, sleep_args->pcb);
+        pthread_mutex_unlock(&(contexto->m_cola_ready));
+        sem_post(&(contexto->sem_procesos_ready));
+    }
+    
+    free(sleep_args);
+    return NULL;
+}
+
+void* handle_io_stdin(void* args) {
+    t_io_std_args* std_args = (t_io_std_args*)args;
+
+    //Le pedimos al IO STDIN que lea del teclado
+    send_op_code(contexto->socket_io_stdin, MESSAGE);
+    send(contexto->socket_io_stdin, &(std_args->pcb->pid), sizeof(uint32_t), 0);
+    send(contexto->socket_io_stdin, &(std_args->size), sizeof(uint32_t), 0);
+
+    //Esperamos que el usuario ingrese la info y el IO la devuelva
+    if(recibir_operacion(contexto->socket_io_stdin) == RESPONSE_OK) {
+        char* input_usuario = recv_string(contexto->socket_io_stdin);
+        
+        //Kernel Scheduler: Manda la peticion a Kernel Memory
+        send_memory_write_request(contexto->socket_cliente_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, input_usuario, std_args->size);
+        
+        //Asumiendo que la Memory responde OK
+        if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPONSE_OK) {
+            log_info(logger, "## (%d) finalizó IO (STDIN) y pasa a READY", std_args->pcb->pid);
+            
+            pthread_mutex_lock(&(contexto->m_cola_ready));
+            std_args->pcb->estado_actual = READY;
+            queue_push(contexto->cola_ready, std_args->pcb);
+            pthread_mutex_unlock(&(contexto->m_cola_ready));
+            sem_post(&(contexto->sem_procesos_ready));
+        }
+        
+        free(input_usuario);
+    }
+    
+    list_destroy_and_destroy_elements(std_args->memory_accesses, free);
+    free(std_args);
+    return NULL;
+}
+
+void* handle_io_stdout(void* args) {
+    t_io_std_args* std_args = (t_io_std_args*)args;
+
+    //Kernel Scheduler pide los datos al Kernel Memory
+    send_memory_read_request(contexto->socket_cliente_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, std_args->size);
+    
+    //Esperamos la respuesta de la Memory con el buffer de datos
+    if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPONSE_OK) {
+        char* data_from_memory = (char*)recv_memory_buffer(contexto->socket_cliente_kernel_memory, std_args->size);
+        
+        //Aseguramos que sea un string terminando en nulo para mandarlo al IO
+        char* safe_string = calloc(1, std_args->size + 1);
+        memcpy(safe_string, data_from_memory, std_args->size);
+        
+        //Le mandamos los datos extraidos al IO STDOUT
+        send_op_code(contexto->socket_io_stdout, MESSAGE);
+        send(contexto->socket_io_stdout, &(std_args->pcb->pid), sizeof(uint32_t), 0);
+        send_message(contexto->socket_io_stdout, safe_string);
+        
+        //Esperamos que el STDOUT imprima y confirme
+        if(recibir_operacion(contexto->socket_io_stdout) == RESPONSE_OK) {
+            log_info(logger, "## (%d) finalizó IO (STDOUT) y pasa a READY", std_args->pcb->pid);
+            
+            pthread_mutex_lock(&(contexto->m_cola_ready));
+            std_args->pcb->estado_actual = READY;
+            queue_push(contexto->cola_ready, std_args->pcb);
+            pthread_mutex_unlock(&(contexto->m_cola_ready));
+            sem_post(&(contexto->sem_procesos_ready));
+        }
+
+        free(data_from_memory);
+        free(safe_string);
+    }
+
+    list_destroy_and_destroy_elements(std_args->memory_accesses, free);
+    free(std_args);
+    return NULL;
 }

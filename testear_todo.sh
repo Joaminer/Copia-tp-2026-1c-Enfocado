@@ -35,6 +35,10 @@ sleep 2
 
 # 4. Levantar los clientes de ejecución
 gnome-terminal --title="CPU" -- bash -c "cd cpu && ./bin/cpu config/cpu.config 1; exec bash"
-gnome-terminal --title="IO" -- bash -c "cd io && ./bin/io config/io.config; exec bash"
+
+#5. Levantamos el IO
+gnome-terminal --title="IO - STDIN" -- bash -c "cd io && ./bin/io config/io.config STDIN; exec bash"
+gnome-terminal --title="IO - STDOUT" -- bash -c "cd io && ./bin/io config/io.config STDOUT; exec bash"
+gnome-terminal --title="IO - SLEEP" -- bash -c "cd io && ./bin/io config/io.config SLEEP; exec bash"
 
 echo "🎉 ¡Sistema completo levantado y ejecutándose!"

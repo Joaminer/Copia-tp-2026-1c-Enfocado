@@ -351,3 +351,122 @@ char* recibir_instruccion(int socket) {
     
     return instruccion;
 }
+
+// =====================================================================
+//                 FUNCIONES NUEVAS (MÓDULO IO - EN INGLÉS)
+// =====================================================================
+
+uint32_t recv_uint32(int socket_origin) {
+    uint32_t value;
+    if (recv(socket_origin, &value, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+        return 0; 
+    }
+    return value;
+}
+
+char* recv_string(int socket_origin) {
+    uint32_t size;
+
+    //Recibimos el tamaño del string
+    if (recv(socket_origin, &size, sizeof(uint32_t), MSG_WAITALL) <= 0) {
+        return NULL;
+    }
+    
+    //Reservamos la memoria y recibimos los caracteres
+    char* buffer = malloc(size);
+    if (recv(socket_origin, buffer, size, MSG_WAITALL) <= 0) {
+        free(buffer);
+        return NULL;
+    }
+    return buffer;
+}
+
+//Helper interno para empaquetar un solo acceso
+static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access) {
+    buffer_add_uint32(buffer, access->direccion_fisica);
+    buffer_add_uint32(buffer, access->tamanio);
+}
+
+void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
+    uint32_t count = list_size(access_list);
+    buffer_add_uint32(buffer, count);
+    
+    for(int i = 0; i < count; i++) {
+        t_acceso_memoria* access = list_get(access_list, i);
+        buffer_add_memory_access(buffer, access);
+    }
+}
+
+t_list* buffer_read_access_list(t_buffer* buffer) {
+    uint32_t count = buffer_read_uint32(buffer);
+    t_list* list = list_create();
+    
+    for(int i = 0; i < count; i++) {
+        t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
+        access->direccion_fisica = buffer_read_uint32(buffer);
+        access->tamanio = buffer_read_uint32(buffer);
+        list_add(list, access);
+    }
+    return list;
+}
+
+//Usamos el buffer real y no "send" para cada iteracion(Evitamos la fragmentacion de red y por ende errores de sincronizacion con el Kernel Memory)
+void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
+    uint32_t list_size_bytes = sizeof(uint32_t) + (list_size(accesses) * (sizeof(uint32_t) * 2));
+    t_buffer* buffer = buffer_create(sizeof(uint32_t) + list_size_bytes + sizeof(uint32_t));
+    
+    buffer_add_uint32(buffer, pid);
+    buffer_add_access_list(buffer, accesses);
+    buffer_add_uint32(buffer, total_size);
+
+    //Empaquetamos todo en el formato final
+    uint32_t total_packet_size = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
+    void* stream = malloc(total_packet_size);
+    int offset = 0;
+    op_code code = LECTURA_MEMORIA; 
+
+    memcpy(stream + offset, &code, sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(stream + offset, &(buffer->size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(stream + offset, buffer->stream, buffer->size);
+
+    send(memory_socket, stream, total_packet_size, 0);
+
+    free(stream);
+    buffer_destroy(buffer);
+}
+
+void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
+    uint32_t list_size_bytes = sizeof(uint32_t) + (list_size(accesses) * (sizeof(uint32_t) * 2));
+    t_buffer* buffer = buffer_create(sizeof(uint32_t) + list_size_bytes + total_size);
+    
+    buffer_add_uint32(buffer, pid);
+    buffer_add_access_list(buffer, accesses);
+    buffer_add(buffer, data, total_size); //Usamos buffer_add porque enviamos "bytes", no enteros
+
+    uint32_t total_packet_size = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
+    void* stream = malloc(total_packet_size);
+    int offset = 0;
+    op_code code = ESCRITURA_MEMORIA; 
+
+    memcpy(stream + offset, &code, sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(stream + offset, &(buffer->size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(stream + offset, buffer->stream, buffer->size);
+
+    send(memory_socket, stream, total_packet_size, 0);
+
+    free(stream);
+    buffer_destroy(buffer);
+}
+
+void* recv_memory_buffer(int memory_socket, uint32_t size) {
+    void* buffer = malloc(size);
+    if (recv(memory_socket, buffer, size, MSG_WAITALL) <= 0) {
+        free(buffer);
+        return NULL;
+    }
+    return buffer;
+}

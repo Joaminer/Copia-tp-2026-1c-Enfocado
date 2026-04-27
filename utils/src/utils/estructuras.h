@@ -27,7 +27,10 @@ typedef enum
     PCB_DISPATCH,  // Para mandar el PCB del Scheduler a la CPU
     PCB_INTERRUPT, // Para devolver el PCB por interrupción
     INSTRUCCION,    // Para pedir/recibir instrucciones de texto
-    INIT_PROC
+    INIT_PROC,
+
+    //IO
+    IO_SYSCALL,
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

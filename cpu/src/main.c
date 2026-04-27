@@ -95,6 +95,76 @@ int main(int argc, char* argv[]) {
                 //  EXECUTE 
                 // TODO: Ejecutar la instrucción sobre pcb_actual->registros_cpu.
                 // IMPORTANTE: Si es EXIT, poné seguir_ejecutando = 0 y cambiá el estado.
+                
+
+                //IMPLEMENTACION TINCHO!
+
+                //FETCH
+                //Solicitamos la instrucción al Kernel Memory usando el Program Counter
+                enviar_codigo_operacion(conexion_memoria, INSTRUCCION);
+                send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
+                send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
+                
+                char* instruccion_completa = recibir_instruccion(conexion_memoria);
+                
+                //DECODE
+                //Separamos la instruccion de los parámetros (ej: "SET AX 10")
+                char** tokens = string_split(instruccion_completa, " ");
+                char* opcode = tokens[0];
+
+                //EXECUTE
+                if (strcmp(opcode, "SET") == 0) {
+                    //ACA FALTA LA LOGICA PARA LOS REGISTRY!!!
+                    pcb_actual->program_counter++;
+                } 
+                else if (strcmp(opcode, "SLEEP") == 0) {
+                    uint32_t tiempo = atoi(tokens[1]);
+                    log_info(logger, "## PID: %u - Ejecutando: SLEEP - %u", pcb_actual->pid, tiempo);
+                    
+                    pcb_actual->estado_actual = BLOCK;
+                    seguir_ejecutando = 0;
+                    
+                    //Notificamos al Scheduler la Syscall antes de devolver el PCB
+                    enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
+                    send_message(conexion_dispatch, "SLEEP");
+                    send(conexion_dispatch, &tiempo, sizeof(uint32_t), 0);
+                    pcb_actual->program_counter++;
+                }
+                else if (strcmp(opcode, "STDIN") == 0 || strcmp(opcode, "STDOUT") == 0) {
+                    uint32_t dir_logica = get_valor_registro(pcb_actual, tokens[1]);
+                    uint32_t tamanio = get_valor_registro(pcb_actual, tokens[2]);
+                    
+                    log_info(logger, "## PID: %u - Ejecutando: %s - %u %u", pcb_actual->pid, opcode, dir_logica, tamanio);
+                    
+                    pcb_actual->estado_actual = BLOCK;
+                    seguir_ejecutando = 0;
+
+                    enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
+                    send_message(conexion_dispatch, opcode);
+                    send(conexion_dispatch, &dir_logica, sizeof(uint32_t), 0);
+                    send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
+                    pcb_actual->program_counter++;
+                }
+                else if (strcmp(opcode, "EXIT") == 0) {
+                    log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
+                    pcb_actual->estado_actual = EXIT;
+                    seguir_ejecutando = 0;
+                }
+
+                //CHECK INTERRUPT
+                if (seguir_ejecutando) {
+                    op_code codigo_interrupcion;
+                    if (recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT) > 0) {
+                        log_warning(logger, "## Interrupción recibida");
+                        pcb_actual->estado_actual = READY; 
+                        seguir_ejecutando = 0; 
+                    }
+                }
+                
+                string_array_destroy(tokens);
+                free(instruccion_completa);
+                //FIN DE LA IMPLEMENTACION TINCHO!!!
+
 
 
                 //  CHECK INTERRUPT 
