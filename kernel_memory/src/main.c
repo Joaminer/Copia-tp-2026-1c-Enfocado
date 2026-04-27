@@ -25,11 +25,7 @@ void* manejar_cliente_memoria(void* arg) {
             case HANDSHAKE_CPU_MEMORIA:
                 log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
                 
-                //  TEST DE INSTRUCCIÓN 
-                log_info(logger, "Enviando ráfaga de instrucciones...");
-                enviar_instruccion(socket_cliente, "SET AX 10");
-                enviar_instruccion(socket_cliente, "SUM AX BX");
-                enviar_instruccion(socket_cliente, "EXIT");
+                
                 break;
             case HANDSHAKE_MS_MEMORIA:
                 log_info(logger, "¡Se conectó un Memory Stick!");
@@ -51,7 +47,7 @@ void* manejar_cliente_memoria(void* arg) {
                 recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
                 // 2. Construimos la ruta dinámica del archivo (Ej: "scripts/proceso_1.txt")
                 // (Nota: "scripts/" debería venir de tu config_get_string_value(config, "SCRIPTS_BASEPATH"))
-                char path_archivo[1];
+                char path_archivo[64];
                 sprintf(path_archivo, "scripts/proceso_%d.txt", pid);
                 obtener_y_enviar_instruccion(socket_cliente, pid, path_archivo, pc, logger);
 

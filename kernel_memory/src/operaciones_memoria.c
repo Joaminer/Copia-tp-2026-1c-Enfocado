@@ -12,7 +12,7 @@ void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path_a
         return;
     }
 
-    char linea[2]; // ¡CORREGIDO! 100 bytes para que entre cualquier instrucción entera
+    char linea[100]; // ¡CORREGIDO! 100 bytes para que entre cualquier instrucción entera
     uint32_t linea_actual = 0;
     bool instruccion_encontrada = false;
 
