@@ -85,34 +85,18 @@ int main(int argc, char* argv[]) {
 
             while (seguir_ejecutando) { 
                 
-                //  FETCH 
-                // TODO: Mandar PC a memoria y recibir la instrucción.
-                pcb_actual->program_counter++;
-
-                //  DECODE 
-                // TODO: Separar instrucción y parámetros.
-
-                //  EXECUTE 
-                // TODO: Ejecutar la instrucción sobre pcb_actual->registros_cpu.
-                // IMPORTANTE: Si es EXIT, poné seguir_ejecutando = 0 y cambiá el estado.
-                
-
-                //IMPLEMENTACION TINCHO!
-
-                //FETCH
-                //Solicitamos la instrucción al Kernel Memory usando el Program Counter
+                // --- FETCH ---
                 enviar_codigo_operacion(conexion_memoria, INSTRUCCION);
                 send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
                 send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
                 
                 char* instruccion_completa = recibir_instruccion(conexion_memoria);
                 
-                //DECODE
-                //Separamos la instruccion de los parámetros (ej: "SET AX 10")
+                // --- DECODE ---
                 char** tokens = string_split(instruccion_completa, " ");
                 char* opcode = tokens[0];
 
-                //EXECUTE
+                // --- EXECUTE ---
                 if (strcmp(opcode, "SET") == 0) {
                     //ACA FALTA LA LOGICA PARA LOS REGISTRY!!!
                     pcb_actual->program_counter++;
@@ -124,7 +108,6 @@ int main(int argc, char* argv[]) {
                     pcb_actual->estado_actual = BLOCK;
                     seguir_ejecutando = 0;
                     
-                    //Notificamos al Scheduler la Syscall antes de devolver el PCB
                     enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
                     send_message(conexion_dispatch, "SLEEP");
                     send(conexion_dispatch, &tiempo, sizeof(uint32_t), 0);
@@ -151,35 +134,21 @@ int main(int argc, char* argv[]) {
                     seguir_ejecutando = 0;
                 }
 
-                //CHECK INTERRUPT
+                // --- CHECK INTERRUPT ---
                 if (seguir_ejecutando) {
                     op_code codigo_interrupcion;
                     if (recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT) > 0) {
-                        log_warning(logger, "## Interrupción recibida");
-                        pcb_actual->estado_actual = READY; 
-                        seguir_ejecutando = 0; 
+                        if (codigo_interrupcion == INTERRUPCION_QUANTUM) {
+                            log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
+                            pcb_actual->estado_actual = READY; 
+                            seguir_ejecutando = 0; 
+                        }
                     }
                 }
                 
                 string_array_destroy(tokens);
                 free(instruccion_completa);
-                //FIN DE LA IMPLEMENTACION TINCHO!!!
-
-
-
-                //  CHECK INTERRUPT 
-                // Leemos el puerto de interrupciones sin quedarnos trabados (MSG_DONTWAIT)
-                op_code codigo_interrupcion;
-                int bytes_leidos = recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT);
-                
-                if (bytes_leidos > 0 && codigo_interrupcion == INTERRUPCION_QUANTUM) {
-                    log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
-                    
-                    pcb_actual->estado_actual = READY; 
-                    seguir_ejecutando = 0; 
-                }
             }
-
             //  DEVOLVER EL PCB AL SCHEDULER 
             log_info(logger, "Devolviendo el PCB %d al Scheduler...", pcb_actual->pid);
             enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH); 

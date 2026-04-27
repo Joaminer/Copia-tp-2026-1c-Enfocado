@@ -48,20 +48,6 @@ void *manejar_cliente_scheduler(void *arg)
 
         switch (codigo_operacion)
         {
-        case HANDSHAKE_CPU_KERNEL:
-            log_info(logger, "¡Se conectó una CPU al Kernel Scheduler!");
-            int id_cpu_recibido;
-            if (recv(socket_cliente, &id_cpu_recibido, sizeof(int), MSG_WAITALL) > 0)
-            {
-                log_info(logger, "Es la CPU con ID: %d", id_cpu_recibido);
-                
-                // 1. Guardamos el socket de la CPU en nuestro contexto global
-                contexto->socket_cpu = socket_cliente; 
-                
-                // 2. CPU está lista para recibir trabajo
-                sem_post(&(contexto->sem_cpu_libre));
-            }
-            break;
 
         
         // --- LA CPU NOS DEVUELVE EL PROCESO ---
@@ -378,9 +364,9 @@ void *planificador_corto_plazo(void *arg)
     return NULL;
 }
 
-t_pcb_v2 *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
+t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 {
-    t_pcb_v2 *pcb = malloc(sizeof(t_pcb));
+    t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->prioridad = prioridad;
     pcb->estado_actual = NEW;
