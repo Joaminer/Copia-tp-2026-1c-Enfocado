@@ -11,8 +11,16 @@ typedef enum
     HANDSHAKE_IO_KERNEL,
     HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
-    LECTURA_MEMORIA,
-    ESCRITURA_MEMORIA,
+    //Dsp hay que agregarle mas para el resto de checkpoints
+
+     //Operaciones de Kernel Memory (Checkpoint 2) ---
+    PEDIDO_INSTRUCCION,   
+    CREAR_PROCESO,        
+    PEDIDO_ESPACIO_LIBRE, 
+    LECTURA_MEMORIA,      
+    ESCRITURA_MEMORIA,    
+
+    // -- Generales
     RESPUESTA_OK,
     RESPUESTA_ERROR,
 

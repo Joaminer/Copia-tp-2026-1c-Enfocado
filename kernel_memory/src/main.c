@@ -3,6 +3,8 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include "utils/sockets.h"
+#include <operaciones_memoria.h>
+
 void* manejar_cliente_memoria(void* arg) {
     t_args_cliente* args = (t_args_cliente*)arg;
     int socket_cliente = args->socket_cliente;
@@ -37,6 +39,57 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
             case HANDSHAKE_SWAP_MEMORIA:
                 log_info(logger, "¡Se conectó el módulo Swap al Kernel Memory!");
+                break;
+           case PEDIDO_INSTRUCCION:
+                // CPU -> Para el fetch
+                log_info(logger, "¡Nuevo Pedido de Instruccion");
+                
+                
+                uint32_t pc;
+                uint32_t pid;
+                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
+                // 2. Construimos la ruta dinámica del archivo (Ej: "scripts/proceso_1.txt")
+                // (Nota: "scripts/" debería venir de tu config_get_string_value(config, "SCRIPTS_BASEPATH"))
+                char path_archivo[1];
+                sprintf(path_archivo, "scripts/proceso_%d.txt", pid);
+                obtener_y_enviar_instruccion(socket_cliente, pid, path_archivo, pc, logger);
+
+                break;
+           case CREAR_PROCESO:
+                // Planificador avisa que se creo un PID
+                log_info(logger, "¡Nuevo proceso Creado!");
+
+                uint32_t pid;
+                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+                crear_proceso(socket_cliente, pid, logger);
+
+                break;
+           case PEDIDO_ESPACIO_LIBRE:
+                // Planificador pregunta cuanta memoria hay libre
+                // para esta entrega es un int grande random
+                log_info(logger, "¡Consulta de espacio libre!");
+                
+                espacio_libre(socket_cliente, logger);
+                break;
+           case LECTURA_MEMORIA:
+                // Peticion lectura de datos
+                // En esta entrega no se hace nada y se devuelve OK.
+
+                log_info(logger, "¡Consulta de lectura de memoria");
+                
+                uint32_t pid;
+                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+                leer_memoria(socket_cliente, pid, logger);
+                break;
+           case ESCRITURA_MEMORIA:
+                // Peticion de escritura de datos
+                // En esta entrega no se hace nada y se devuelve OK.
+                log_info(logger, "¡Consulta de escritura de memoria!");
+
+                uint32_t pid;
+                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+                escribir_memoria(socket_cliente, pid, logger);
                 break;
             default:
                 log_warning(logger, "Operación desconocida en Kernel Memory. Código: %d", codigo_operacion);
