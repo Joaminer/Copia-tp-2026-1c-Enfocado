@@ -156,181 +156,184 @@ int main(int argc, char* argv[]) {
     cleanup_module();
     return EXIT_SUCCESS;
 }
-utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
-========================================
-🔨 COMPILANDO MÓDULOS...
-========================================
---> Limpiando y compilando utils...
-src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  394 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  404 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
-   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-      |                             ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
-src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |             ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |                                                  ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
-  150 |             args->socket_cliente = socket_cliente;
-      |                 ^~
-src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
-  151 |             args->logger = logger;
-      |                 ^~
-make: *** [Makefile:28: obj/sockets.o] Error 1
---> Limpiando y compilando kernel_memory...
-src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  394 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  404 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
-   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-      |                             ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
-src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |             ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |                                                  ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
-  150 |             args->socket_cliente = socket_cliente;
-      |                 ^~
-src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
-  151 |             args->logger = logger;
-      |                 ^~
-make[1]: *** [Makefile:28: obj/sockets.o] Error 1
-make: *** [Makefile:61: ../utils/libutils.a] Error 2
---> Limpiando y compilando kernel_scheduler...
-src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  394 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  404 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
-   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-      |                             ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
-src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |             ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |                                                  ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
-  150 |             args->socket_cliente = socket_cliente;
-      |                 ^~
-src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
-  151 |             args->logger = logger;
-      |                 ^~
-make[1]: *** [Makefile:28: obj/sockets.o] Error 1
-make: *** [Makefile:66: ../utils/libutils.a] Error 2
---> Limpiando y compilando memory_stick...
-/usr/bin/ld: cannot find -lutils: No such file or directory
-collect2: error: ld returned 1 exit status
-make: *** [Makefile:22: bin/memory_stick] Error 1
---> Limpiando y compilando swap...
-Compilando src/utils/protocolo.c...
-gcc -Wall -Wextra -g -I./src -c src/utils/protocolo.c -o obj/protocolo.o
-../utils/src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-../utils/src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  394 |     for(int i = 0; i < count; i++) {
-      |                      ^
-../utils/src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-../utils/src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  404 |     for(int i = 0; i < count; i++) {
-      |                      ^
-Compilando src/utils/sockets.c...
-gcc -Wall -Wextra -g -I./src -c src/utils/sockets.c -o obj/sockets.o
-../utils/src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
-   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-      |                             ^~~~~~~~~~~~~~~~~~~~~
-../utils/src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
-../utils/src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |             ^~~~~~~~~~~~~~
-../utils/src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |                                                  ^~~~~~~~~~~~~~
-../utils/src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
-../utils/src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
-  150 |             args->socket_cliente = socket_cliente;
-      |                 ^~
-../utils/src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
-  151 |             args->logger = logger;
-      |                 ^~
-make[1]: *** [Makefile:28: obj/sockets.o] Error 1
-/usr/bin/ld: cannot find -lutils: No such file or directory
-collect2: error: ld returned 1 exit status
-make: *** [Makefile:84: bin/swap] Error 1
---> Limpiando y compilando cpu...
-src/main.c: In function ‘main’:
-src/main.c:96:33: warning: implicit declaration of function ‘string_split’ [-Wimplicit-function-declaration]
-   96 |                 char** tokens = string_split(instruccion_completa, " ");
-      |                                 ^~~~~~~~~~~~
-src/main.c:96:33: warning: initialization of ‘char **’ from ‘int’ makes pointer from integer without a cast [-Wint-conversion]
-src/main.c:112:21: warning: implicit declaration of function ‘send_message’ [-Wimplicit-function-declaration]
-  112 |                     send_message(conexion_dispatch, "SLEEP");
-      |                     ^~~~~~~~~~~~
-src/main.c:117:43: warning: implicit declaration of function ‘get_valor_registro’ [-Wimplicit-function-declaration]
-  117 |                     uint32_t dir_logica = get_valor_registro(pcb_actual, tokens[1]);
-      |                                           ^~~~~~~~~~~~~~~~~~
-src/main.c:149:17: warning: implicit declaration of function ‘string_array_destroy’ [-Wimplicit-function-declaration]
-  149 |                 string_array_destroy(tokens);
-      |                 ^~~~~~~~~~~~~~~~~~~~
-/usr/bin/ld: cannot find -lutils: No such file or directory
-collect2: error: ld returned 1 exit status
-make: *** [Makefile:13: bin/cpu] Error 1
---> Limpiando y compilando io...
-src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  394 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-  404 |     for(int i = 0; i < count; i++) {
-      |                      ^
-src/utils/sockets.c:47:29: error: unknown type name ‘t_kernel_info_inicial’
-   47 | int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-      |                             ^~~~~~~~~~~~~~~~~~~~~
-src/utils/sockets.c: In function ‘atender_clientes_multihilo’:
-src/utils/sockets.c:149:13: error: unknown type name ‘t_args_cliente’
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |             ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: error: ‘t_args_cliente’ undeclared (first use in this function)
-  149 |             t_args_cliente* args = malloc(sizeof(t_args_cliente));
-      |                                                  ^~~~~~~~~~~~~~
-src/utils/sockets.c:149:50: note: each undeclared identifier is reported only once for each function it appears in
-src/utils/sockets.c:150:17: error: request for member ‘socket_cliente’ in something not a structure or union
-  150 |             args->socket_cliente = socket_cliente;
-      |                 ^~
-src/utils/sockets.c:151:17: error: request for member ‘logger’ in something not a structure or union
-  151 |             args->logger = logger;
-      |                 ^~
-make[1]: *** [Makefile:28: obj/sockets.o] Error 1
-make: *** [Makefile:61: ../utils/libutils.a] Error 2
-✅ ¡Todo compilado con éxito!
-========================================
-🚀 LEVANTANDO EL SISTEMA...
-========================================
-⏳ Esperando 2 segundos para que los Kernels escuchen...
-⏳ Esperando 2 segundos para que la Memoria atienda...
-🎉 ¡Sistema completo levantado y ejecutándose!
+// // utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
+// ========================================
+// 🔨 COMPILANDO MÓDULOS...
+// ========================================
+// --> Limpiando y compilando utils...
+// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   394 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
+// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   404 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// --> Limpiando y compilando kernel_memory...
+// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   394 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
+// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   404 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/main.c: In function ‘manejar_cliente_memoria’:
+// src/main.c:59:26: error: redeclaration of ‘pid’ with no linkage
+//    59 |                 uint32_t pid;
+//       |                          ^~~
+// src/main.c:45:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    45 |                 uint32_t pid;
+//       |                          ^~~
+// src/main.c:77:26: error: redeclaration of ‘pid’ with no linkage
+//    77 |                 uint32_t pid;
+//       |                          ^~~
+// src/main.c:59:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    59 |                 uint32_t pid;
+//       |                          ^~~
+// src/main.c:86:26: error: redeclaration of ‘pid’ with no linkage
+//    86 |                 uint32_t pid;
+//       |                          ^~~
+// src/main.c:77:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    77 |                 uint32_t pid;
+//       |                          ^~~
+// make: *** [Makefile:57: obj/main.o] Error 1
+// --> Limpiando y compilando kernel_scheduler...
+// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   394 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
+// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   404 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// In file included from src/main.c:1:
+// src/../include/operaciones.h:16:5: error: unknown type name ‘t_informacion_planificador’
+//    16 |     t_informacion_planificador *info_planificacion;
+//       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
+// src/../include/operaciones.h:28:5: error: unknown type name ‘sem_t’
+//    28 |     sem_t sem_multiprogramacion;
+//       |     ^~~~~
+// src/../include/operaciones.h:41:5: error: unknown type name ‘sem_t’
+//    41 |     sem_t sem_cpu_libre; // <-- NUEVO: Para saber si la CPU está trabajando
+//       |     ^~~~~
+// src/../include/operaciones.h:54:5: error: unknown type name ‘sem_t’
+//    54 |     sem_t sem_procesos_new;       // Avisa que hay procesos esperando en NEW
+//       |     ^~~~~
+// src/../include/operaciones.h:55:5: error: unknown type name ‘sem_t’
+//    55 |     sem_t sem_procesos_ready;     // Avisa al Corto Plazo que hay trabajo
+//       |     ^~~~~
+// src/../include/operaciones.h:56:5: error: unknown type name ‘sem_t’
+//    56 |     sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
+//       |     ^~~~~
+// src/../include/operaciones.h:57:3: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
+//    57 | } t_informacion_planificador;
+//       |   ^~~~~~~~~~~~~~~~~~~~~~~~~~
+// src/../include/operaciones.h:29:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
+//    29 | }t_informacion_planificador;
+//       |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
+// src/main.c: In function ‘main’:
+// src/main.c:9:20: warning: implicit declaration of function ‘iniciar_servidor_kernel’; did you mean ‘iniciar_servidor’? [-Wimplicit-function-declaration]
+//     9 |     int servidor = iniciar_servidor_kernel(ctx);
+//       |                    ^~~~~~~~~~~~~~~~~~~~~~~
+//       |                    iniciar_servidor
+// src/main.c:21:52: error: ‘planificador_largo_plazo’ undeclared (first use in this function)
+//    21 |     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, ctx->info_planificacion);
+//       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
+// src/main.c:21:52: note: each undeclared identifier is reported only once for each function it appears in
+// src/main.c:25:52: error: ‘planificador_corto_plazo’ undeclared (first use in this function)
+//    25 |     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
+//       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
+// src/main.c:31:5: error: too few arguments to function ‘pthread_join’
+//    31 |     pthread_join(hilo_planificador_corto);
+//       |     ^~~~~~~~~~~~
+// In file included from ../utils/src/utils/sockets.h:6,
+//                  from ../utils/src/utils/protocolo.h:4,
+//                  from src/../include/operaciones.h:4,
+//                  from src/main.c:1:
+// /usr/include/pthread.h:219:12: note: declared here
+//   219 | extern int pthread_join (pthread_t __th, void **__thread_return);
+//       |            ^~~~~~~~~~~~
+// src/main.c:32:5: error: too few arguments to function ‘pthread_join’
+//    32 |     pthread_join(hilo_planificador_largo);
+//       |     ^~~~~~~~~~~~
+// In file included from ../utils/src/utils/sockets.h:6,
+//                  from ../utils/src/utils/protocolo.h:4,
+//                  from src/../include/operaciones.h:4,
+//                  from src/main.c:1:
+// /usr/include/pthread.h:219:12: note: declared here
+//   219 | extern int pthread_join (pthread_t __th, void **__thread_return);
+//       |            ^~~~~~~~~~~~
+// make: *** [Makefile:62: obj/main.o] Error 1
+// --> Limpiando y compilando memory_stick...
+// --> Limpiando y compilando swap...
+// Compilando src/utils/protocolo.c...
+// gcc -Wall -Wextra -g -I./src -c src/utils/protocolo.c -o obj/protocolo.o
+// ../utils/src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+// ../utils/src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   394 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// ../utils/src/utils/protocolo.c: In function ‘buffer_read_access_list’:
+// ../utils/src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   404 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// Compilando src/utils/sockets.c...
+// gcc -Wall -Wextra -g -I./src -c src/utils/sockets.c -o obj/sockets.o
+// Empaquetando la biblioteca libutils.a...
+// ar rcs libutils.a obj/protocolo.o obj/sockets.o
+// ¡utils compilado con éxito!
+// --> Limpiando y compilando cpu...
+// /usr/bin/ld: src/main.o: in function `main':
+// /home/utnso/Documents/tp-2026-1c-Enfocado/cpu/src/main.c:119: undefined reference to `send_message'
+// /usr/bin/ld: /home/utnso/Documents/tp-2026-1c-Enfocado/cpu/src/main.c:133: undefined reference to `send_message'
+// collect2: error: ld returned 1 exit status
+// make: *** [Makefile:13: bin/cpu] Error 1
+// --> Limpiando y compilando io...
+// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
+// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   394 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
+// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
+//   404 |     for(int i = 0; i < count; i++) {
+//       |                      ^
+// src/main.c: In function ‘connect_to_kernel’:
+// src/main.c:40:21: warning: implicit declaration of function ‘connect_to_server’; did you mean ‘connect_to_kernel’? [-Wimplicit-function-declaration]
+//    40 |     kernel_socket = connect_to_server(ip, port);
+//       |                     ^~~~~~~~~~~~~~~~~
+//       |                     connect_to_kernel
+// src/main.c:47:5: warning: implicit declaration of function ‘send_op_code’ [-Wimplicit-function-declaration]
+//    47 |     send_op_code(kernel_socket, HANDSHAKE_IO_KERNEL);
+//       |     ^~~~~~~~~~~~
+// src/main.c: In function ‘cleanup_module’:
+// src/main.c:56:30: warning: implicit declaration of function ‘close_connection’ [-Wimplicit-function-declaration]
+//    56 |     if (kernel_socket != -1) close_connection(kernel_socket);
+//       |                              ^~~~~~~~~~~~~~~~
+// src/main.c: In function ‘process_sleep’:
+// src/main.c:71:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
+//    71 |     send_op_code(kernel_socket, RESPONSE_OK);
+//       |                                 ^~~~~~~~~~~
+//       |                                 RESPUESTA_OK
+// src/main.c:71:33: note: each undeclared identifier is reported only once for each function it appears in
+// src/main.c: In function ‘process_stdin’:
+// src/main.c:93:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
+//    93 |     send_op_code(kernel_socket, RESPONSE_OK);
+//       |                                 ^~~~~~~~~~~
+//       |                                 RESPUESTA_OK
+// src/main.c: In function ‘process_stdout’:
+// src/main.c:111:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
+//   111 |     send_op_code(kernel_socket, RESPONSE_OK);
+//       |                                 ^~~~~~~~~~~
+//       |                                 RESPUESTA_OK
+// src/main.c: In function ‘main’:
+// src/main.c:133:28: warning: implicit declaration of function ‘recv_op_code’ [-Wimplicit-function-declaration]
+//   133 |         int op_code_recv = recv_op_code(kernel_socket);
+//       |                            ^~~~~~~~~~~~
+// make: *** [Makefile:57: obj/main.o] Error 1
+// ✅ ¡Todo compilado con éxito!
+// ========================================
+// 🚀 LEVANTANDO EL SISTEMA...
+// ========================================
+// ⏳ Esperando 2 segundos para que los Kernels escuchen...
+// ⏳ Esperando 2 segundos para que la Memoria atienda...
+// 🎉 ¡Sistema completo levantado y ejecutándose!
