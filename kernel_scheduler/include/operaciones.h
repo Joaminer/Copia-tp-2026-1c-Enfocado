@@ -18,7 +18,7 @@ typedef struct
     char *algoritmo;
     char *path_inicial;
     int socket_cliente_kernel_memory;
-    
+
     int socket_io_sleep;
     int socket_io_stdin;
     int socket_io_stdout;
@@ -72,7 +72,7 @@ typedef struct {
 void* handle_io_sleep(void* args);
 void* handle_io_stdin(void* args);
 void* handle_io_stdout(void* args);
-
+t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path);
 
 void *planificador_largo_plazo(void *arg);
 void *planificador_corto_plazo(void *arg);

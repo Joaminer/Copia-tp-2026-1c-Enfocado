@@ -4,7 +4,10 @@ int main(int argc, char *argv[])
 {
     //OK
     t_kernel_info_inicial *ctx = inicializar_kernel(argc, argv);
-
+    if (ctx == NULL) {
+        printf("Fallo crítico al inicializar el Kernel Scheduler. Cerrando...\n");
+        return EXIT_FAILURE;
+    }
     //OK
     int servidor = iniciar_servidor(NULL, ctx->puerto_escucha, ctx->logger);
     //OK
@@ -24,6 +27,19 @@ int main(int argc, char *argv[])
 
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 
+    // CREAMOS EL PROCESO INICIAL (PID 0)
+    log_info(ctx->logger, "Creando proceso inicial desde script: %s", ctx->info_planificacion->path_inicial);
+    
+    // Asignamos PID 0 y Prioridad 0 
+    t_pcb* pcb_inicial = crear_pcb(0, 0, ctx->info_planificacion->path_inicial);
+
+    // Lo metemos de forma segura en la cola de NEW
+    pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
+    queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
+    pthread_mutex_unlock(&(ctx->info_planificacion->m_cola_new));
+
+    // Despertamos al Planificador de Largo Plazo
+    sem_post(&(ctx->info_planificacion->sem_procesos_new));
 
     // Usamos el nuevo cerebro del scheduler
     atender_clientes_multihilo(servidor, ctx->logger, manejar_cliente_scheduler);

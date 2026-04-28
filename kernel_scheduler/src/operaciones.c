@@ -230,8 +230,8 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
     // 1. Cargar datos del Config
-    info->quantum = config_get_int_value(ctx->config, "RR_QUANTUM");
-    info->algoritmo = config_get_string_value(ctx->config, "PLANIFICATION_ALGORITHM");
+    info->quantum = config_get_int_value(ctx->config, "QUANTUM");
+    info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
     info->path_inicial = argv[2]; 
     
     // Obtenemos el grado de multiprogramación
