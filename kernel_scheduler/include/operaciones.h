@@ -7,7 +7,7 @@
 #include <commons/config.h>
 #include "utils/sockets.h"
 #include <commons/collections/queue.h>
-
+#include <semaphore.h>
 typedef struct {
     t_log *logger;
     t_config *config;

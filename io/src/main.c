@@ -37,14 +37,14 @@ void connect_to_kernel() {
     char* ip = config_get_string_value(config, "IP_KERNEL");
     char* port = config_get_string_value(config, "PUERTO_KERNEL");
 
-    kernel_socket = connect_to_server(ip, port);
+    kernel_socket = crear_conexion(ip, port);
     if (kernel_socket == -1) {
         log_error(logger, "Failed to connect to Kernel Scheduler at %s:%s", ip, port);
         exit(EXIT_FAILURE);
     }
     
     //Enviamos Handshake identificandonos
-    send_op_code(kernel_socket, HANDSHAKE_IO_KERNEL);
+    enviar_codigo_operacion(kernel_socket, HANDSHAKE_IO_KERNEL);
     send_message(kernel_socket, io_name); //Enviamos el nombre para que el Kernel nos reconozca
     
     log_info(logger, "## Conectado a Kernel Scheduler");
@@ -53,7 +53,7 @@ void connect_to_kernel() {
 void cleanup_module() {
     log_destroy(logger);
     config_destroy(config);
-    if (kernel_socket != -1) close_connection(kernel_socket);
+    if (kernel_socket != -1) liberar_conexion(kernel_socket);
 }
 
 void process_sleep() {
@@ -68,7 +68,7 @@ void process_sleep() {
     log_info(logger, "## PID: %u Fin de IO", pid);
     
     //Avisamos al Kernel que terminamos
-    send_op_code(kernel_socket, RESPONSE_OK); 
+    enviar_codigo_operacion(kernel_socket, RESPUESTA_OK); 
 }
 
 void process_stdin() {
@@ -90,7 +90,7 @@ void process_stdin() {
     input_buffer[size_to_read] = '\0';
 
     //Enviamos los caracteres leidos al Kernel Scheduler
-    send_op_code(kernel_socket, RESPONSE_OK);
+    enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
     send_message(kernel_socket, input_buffer);
 
     log_info(logger, "## PID: %u Fin de IO", pid);
@@ -108,7 +108,7 @@ void process_stdout() {
     log_info(logger, "## PID: %u Fin de IO", pid);
 
     //Avisamos al Kernel que terminamos la escritura
-    send_op_code(kernel_socket, RESPONSE_OK);
+    enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
     free(content);
 }
 
@@ -130,7 +130,7 @@ int main(int argc, char* argv[]) {
     log_info(logger, "Módulo de IO (%s) listo y a la espera de peticiones.", io_name);
 
     while (1) {
-        int op_code_recv = recv_op_code(kernel_socket);
+        int op_code_recv = recibir_operacion(kernel_socket);
 
         if (op_code_recv <= 0) {
             log_error(logger, "Desconexión inesperada del Kernel Scheduler. Cerrando módulo...");

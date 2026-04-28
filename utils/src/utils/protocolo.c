@@ -470,3 +470,7 @@ void* recv_memory_buffer(int memory_socket, uint32_t size) {
     }
     return buffer;
 }
+
+void send_message(int socket, char* mensaje) {
+    enviar_mensaje(mensaje, socket);
+}
