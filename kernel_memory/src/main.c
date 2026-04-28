@@ -11,33 +11,29 @@ void* manejar_cliente_memoria(void* arg) {
     t_log* logger = args->logger;
     free(args); 
 
-    // AGREGAMOS EL BUCLE INFINITO
     while (1) { 
         int codigo_operacion = recibir_operacion(socket_cliente);
 
-        // Si recibir_operacion devuelve -1, el cliente se desconectó
         if (codigo_operacion == -1) {
             log_warning(logger, "Un cliente se desconectó del Kernel Memory.");
-            break; // Rompemos el while para terminar el hilo
+            break; 
         }
 
         switch (codigo_operacion) {
             case HANDSHAKE_CPU_MEMORIA:
                 log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
-                
-                
                 break;
-            case HANDSHAKE_MS_MEMORIA:
+            case HANDSHAKE_MS_MEMORIA: {
                 log_info(logger, "¡Se conectó un Memory Stick!");
                 int tam_memoria;
                 recv(socket_cliente, &tam_memoria, sizeof(int), MSG_WAITALL);
                 log_info(logger, "El Memory Stick tiene un tamaño de: %d bytes", tam_memoria);
                 break;
+            }
             case HANDSHAKE_SWAP_MEMORIA:
                 log_info(logger, "¡Se conectó el módulo Swap al Kernel Memory!");
                 break;
-           case PEDIDO_INSTRUCCION: 
-
+            case PEDIDO_INSTRUCCION: {
                 log_info(logger, "¡Nuevo Pedido de Instruccion");
                 uint32_t pc;
                 uint32_t pid;
@@ -47,32 +43,30 @@ void* manejar_cliente_memoria(void* arg) {
                 sprintf(path_archivo, "scripts/proceso_%d.txt", pid);
                 obtener_y_enviar_instruccion(socket_cliente, pid, path_archivo, pc, logger);
                 break;
-           
-           case CREAR_PROCESO: 
-
+            }
+            case CREAR_PROCESO: {
                 log_info(logger, "¡Nuevo proceso Creado!");
                 uint32_t pid;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 crear_proceso(socket_cliente, pid, logger);
                 break;
-           
-           case LECTURA_MEMORIA: 
-
+            }
+            case LECTURA_MEMORIA: {
                 log_info(logger, "¡Consulta de lectura de memoria");
                 uint32_t pid;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 leer_memoria(socket_cliente, pid, logger);
                 break;
-           
-           case ESCRITURA_MEMORIA: 
-
+            }
+            case ESCRITURA_MEMORIA: {
                 log_info(logger, "¡Consulta de escritura de memoria!");
                 uint32_t pid;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 escribir_memoria(socket_cliente, pid, logger);
                 break;
-           
-    }
+            }
+        }
+    } // ESTA ES LA LLAVE DEL WHILE QUE FALTABA
     return NULL;
 }
 

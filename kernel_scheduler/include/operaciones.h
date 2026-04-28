@@ -8,25 +8,9 @@
 #include "utils/sockets.h"
 #include <commons/collections/queue.h>
 #include <semaphore.h>
-typedef struct {
-    t_log *logger;
-    t_config *config;
-    char *puerto_escucha;
+#include <pthread.h>
+#include "utils/estructuras.h"
 
-    t_informacion_planificador *info_planificacion;  
-
-} t_kernel_info_inicial;
-
-typedef struct 
-{
-    int quantum;
-    char *algoritmo;
-    char *path_inicial;
-    int socket_cliente_kernel_memory;
-    //todos los recursos que usaran los planificadores
-    t_queue ready;
-    sem_t sem_multiprogramacion;
-}t_informacion_planificador;
 
 typedef struct 
 {
@@ -56,6 +40,12 @@ typedef struct
     sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
 } t_informacion_planificador;
 
+typedef struct {
+    t_log *logger;
+    t_config *config;
+    char *puerto_escucha;
+    t_informacion_planificador *info_planificacion;  
+} t_kernel_info_inicial;
 //obviamenteeee hay que hacerlo mas particionado , pero funciona por ahora
 void* manejar_cliente_scheduler(void* arg);
 t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[]);
@@ -78,4 +68,7 @@ void* handle_io_sleep(void* args);
 void* handle_io_stdin(void* args);
 void* handle_io_stdout(void* args);
 
+
+void *planificador_largo_plazo(void *arg);
+void *planificador_corto_plazo(void *arg);
 #endif
