@@ -156,7 +156,7 @@ int main(int argc, char* argv[]) {
     cleanup_module();
     return EXIT_SUCCESS;
 }
-// // utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
+// utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
 // ========================================
 // 🔨 COMPILANDO MÓDULOS...
 // ========================================
@@ -170,6 +170,7 @@ int main(int argc, char* argv[]) {
 //   404 |     for(int i = 0; i < count; i++) {
 //       |                      ^
 // --> Limpiando y compilando kernel_memory...
+
 // src/utils/protocolo.c: In function ‘buffer_add_access_list’:
 // src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
 //   394 |     for(int i = 0; i < count; i++) {
@@ -179,24 +180,35 @@ int main(int argc, char* argv[]) {
 //   404 |     for(int i = 0; i < count; i++) {
 //       |                      ^
 // src/main.c: In function ‘manejar_cliente_memoria’:
-// src/main.c:59:26: error: redeclaration of ‘pid’ with no linkage
-//    59 |                 uint32_t pid;
+// src/main.c:54:26: error: redeclaration of ‘pid’ with no linkage
+//    54 |                 uint32_t pid;
 //       |                          ^~~
-// src/main.c:45:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    45 |                 uint32_t pid;
+// src/main.c:43:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    43 |                 uint32_t pid;
 //       |                          ^~~
-// src/main.c:77:26: error: redeclaration of ‘pid’ with no linkage
-//    77 |                 uint32_t pid;
+// src/main.c:62:26: error: redeclaration of ‘pid’ with no linkage
+//    62 |                 uint32_t pid;
 //       |                          ^~~
-// src/main.c:59:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    59 |                 uint32_t pid;
+// src/main.c:54:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    54 |                 uint32_t pid;
 //       |                          ^~~
-// src/main.c:86:26: error: redeclaration of ‘pid’ with no linkage
-//    86 |                 uint32_t pid;
+// src/main.c:70:26: error: redeclaration of ‘pid’ with no linkage
+//    70 |                 uint32_t pid;
 //       |                          ^~~
-// src/main.c:77:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    77 |                 uint32_t pid;
+// src/main.c:62:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
+//    62 |                 uint32_t pid;
 //       |                          ^~~
+// src/main.c:82:5: warning: ‘main’ is normally a non-static function [-Wmain]
+//    82 | int main(int argc, char* argv[]) {
+//       |     ^~~~
+// src/main.c:115:1: error: expected declaration or statement at end of input
+//   115 | }
+//       | ^
+// src/main.c:116: warning: control reaches end of non-void function [-Wreturn-type]
+// At top level:
+// src/main.c:82:5: warning: ‘main’ defined but not used [-Wunused-function]
+//    82 | int main(int argc, char* argv[]) {
+//       |     ^~~~
 // make: *** [Makefile:57: obj/main.o] Error 1
 // --> Limpiando y compilando kernel_scheduler...
 // src/utils/protocolo.c: In function ‘buffer_add_access_list’:
@@ -211,21 +223,6 @@ int main(int argc, char* argv[]) {
 // src/../include/operaciones.h:16:5: error: unknown type name ‘t_informacion_planificador’
 //    16 |     t_informacion_planificador *info_planificacion;
 //       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-// src/../include/operaciones.h:28:5: error: unknown type name ‘sem_t’
-//    28 |     sem_t sem_multiprogramacion;
-//       |     ^~~~~
-// src/../include/operaciones.h:41:5: error: unknown type name ‘sem_t’
-//    41 |     sem_t sem_cpu_libre; // <-- NUEVO: Para saber si la CPU está trabajando
-//       |     ^~~~~
-// src/../include/operaciones.h:54:5: error: unknown type name ‘sem_t’
-//    54 |     sem_t sem_procesos_new;       // Avisa que hay procesos esperando en NEW
-//       |     ^~~~~
-// src/../include/operaciones.h:55:5: error: unknown type name ‘sem_t’
-//    55 |     sem_t sem_procesos_ready;     // Avisa al Corto Plazo que hay trabajo
-//       |     ^~~~~
-// src/../include/operaciones.h:56:5: error: unknown type name ‘sem_t’
-//    56 |     sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
-//       |     ^~~~~
 // src/../include/operaciones.h:57:3: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
 //    57 | } t_informacion_planificador;
 //       |   ^~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -233,10 +230,6 @@ int main(int argc, char* argv[]) {
 //    29 | }t_informacion_planificador;
 //       |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
 // src/main.c: In function ‘main’:
-// src/main.c:9:20: warning: implicit declaration of function ‘iniciar_servidor_kernel’; did you mean ‘iniciar_servidor’? [-Wimplicit-function-declaration]
-//     9 |     int servidor = iniciar_servidor_kernel(ctx);
-//       |                    ^~~~~~~~~~~~~~~~~~~~~~~
-//       |                    iniciar_servidor
 // src/main.c:21:52: error: ‘planificador_largo_plazo’ undeclared (first use in this function)
 //    21 |     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, ctx->info_planificacion);
 //       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
@@ -244,26 +237,6 @@ int main(int argc, char* argv[]) {
 // src/main.c:25:52: error: ‘planificador_corto_plazo’ undeclared (first use in this function)
 //    25 |     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 //       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
-// src/main.c:31:5: error: too few arguments to function ‘pthread_join’
-//    31 |     pthread_join(hilo_planificador_corto);
-//       |     ^~~~~~~~~~~~
-// In file included from ../utils/src/utils/sockets.h:6,
-//                  from ../utils/src/utils/protocolo.h:4,
-//                  from src/../include/operaciones.h:4,
-//                  from src/main.c:1:
-// /usr/include/pthread.h:219:12: note: declared here
-//   219 | extern int pthread_join (pthread_t __th, void **__thread_return);
-//       |            ^~~~~~~~~~~~
-// src/main.c:32:5: error: too few arguments to function ‘pthread_join’
-//    32 |     pthread_join(hilo_planificador_largo);
-//       |     ^~~~~~~~~~~~
-// In file included from ../utils/src/utils/sockets.h:6,
-//                  from ../utils/src/utils/protocolo.h:4,
-//                  from src/../include/operaciones.h:4,
-//                  from src/main.c:1:
-// /usr/include/pthread.h:219:12: note: declared here
-//   219 | extern int pthread_join (pthread_t __th, void **__thread_return);
-//       |            ^~~~~~~~~~~~
 // make: *** [Makefile:62: obj/main.o] Error 1
 // --> Limpiando y compilando memory_stick...
 // --> Limpiando y compilando swap...
@@ -283,11 +256,6 @@ int main(int argc, char* argv[]) {
 // ar rcs libutils.a obj/protocolo.o obj/sockets.o
 // ¡utils compilado con éxito!
 // --> Limpiando y compilando cpu...
-// /usr/bin/ld: src/main.o: in function `main':
-// /home/utnso/Documents/tp-2026-1c-Enfocado/cpu/src/main.c:119: undefined reference to `send_message'
-// /usr/bin/ld: /home/utnso/Documents/tp-2026-1c-Enfocado/cpu/src/main.c:133: undefined reference to `send_message'
-// collect2: error: ld returned 1 exit status
-// make: *** [Makefile:13: bin/cpu] Error 1
 // --> Limpiando y compilando io...
 // src/utils/protocolo.c: In function ‘buffer_add_access_list’:
 // src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
@@ -297,43 +265,7 @@ int main(int argc, char* argv[]) {
 // src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
 //   404 |     for(int i = 0; i < count; i++) {
 //       |                      ^
-// src/main.c: In function ‘connect_to_kernel’:
-// src/main.c:40:21: warning: implicit declaration of function ‘connect_to_server’; did you mean ‘connect_to_kernel’? [-Wimplicit-function-declaration]
-//    40 |     kernel_socket = connect_to_server(ip, port);
-//       |                     ^~~~~~~~~~~~~~~~~
-//       |                     connect_to_kernel
-// src/main.c:47:5: warning: implicit declaration of function ‘send_op_code’ [-Wimplicit-function-declaration]
-//    47 |     send_op_code(kernel_socket, HANDSHAKE_IO_KERNEL);
-//       |     ^~~~~~~~~~~~
-// src/main.c: In function ‘cleanup_module’:
-// src/main.c:56:30: warning: implicit declaration of function ‘close_connection’ [-Wimplicit-function-declaration]
-//    56 |     if (kernel_socket != -1) close_connection(kernel_socket);
-//       |                              ^~~~~~~~~~~~~~~~
-// src/main.c: In function ‘process_sleep’:
-// src/main.c:71:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
-//    71 |     send_op_code(kernel_socket, RESPONSE_OK);
-//       |                                 ^~~~~~~~~~~
-//       |                                 RESPUESTA_OK
-// src/main.c:71:33: note: each undeclared identifier is reported only once for each function it appears in
-// src/main.c: In function ‘process_stdin’:
-// src/main.c:93:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
-//    93 |     send_op_code(kernel_socket, RESPONSE_OK);
-//       |                                 ^~~~~~~~~~~
-//       |                                 RESPUESTA_OK
-// src/main.c: In function ‘process_stdout’:
-// src/main.c:111:33: error: ‘RESPONSE_OK’ undeclared (first use in this function); did you mean ‘RESPUESTA_OK’?
-//   111 |     send_op_code(kernel_socket, RESPONSE_OK);
-//       |                                 ^~~~~~~~~~~
-//       |                                 RESPUESTA_OK
-// src/main.c: In function ‘main’:
-// src/main.c:133:28: warning: implicit declaration of function ‘recv_op_code’ [-Wimplicit-function-declaration]
-//   133 |         int op_code_recv = recv_op_code(kernel_socket);
-//       |                            ^~~~~~~~~~~~
-// make: *** [Makefile:57: obj/main.o] Error 1
 // ✅ ¡Todo compilado con éxito!
 // ========================================
 // 🚀 LEVANTANDO EL SISTEMA...
 // ========================================
-// ⏳ Esperando 2 segundos para que los Kernels escuchen...
-// ⏳ Esperando 2 segundos para que la Memoria atienda...
-// 🎉 ¡Sistema completo levantado y ejecutándose!
