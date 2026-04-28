@@ -36,7 +36,7 @@ t_pcb* recibir_pcb(int socket);
 
 void enviar_instruccion(int socket, char* instruccion);
 char* recibir_instruccion(int socket);
-
+void enviar_solicitud_creacion(int socket, uint32_t pid, char *path);
 //  FUNCIONES IO 
 
 //Funciones auxiliares: Red y Buffers

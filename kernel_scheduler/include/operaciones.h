@@ -19,6 +19,9 @@ typedef struct
     char *path_inicial;
     int socket_cliente_kernel_memory;
     
+    int socket_io_sleep;
+    int socket_io_stdin;
+    int socket_io_stdout;
    
     int socket_cpu_dispatch;
     int socket_cpu_interrupt;     // <-- NUEVO: Para saber por dónde mandarle a la CPU
@@ -47,6 +50,8 @@ typedef struct {
     t_informacion_planificador *info_planificacion;  
 } t_kernel_info_inicial;
 //obviamenteeee hay que hacerlo mas particionado , pero funciona por ahora
+t_kernel_info_inicial *cargar_info_inicial(char *argv[]);
+t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicial *ctx, char *argv[]);
 void* manejar_cliente_scheduler(void* arg);
 t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[]);
 void *iniciar_planificador(void *arg);

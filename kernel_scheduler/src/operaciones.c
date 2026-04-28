@@ -122,7 +122,7 @@ void *manejar_cliente_scheduler(void *arg)
         // LOGICA PARA EL IO
         case IO_SYSCALL: {
             //Recibimos la interfaz que se pidio SLEEP, STDIN o STDOUT
-            char* interface = recibir_mensaje(socket_cliente);
+            char* interface = recv_string(socket_cliente);
             
             if (strcmp(interface, "SLEEP") == 0) {
                 uint32_t time = recv_uint32(socket_cliente);
@@ -262,7 +262,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     // El semáforo de multiprogramación arranca con el valor del config
     sem_init(&(info->sem_multiprogramacion), 0, grado_mult); 
 
-    info->socket_cpu = -1;
+    
     sem_init(&(info->sem_cpu_libre), 0, 0); // Arranca en 0 y se pone en 1 cuando la CPU se conecta
     
     contexto = info; 
@@ -384,12 +384,12 @@ void* handle_io_sleep(void* args) {
     t_io_sleep_args* sleep_args = (t_io_sleep_args*)args;
     
     //Le mandamos al IO correspondiente
-    send_op_code(contexto->socket_io_sleep, MESSAGE); // Usamos MESSAGE temporalmente o uno nuevo
+    enviar_codigo_operacion(contexto->socket_io_sleep, MENSAJE); // Usamos MESSAGE temporalmente o uno nuevo
     send(contexto->socket_io_sleep, &(sleep_args->pcb->pid), sizeof(uint32_t), 0);
     send(contexto->socket_io_sleep, &(sleep_args->sleep_time_ms), sizeof(uint32_t), 0);
 
     //Esperamos el OK
-    if(recibir_operacion(contexto->socket_io_sleep) == RESPONSE_OK) {
+    if(recibir_operacion(contexto->socket_io_sleep) == RESPUESTA_OK) {
         log_info(logger, "## (%d) finalizó IO (SLEEP) y pasa a READY", sleep_args->pcb->pid);
         
         //Lo devolvemos a la cola de ready
@@ -408,19 +408,19 @@ void* handle_io_stdin(void* args) {
     t_io_std_args* std_args = (t_io_std_args*)args;
 
     //Le pedimos al IO STDIN que lea del teclado
-    send_op_code(contexto->socket_io_stdin, MESSAGE);
+    enviar_codigo_operacion(contexto->socket_io_stdin, MENSAJE);
     send(contexto->socket_io_stdin, &(std_args->pcb->pid), sizeof(uint32_t), 0);
     send(contexto->socket_io_stdin, &(std_args->size), sizeof(uint32_t), 0);
 
     //Esperamos que el usuario ingrese la info y el IO la devuelva
-    if(recibir_operacion(contexto->socket_io_stdin) == RESPONSE_OK) {
+    if(recibir_operacion(contexto->socket_io_stdin) == RESPUESTA_OK) {
         char* input_usuario = recv_string(contexto->socket_io_stdin);
         
         //Kernel Scheduler: Manda la peticion a Kernel Memory
         send_memory_write_request(contexto->socket_cliente_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, input_usuario, std_args->size);
         
         //Asumiendo que la Memory responde OK
-        if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPONSE_OK) {
+        if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPUESTA_OK) {
             log_info(logger, "## (%d) finalizó IO (STDIN) y pasa a READY", std_args->pcb->pid);
             
             pthread_mutex_lock(&(contexto->m_cola_ready));
@@ -445,7 +445,7 @@ void* handle_io_stdout(void* args) {
     send_memory_read_request(contexto->socket_cliente_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, std_args->size);
     
     //Esperamos la respuesta de la Memory con el buffer de datos
-    if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPONSE_OK) {
+    if (recibir_operacion(contexto->socket_cliente_kernel_memory) == RESPUESTA_OK) {
         char* data_from_memory = (char*)recv_memory_buffer(contexto->socket_cliente_kernel_memory, std_args->size);
         
         //Aseguramos que sea un string terminando en nulo para mandarlo al IO
@@ -453,12 +453,12 @@ void* handle_io_stdout(void* args) {
         memcpy(safe_string, data_from_memory, std_args->size);
         
         //Le mandamos los datos extraidos al IO STDOUT
-        send_op_code(contexto->socket_io_stdout, MESSAGE);
+        enviar_codigo_operacion(contexto->socket_io_stdout, MENSAJE);
         send(contexto->socket_io_stdout, &(std_args->pcb->pid), sizeof(uint32_t), 0);
         send_message(contexto->socket_io_stdout, safe_string);
         
         //Esperamos que el STDOUT imprima y confirme
-        if(recibir_operacion(contexto->socket_io_stdout) == RESPONSE_OK) {
+        if(recibir_operacion(contexto->socket_io_stdout) == RESPUESTA_OK) {
             log_info(logger, "## (%d) finalizó IO (STDOUT) y pasa a READY", std_args->pcb->pid);
             
             pthread_mutex_lock(&(contexto->m_cola_ready));

@@ -386,12 +386,11 @@ static void buffer_add_memory_access(t_buffer* buffer, t_acceso_memoria* access)
     buffer_add_uint32(buffer, access->direccion_fisica);
     buffer_add_uint32(buffer, access->tamanio);
 }
-
 void buffer_add_access_list(t_buffer* buffer, t_list* access_list) {
     uint32_t count = list_size(access_list);
     buffer_add_uint32(buffer, count);
     
-    for(int i = 0; i < count; i++) {
+    for(uint32_t i = 0; i < count; i++) {
         t_acceso_memoria* access = list_get(access_list, i);
         buffer_add_memory_access(buffer, access);
     }
@@ -401,7 +400,7 @@ t_list* buffer_read_access_list(t_buffer* buffer) {
     uint32_t count = buffer_read_uint32(buffer);
     t_list* list = list_create();
     
-    for(int i = 0; i < count; i++) {
+    for(uint32_t i = 0; i < count; i++) {
         t_acceso_memoria* access = malloc(sizeof(t_acceso_memoria));
         access->direccion_fisica = buffer_read_uint32(buffer);
         access->tamanio = buffer_read_uint32(buffer);
