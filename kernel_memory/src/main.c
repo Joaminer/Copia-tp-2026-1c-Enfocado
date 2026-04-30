@@ -34,21 +34,43 @@ void* manejar_cliente_memoria(void* arg) {
                 log_info(logger, "¡Se conectó el módulo Swap al Kernel Memory!");
                 break;
             case PEDIDO_INSTRUCCION: {
-                log_info(logger, "¡Nuevo Pedido de Instruccion");
+                log_info(logger, " Nuevo Pedido de Instruccion");
                 uint32_t pc;
                 uint32_t pid;
+                // IMPORTANTE: leer (drenar) el op_code que manda la CPU antes, si es que la CPU lo está mandando.
+                //en el código actual la CPU solo manda pid y pc, así que esto está bien:
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
-                char path_archivo[64];
-                sprintf(path_archivo, "scripts/proceso_%d.txt", pid);
+                
+                char path_archivo[128];
+                // FIX TEMPORAL: Apuntamos directamente al archivo real subiendo un nivel de directorio
+                sprintf(path_archivo, "../scripts/proceso_1.txt"); 
+                
                 obtener_y_enviar_instruccion(socket_cliente, pid, path_archivo, pc, logger);
                 break;
             }
             case CREAR_PROCESO: {
-                log_info(logger, "¡Nuevo proceso Creado!");
+                log_info(logger, "Nuevo proceso Creado!");
+
+                // 1. Drenamos el tamaño total del buffer que manda el protocolo
+                uint32_t tam_buffer;
+                recv(socket_cliente, &tam_buffer, sizeof(uint32_t), MSG_WAITALL);
+
+                // 2. Leemos el PID
                 uint32_t pid;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+
+                // 3. Leemos el tamaño del path
+                uint32_t tam_path;
+                recv(socket_cliente, &tam_path, sizeof(uint32_t), MSG_WAITALL);
+
+                // 4. Leemos el string del path
+                char* path_script = malloc(tam_path);
+                recv(socket_cliente, path_script, tam_path, MSG_WAITALL);
+
                 crear_proceso(socket_cliente, pid, logger);
+
+                free(path_script);
                 break;
             }
             case LECTURA_MEMORIA: {

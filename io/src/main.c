@@ -69,6 +69,7 @@ void process_sleep() {
     
     //Avisamos al Kernel que terminamos
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK); 
+    send(kernel_socket, &pid, sizeof(uint32_t), 0);
 }
 
 void process_stdin() {
@@ -91,6 +92,7 @@ void process_stdin() {
 
     //Enviamos los caracteres leidos al Kernel Scheduler
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
+    send(kernel_socket, &pid, sizeof(uint32_t), 0);
     send_message(kernel_socket, input_buffer);
 
     log_info(logger, "## PID: %u Fin de IO", pid);
@@ -109,6 +111,7 @@ void process_stdout() {
 
     //Avisamos al Kernel que terminamos la escritura
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
+    send(kernel_socket, &pid, sizeof(uint32_t), 0);
     free(content);
 }
 
@@ -132,7 +135,7 @@ int main(int argc, char* argv[]) {
     while (1) {
         int op_code_recv = recibir_operacion(kernel_socket);
 
-        if (op_code_recv <= 0) {
+        if (op_code_recv == -1) {
             log_error(logger, "Desconexión inesperada del Kernel Scheduler. Cerrando módulo...");
             break;
         }
@@ -156,116 +159,3 @@ int main(int argc, char* argv[]) {
     cleanup_module();
     return EXIT_SUCCESS;
 }
-// utnso@utnso:~/Documents/tp-2026-1c-Enfocado$ ./testear_todo.sh
-// ========================================
-// 🔨 COMPILANDO MÓDULOS...
-// ========================================
-// --> Limpiando y compilando utils...
-// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   394 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   404 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// --> Limpiando y compilando kernel_memory...
-
-// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   394 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   404 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// src/main.c: In function ‘manejar_cliente_memoria’:
-// src/main.c:54:26: error: redeclaration of ‘pid’ with no linkage
-//    54 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:43:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    43 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:62:26: error: redeclaration of ‘pid’ with no linkage
-//    62 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:54:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    54 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:70:26: error: redeclaration of ‘pid’ with no linkage
-//    70 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:62:26: note: previous declaration of ‘pid’ with type ‘uint32_t’ {aka ‘unsigned int’}
-//    62 |                 uint32_t pid;
-//       |                          ^~~
-// src/main.c:82:5: warning: ‘main’ is normally a non-static function [-Wmain]
-//    82 | int main(int argc, char* argv[]) {
-//       |     ^~~~
-// src/main.c:115:1: error: expected declaration or statement at end of input
-//   115 | }
-//       | ^
-// src/main.c:116: warning: control reaches end of non-void function [-Wreturn-type]
-// At top level:
-// src/main.c:82:5: warning: ‘main’ defined but not used [-Wunused-function]
-//    82 | int main(int argc, char* argv[]) {
-//       |     ^~~~
-// make: *** [Makefile:57: obj/main.o] Error 1
-// --> Limpiando y compilando kernel_scheduler...
-// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   394 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   404 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// In file included from src/main.c:1:
-// src/../include/operaciones.h:16:5: error: unknown type name ‘t_informacion_planificador’
-//    16 |     t_informacion_planificador *info_planificacion;
-//       |     ^~~~~~~~~~~~~~~~~~~~~~~~~~
-// src/../include/operaciones.h:57:3: error: conflicting types for ‘t_informacion_planificador’; have ‘struct <anonymous>’
-//    57 | } t_informacion_planificador;
-//       |   ^~~~~~~~~~~~~~~~~~~~~~~~~~
-// src/../include/operaciones.h:29:2: note: previous declaration of ‘t_informacion_planificador’ with type ‘t_informacion_planificador’
-//    29 | }t_informacion_planificador;
-//       |  ^~~~~~~~~~~~~~~~~~~~~~~~~~
-// src/main.c: In function ‘main’:
-// src/main.c:21:52: error: ‘planificador_largo_plazo’ undeclared (first use in this function)
-//    21 |     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, ctx->info_planificacion);
-//       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
-// src/main.c:21:52: note: each undeclared identifier is reported only once for each function it appears in
-// src/main.c:25:52: error: ‘planificador_corto_plazo’ undeclared (first use in this function)
-//    25 |     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
-//       |                                                    ^~~~~~~~~~~~~~~~~~~~~~~~
-// make: *** [Makefile:62: obj/main.o] Error 1
-// --> Limpiando y compilando memory_stick...
-// --> Limpiando y compilando swap...
-// Compilando src/utils/protocolo.c...
-// gcc -Wall -Wextra -g -I./src -c src/utils/protocolo.c -o obj/protocolo.o
-// ../utils/src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-// ../utils/src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   394 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// ../utils/src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-// ../utils/src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   404 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// Compilando src/utils/sockets.c...
-// gcc -Wall -Wextra -g -I./src -c src/utils/sockets.c -o obj/sockets.o
-// Empaquetando la biblioteca libutils.a...
-// ar rcs libutils.a obj/protocolo.o obj/sockets.o
-// ¡utils compilado con éxito!
-// --> Limpiando y compilando cpu...
-// --> Limpiando y compilando io...
-// src/utils/protocolo.c: In function ‘buffer_add_access_list’:
-// src/utils/protocolo.c:394:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   394 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// src/utils/protocolo.c: In function ‘buffer_read_access_list’:
-// src/utils/protocolo.c:404:22: warning: comparison of integer expressions of different signedness: ‘int’ and ‘uint32_t’ {aka ‘unsigned int’} [-Wsign-compare]
-//   404 |     for(int i = 0; i < count; i++) {
-//       |                      ^
-// ✅ ¡Todo compilado con éxito!
-// ========================================
-// 🚀 LEVANTANDO EL SISTEMA...
-// ========================================

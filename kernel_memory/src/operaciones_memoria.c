@@ -35,7 +35,7 @@ void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path_a
     if (instruccion_encontrada) {
         // ¡CORREGIDO! Log exacto que pide el TP con el PID incluido
         log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, program_counter, linea);
-        enviar_mensaje(linea, socket_cliente);
+        enviar_instruccion(socket_cliente, linea);
     } else {
         log_error(logger, "No se encontró la instrucción para el PC: %d del PID: %d", program_counter, pid);
     }

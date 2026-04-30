@@ -1,0 +1,5 @@
+[INFO] 21:47:41:312 CPU/(16674:16674): Conectado al Scheduler (Puerto Dispatch)
+[0m[INFO] 21:47:41:312 CPU/(16674:16674): Conectado al Scheduler (Puerto Interrupt)
+[0m[INFO] 21:47:41:313 CPU/(16674:16674): Conectado exitosamente al Kernel Memory
+[0m[INFO] 21:47:41:313 CPU/(16674:16674): Esperando que el Scheduler me mande un PCB...
+[0m

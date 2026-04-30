@@ -26,19 +26,24 @@ gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./b
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2
 
-# 3. Levantar los módulos de almacenamiento
-gnome-terminal --title="Memory Stick" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 1024; exec bash"
-gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config; exec bash"
+
+gnome-terminal --title="Memory Stick" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 1024 2>&1 | tee ../logs_terminal/memory_stick.txt; exec bash"
+gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config 2>&1 | tee ../logs_terminal/swap.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que la Memoria atienda..."
 sleep 2
 
-# 4. Levantar los clientes de ejecución
-gnome-terminal --title="CPU" -- bash -c "cd cpu && ./bin/cpu config/cpu.config 1; exec bash"
+# LEVANTAMOS LAS IO PRIMERO
+echo "⏳ Levantando módulos de I/O..."
+gnome-terminal --title="IO - STDIN" -- bash -c "cd io && ./bin/io config/io.config STDIN 2>&1 | tee ../logs_terminal/io_stdin.txt; exec bash"
+gnome-terminal --title="IO - STDOUT" -- bash -c "cd io && ./bin/io config/io.config STDOUT 2>&1 | tee ../logs_terminal/io_stdout.txt; exec bash"
+gnome-terminal --title="IO - SLEEP" -- bash -c "cd io && ./bin/io config/io.config SLEEP 2>&1 | tee ../logs_terminal/io_sleep.txt; exec bash"
 
-#5. Levantamos el IO
-gnome-terminal --title="IO - STDIN" -- bash -c "cd io && ./bin/io config/io.config STDIN; exec bash"
-gnome-terminal --title="IO - STDOUT" -- bash -c "cd io && ./bin/io config/io.config STDOUT; exec bash"
-gnome-terminal --title="IO - SLEEP" -- bash -c "cd io && ./bin/io config/io.config SLEEP; exec bash"
+echo "⏳ Esperando 2 segundos para que las IO se conecten al Scheduler..."
+sleep 2
 
-echo "🎉 ¡Sistema completo levantado y ejecutándose!"
+# LEVANTAMOS LA CPU AL FINAL
+echo "🚀 Levantando la CPU..."
+gnome-terminal --title="CPU" -- bash -c "cd cpu && ./bin/cpu config/cpu.config 1 2>&1 | tee ../logs_terminal/cpu.txt; exec bash"
+
+echo "🎉 ¡Sistema completo levantado y guardando logs!"

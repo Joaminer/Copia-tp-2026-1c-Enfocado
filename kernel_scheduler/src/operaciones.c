@@ -102,28 +102,47 @@ void *manejar_cliente_scheduler(void *arg)
         case HANDSHAKE_CPU_DISPATCH:
             log_info(logger, "¡Se conectó la CPU al puerto de Dispatch!");
             contexto->socket_cpu_dispatch = socket_cliente;
-            
-            // acá puede requerir que SOLO CUANDO ESTÉN LOS DOS SOCKETS 
-            // se libere la CPU, pero por ahora con guardar el socket estamos bien.
+            // Drenamos el id_cpu que manda la CPU
+            int id_cpu_dispatch;
+            recv(socket_cliente, &id_cpu_dispatch, sizeof(int), MSG_WAITALL);
             break;
 
-        // --- LA CPU SE CONECTA POR INTERRUPT ---
         case HANDSHAKE_CPU_INTERRUPT:
             log_info(logger, "¡Se conectó la CPU al puerto de Interrupciones!");
             contexto->socket_cpu_interrupt = socket_cliente;
-            
-            // Cuando la CPU ya nos conectó los dos cables, AHORA SÍ la liberamos
+            // Drenamos el id_cpu que manda la CPU
+            int id_cpu_int;
+            recv(socket_cliente, &id_cpu_int, sizeof(int), MSG_WAITALL);
             sem_post(&(contexto->sem_cpu_libre));
             break;
+
         case HANDSHAKE_IO_KERNEL:
             log_info(logger, "¡Se conectó una Interfaz de Entrada/Salida (IO)!");
-            break;
+            // La IO manda un send_message justo después del handshake.
+            // send_message envía: [OP_CODE (MENSAJE)] + [TAMAÑO] + [STRING]. Hay que consumirlo entero.
+            int op_mensaje = recibir_operacion(socket_cliente);
+            if (op_mensaje == MENSAJE) {
+                uint32_t size;
+                recv(socket_cliente, &size, sizeof(uint32_t), MSG_WAITALL);
+                char* nombre_io = malloc(size);
+                recv(socket_cliente, nombre_io, size, MSG_WAITALL);
+                log_info(logger, "Interfaz IO identificada como: %s", nombre_io);
+                // Guardamos el socket para poder mandarle cosas después
+                if (strcmp(nombre_io, "SLEEP") == 0) contexto->socket_io_sleep = socket_cliente;
+                else if (strcmp(nombre_io, "STDIN") == 0) contexto->socket_io_stdin = socket_cliente;
+                else if (strcmp(nombre_io, "STDOUT") == 0) contexto->socket_io_stdout = socket_cliente;
+                free(nombre_io);
+            }
+        break;
 
         // LOGICA PARA EL IO
         case IO_SYSCALL: {
             //Recibimos la interfaz que se pidio SLEEP, STDIN o STDOUT
             char* interface = recv_string(socket_cliente);
-            
+            if (interface == NULL) {
+                log_error(logger, "Error al recibir la interfaz de IO. Ignorando Syscall...");
+                break;
+            }
             if (strcmp(interface, "SLEEP") == 0) {
                 uint32_t time = recv_uint32(socket_cliente);
                 
@@ -168,6 +187,18 @@ void *manejar_cliente_scheduler(void *arg)
             sem_post(&(contexto->sem_cpu_libre)); //La CPU queda libre para el siguiente proceso
             break;
         }
+        case RESPUESTA_OK: {
+            uint32_t pid_despierto;
+            recv(socket_cliente, &pid_despierto, sizeof(uint32_t), MSG_WAITALL);
+
+            log_info(logger, "## (%d) finalizó IO y pasa a READY", pid_despierto);
+
+            //  Buscar en la lista de procesos Bloqueados 
+            // cuál es el PCB que tiene pcb->pid == pid_despierto.
+            // Una vez que una vez encontrado,se saca de Bloqueados, se pone estado READY, 
+            // se pone en cola_ready y hacemos el sem_post de procesos_ready.
+            break;
+        }
         default:
             log_warning(logger, "Operación desconocida en Scheduler. Código: %d", codigo_operacion);
             break;
@@ -208,8 +239,8 @@ t_kernel_info_inicial *cargar_info_inicial(char *argv[])
     t_kernel_info_inicial *ctx = malloc(sizeof(t_kernel_info_inicial));
     //FALTA LA IPPPPPPPPPP
     ctx->logger = log_create("kernel_scheduler.log", "KERNEL", true, LOG_LEVEL_INFO);
-    ctx->config = config_create(argv[1]);
-
+    logger = ctx->logger;
+    ctx->config = config_create(argv[1]);  
     if (ctx->config == NULL) {
         log_error(ctx->logger, "No se encontró el archivo de configuración.");
         log_destroy(ctx->logger);
@@ -374,6 +405,12 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
     // pcb->recursos_asignados = list_create();
     //  El quantum lo tomás del archivo de configuración
     // pcb->quantum = config_get_int_value(config, "RR_QUANTUM");
+
+    pcb->program_counter = 0;
+    pcb->registros_cpu.AX = 0;
+    pcb->registros_cpu.BX = 0;
+    pcb->registros_cpu.CX = 0;
+    pcb->registros_cpu.DX = 0;
     return pcb;
 }
 
@@ -389,16 +426,6 @@ void* handle_io_sleep(void* args) {
     send(contexto->socket_io_sleep, &(sleep_args->sleep_time_ms), sizeof(uint32_t), 0);
 
     //Esperamos el OK
-    if(recibir_operacion(contexto->socket_io_sleep) == RESPUESTA_OK) {
-        log_info(logger, "## (%d) finalizó IO (SLEEP) y pasa a READY", sleep_args->pcb->pid);
-        
-        //Lo devolvemos a la cola de ready
-        pthread_mutex_lock(&(contexto->m_cola_ready));
-        sleep_args->pcb->estado_actual = READY;
-        queue_push(contexto->cola_ready, sleep_args->pcb);
-        pthread_mutex_unlock(&(contexto->m_cola_ready));
-        sem_post(&(contexto->sem_procesos_ready));
-    }
     
     free(sleep_args);
     return NULL;

@@ -213,7 +213,7 @@ void enviar_solicitud_creacion(int socket, uint32_t pid, char *path) {
     void* a_enviar = malloc(bytes_totales);
     
     int offset_paquete = 0;
-    op_code codigo = INIT_PROC; 
+    op_code codigo = CREAR_PROCESO;
     
     memcpy(a_enviar + offset_paquete, &codigo, sizeof(op_code));
     offset_paquete += sizeof(op_code);

@@ -28,19 +28,33 @@ int main(int argc, char *argv[])
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 
     // CREAMOS EL PROCESO INICIAL (PID 0)
-    log_info(ctx->logger, "Creando proceso inicial desde script: %s", ctx->info_planificacion->path_inicial);
+    // log_info(ctx->logger, "Creando proceso inicial desde script: %s", ctx->info_planificacion->path_inicial);
     
-    // Asignamos PID 0 y Prioridad 0 
-    t_pcb* pcb_inicial = crear_pcb(0, 0, ctx->info_planificacion->path_inicial);
+    // // Asignamos PID 0 y Prioridad 0 
+    // t_pcb* pcb_inicial = crear_pcb(0, 0, ctx->info_planificacion->path_inicial);
 
-    // Lo metemos de forma segura en la cola de NEW
-    pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
-    queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
-    pthread_mutex_unlock(&(ctx->info_planificacion->m_cola_new));
+    // // Lo metemos de forma segura en la cola de NEW
+    // pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
+    // queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
+    // pthread_mutex_unlock(&(ctx->info_planificacion->m_cola_new));
 
-    // Despertamos al Planificador de Largo Plazo
-    sem_post(&(ctx->info_planificacion->sem_procesos_new));
-
+    // // Despertamos al Planificador de Largo Plazo
+    // sem_post(&(ctx->info_planificacion->sem_procesos_new));
+    
+    //TEST: 3 PROCESOS INICIALES (PID 0, 1 y 2)
+    for(int i = 0; i < 3; i++) {
+        log_info(ctx->logger, "Creando proceso inicial PID %d", i);
+        
+        t_pcb* pcb_inicial = crear_pcb(i, 0, ctx->info_planificacion->path_inicial);
+        
+        // Lo metemos de forma segura en la cola de NEW
+        pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
+        queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
+        pthread_mutex_unlock(&(ctx->info_planificacion->m_cola_new));
+        
+        // Despertamos al Planificador de Largo Plazo (una vez por proceso)
+        sem_post(&(ctx->info_planificacion->sem_procesos_new));
+    }
     // Usamos el nuevo cerebro del scheduler
     atender_clientes_multihilo(servidor, ctx->logger, manejar_cliente_scheduler);
 

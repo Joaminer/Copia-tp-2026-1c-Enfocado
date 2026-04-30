@@ -16,6 +16,12 @@ uint32_t get_valor_registro(t_pcb* pcb, char* registro) {
     if(strcmp(registro, "DX") == 0) return pcb->registros_cpu.DX;
     return atoi(registro); // Por si en vez de un registro nos mandan un número directo
 }
+void set_valor_registro(t_pcb* pcb, char* registro, uint32_t valor) {
+    if(strcmp(registro, "AX") == 0) pcb->registros_cpu.AX = valor;
+    else if(strcmp(registro, "BX") == 0) pcb->registros_cpu.BX = valor;
+    else if(strcmp(registro, "CX") == 0) pcb->registros_cpu.CX = valor;
+    else if(strcmp(registro, "DX") == 0) pcb->registros_cpu.DX = valor;
+}
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         printf("Uso: ./bin/cpu [Archivo Config] [Identificador]\n");
@@ -93,9 +99,11 @@ int main(int argc, char* argv[]) {
             while (seguir_ejecutando) { 
                 
                 // --- FETCH ---
-                enviar_codigo_operacion(conexion_memoria, INSTRUCCION);
+                enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION); 
                 send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
                 send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
+                
+                recibir_operacion(conexion_memoria);
                 
                 char* instruccion_completa = recibir_instruccion(conexion_memoria);
                 
@@ -116,7 +124,10 @@ int main(int argc, char* argv[]) {
                     seguir_ejecutando = 0;
                     
                     enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
-                    send_message(conexion_dispatch, "SLEEP");
+                    uint32_t len_sleep = strlen("SLEEP") + 1;
+                    send(conexion_dispatch, &len_sleep, sizeof(uint32_t), 0);
+                    send(conexion_dispatch, "SLEEP", len_sleep, 0);
+
                     send(conexion_dispatch, &tiempo, sizeof(uint32_t), 0);
                     pcb_actual->program_counter++;
                 }
@@ -130,7 +141,10 @@ int main(int argc, char* argv[]) {
                     seguir_ejecutando = 0;
 
                     enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
-                    send_message(conexion_dispatch, opcode);
+                    uint32_t len_opcode = strlen(opcode) + 1;
+                    send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
+                    send(conexion_dispatch, opcode, len_opcode, 0);
+
                     send(conexion_dispatch, &dir_logica, sizeof(uint32_t), 0);
                     send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
                     pcb_actual->program_counter++;
@@ -139,6 +153,30 @@ int main(int argc, char* argv[]) {
                     log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT;
                     seguir_ejecutando = 0;
+                } else if (strcmp(opcode, "SET") == 0) {
+                    uint32_t valor = atoi(tokens[2]);
+                    set_valor_registro(pcb_actual, tokens[1], valor);
+                    pcb_actual->program_counter++;
+                }
+                else if (strcmp(opcode, "SUM") == 0) {
+                    uint32_t dest = get_valor_registro(pcb_actual, tokens[1]);
+                    uint32_t orig = get_valor_registro(pcb_actual, tokens[2]);
+                    set_valor_registro(pcb_actual, tokens[1], dest + orig);
+                    pcb_actual->program_counter++;
+                }
+                else if (strcmp(opcode, "SUB") == 0) {
+                    uint32_t dest = get_valor_registro(pcb_actual, tokens[1]);
+                    uint32_t orig = get_valor_registro(pcb_actual, tokens[2]);
+                    set_valor_registro(pcb_actual, tokens[1], dest - orig);
+                    pcb_actual->program_counter++;
+                }
+                else if (strcmp(opcode, "JNZ") == 0) {
+                    uint32_t valor = get_valor_registro(pcb_actual, tokens[1]);
+                    if (valor != 0) {
+                        pcb_actual->program_counter = atoi(tokens[2]); // Se produce el salto
+                    } else {
+                        pcb_actual->program_counter++; // No salta, continúa a la siguiente
+                    }
                 }
 
                 // --- CHECK INTERRUPT ---
