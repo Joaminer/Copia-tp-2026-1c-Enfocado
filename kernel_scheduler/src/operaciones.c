@@ -190,13 +190,30 @@ void *manejar_cliente_scheduler(void *arg)
         case RESPUESTA_OK: {
             uint32_t pid_despierto;
             recv(socket_cliente, &pid_despierto, sizeof(uint32_t), MSG_WAITALL);
+            
+            t_pcb* pcb_a_despertar = NULL;
 
-            log_info(logger, "## (%d) finalizó IO y pasa a READY", pid_despierto);
+            pthread_mutex_lock(&(contexto->m_procesos_bloqueados));
+            for(int i = 0; i < list_size(contexto->procesos_bloqueados); i++) {
+                t_pcb* pcb = list_get(contexto->procesos_bloqueados, i);
+                if(pcb->pid == pid_despierto) {
+                    pcb_a_despertar = pcb;
+                    list_remove(contexto->procesos_bloqueados, i);
+                    break;
+                }
+            }
+            pthread_mutex_unlock(&(contexto->m_procesos_bloqueados));
 
-            //  Buscar en la lista de procesos Bloqueados 
-            // cuál es el PCB que tiene pcb->pid == pid_despierto.
-            // Una vez que una vez encontrado,se saca de Bloqueados, se pone estado READY, 
-            // se pone en cola_ready y hacemos el sem_post de procesos_ready.
+            if (pcb_a_despertar != NULL) {
+                log_info(logger, "## (%d) finalizó IO y pasa a READY", pcb_a_despertar->pid);
+                
+                pthread_mutex_lock(&(contexto->m_cola_ready));
+                pcb_a_despertar->estado_actual = READY;
+                queue_push(contexto->cola_ready, pcb_a_despertar);
+                pthread_mutex_unlock(&(contexto->m_cola_ready));
+                
+                sem_post(&(contexto->sem_procesos_ready));
+            }
             break;
         }
         default:
@@ -259,7 +276,8 @@ t_kernel_info_inicial *cargar_info_inicial(char *argv[])
 t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicial *ctx, char *argv[])
 {
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
-
+    info->procesos_bloqueados = list_create();
+    pthread_mutex_init(&(info->m_procesos_bloqueados), NULL);
     // 1. Cargar datos del Config
     info->quantum = config_get_int_value(ctx->config, "QUANTUM");
     info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
@@ -420,15 +438,18 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 void* handle_io_sleep(void* args) {
     t_io_sleep_args* sleep_args = (t_io_sleep_args*)args;
     
-    //Le mandamos al IO correspondiente
-    enviar_codigo_operacion(contexto->socket_io_sleep, MENSAJE); // Usamos MESSAGE temporalmente o uno nuevo
+    // Lo guardamos en la lista
+    pthread_mutex_lock(&(contexto->m_procesos_bloqueados));
+    list_add(contexto->procesos_bloqueados, sleep_args->pcb);
+    pthread_mutex_unlock(&(contexto->m_procesos_bloqueados));
+
+    // Despachamos a la I/O (usamos IO_SYSCALL)
+    enviar_codigo_operacion(contexto->socket_io_sleep, IO_SYSCALL);
     send(contexto->socket_io_sleep, &(sleep_args->pcb->pid), sizeof(uint32_t), 0);
     send(contexto->socket_io_sleep, &(sleep_args->sleep_time_ms), sizeof(uint32_t), 0);
 
-    //Esperamos el OK
-    
     free(sleep_args);
-    return NULL;
+    return NULL; // El hilo muere acá sin quedarse esperando
 }
 
 void* handle_io_stdin(void* args) {

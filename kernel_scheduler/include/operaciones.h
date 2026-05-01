@@ -41,6 +41,9 @@ typedef struct
     sem_t sem_procesos_new;       // Avisa que hay procesos esperando en NEW
     sem_t sem_procesos_ready;     // Avisa al Corto Plazo que hay trabajo
     sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
+    
+    t_list* procesos_bloqueados;
+    pthread_mutex_t m_procesos_bloqueados;
 } t_informacion_planificador;
 
 typedef struct {
