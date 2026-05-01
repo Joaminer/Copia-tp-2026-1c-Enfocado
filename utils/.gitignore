@@ -17,3 +17,6 @@ obj/
 !.vscode/launch.json
 !.vscode/settings.json
 !.vscode/tasks.json
+
+testear_local.sh
+logs_terminal/

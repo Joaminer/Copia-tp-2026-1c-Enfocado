@@ -1,3 +1,3 @@
-[INFO] 21:47:38:310 STDIN/(16639:16639): ## Conectado a Kernel Scheduler
-[0m[INFO] 21:47:38:328 STDIN/(16639:16639): Módulo de IO (STDIN) listo y a la espera de peticiones.
+[INFO] 03:58:30:918 STDIN/(5677:5677): ## Conectado a Kernel Scheduler
+[0m[INFO] 03:58:30:918 STDIN/(5677:5677): Módulo de IO (STDIN) listo y a la espera de peticiones.
 [0m

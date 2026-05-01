@@ -1,3 +1,12 @@
-[INFO] 21:47:38:889 SLEEP/(16663:16663): ## Conectado a Kernel Scheduler
-[0m[INFO] 21:47:38:889 SLEEP/(16663:16663): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[INFO] 03:58:31:563 SLEEP/(5706:5706): ## Conectado a Kernel Scheduler
+[0m[INFO] 03:58:31:564 SLEEP/(5706:5706): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[0m[INFO] 03:58:34:518 SLEEP/(5706:5706): ## PID: 0 Inicio de IO
+[0m[INFO] 03:58:34:520 SLEEP/(5706:5706): ## PID: 0 Haciendo sleep por 1000 milisegundos.
+[0m[INFO] 03:58:35:520 SLEEP/(5706:5706): ## PID: 0 Fin de IO
+[0m[INFO] 03:58:35:520 SLEEP/(5706:5706): ## PID: 1 Inicio de IO
+[0m[INFO] 03:58:35:520 SLEEP/(5706:5706): ## PID: 1 Haciendo sleep por 1000 milisegundos.
+[0m[INFO] 03:58:36:520 SLEEP/(5706:5706): ## PID: 1 Fin de IO
+[0m[INFO] 03:58:36:521 SLEEP/(5706:5706): ## PID: 2 Inicio de IO
+[0m[INFO] 03:58:36:521 SLEEP/(5706:5706): ## PID: 2 Haciendo sleep por 1000 milisegundos.
+[0m[INFO] 03:58:37:521 SLEEP/(5706:5706): ## PID: 2 Fin de IO
 [0m
