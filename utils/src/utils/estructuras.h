@@ -39,6 +39,7 @@ typedef enum
 
     //IO
     IO_SYSCALL,
+    IO_FIN_OK
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

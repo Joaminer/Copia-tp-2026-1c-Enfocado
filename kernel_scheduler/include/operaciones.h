@@ -14,47 +14,107 @@
 
 typedef struct 
 {
+    // ============================================================
+    // 1. CONFIGURACIÓN GLOBAL (Leída del .config)
+    // ============================================================
     int quantum;
-    char *algoritmo;
-    char *path_inicial;
-    int socket_cliente_kernel_memory;
+    char *algoritmo;              // "FIFO", "RR", "CMN"
+    char *path_inicial;           // Path del script PID 0
+    int suspension_timeout;       // Tiempo antes de pasar a SUSP_BLOCK
+    
+    // ============================================================
+    // 2. CONEXIONES CON OTROS MÓDULOS
+    // ============================================================
+    int socket_kernel_memory;     // Conexión fija con la Memoria
 
-    int socket_io_sleep;
-    int socket_io_stdin;
-    int socket_io_stdout;
-   
-    int socket_cpu_dispatch;
-    int socket_cpu_interrupt;     // <-- NUEVO: Para saber por dónde mandarle a la CPU
-    sem_t sem_cpu_libre; // <-- NUEVO: Para saber si la CPU está trabajando 
+    // ============================================================
+    // 3. ADMINISTRACIÓN DINÁMICA DE HARDWARE (Listas y Diccionarios)
+    // ============================================================
+    // CPUs: Lista de t_cpu_nodo* (cada uno con su id, dispatch e interrupt)
+    t_list* cpus_conectadas; 
+    pthread_mutex_t m_cpus;
 
-    // --- COLAS ---
+    // Interfaces I/O: Diccionario de t_interfaz_io* (Key: nombre)
+    t_dictionary* diccionario_io; 
+    pthread_mutex_t m_diccionario_io;
+
+    // Recursos Mutex: Diccionario de t_mutex_simulado* (Key: nombre)
+    t_dictionary* diccionario_mutexes; 
+    pthread_mutex_t m_mutexes;
+
+    // ============================================================
+    // 4. COLAS DE ESTADOS DE PROCESOS (Simulación de SO)
+    // ============================================================
     t_queue* cola_new;
-    t_queue* cola_ready;
+    t_list*  cola_ready;          // t_list para poder ordenar por prioridad/aging
     t_queue* cola_exit;
+    t_list*  lista_susp_ready;    // Procesos en SWAP listos para volver
 
-    // --- MUTEX (Uno por cola) ---
     pthread_mutex_t m_cola_new;
     pthread_mutex_t m_cola_ready;
     pthread_mutex_t m_cola_exit;
 
-    // --- SEMÁFOROS ---
-    sem_t sem_procesos_new;       // Avisa que hay procesos esperando en NEW
-    sem_t sem_procesos_ready;     // Avisa al Corto Plazo que hay trabajo
-    sem_t sem_multiprogramacion;  // Controla el grado de multiprogramación
+    // ============================================================
+    // 5. BUZÓN DE EVENTOS (Tu idea para el Mediano Plazo)
+    // ============================================================
+    // Donde las IO y Mutex dejan los procesos que terminaron de esperar
+    t_queue* buzon_procesos_finalizados_espera;       
+    pthread_mutex_t m_buzon_eventos;
+
+    // ============================================================
+    // 6. SEMÁFOROS DE CONTROL (Sincronización de hilos planificadores)
+    // ============================================================
+    sem_t sem_procesos_new;       // Despierta al Largo Plazo
+    sem_t sem_procesos_ready;     // Despierta al Corto Plazo
+    sem_t sem_cpu_libre;          // Contador de CPUs disponibles para ejecutar
+    
+    sem_t sem_evento_en_buzon;    // Despierta al Mediano Plazo (un PCB terminó su espera)
+    sem_t sem_memoria_disponible; // Despierta al Mediano Plazo (se liberó RAM)
+
 } t_informacion_planificador;
+
+
+
+
+
+
+typedef struct {
+    char* identificador;   // Nombre que trae la CPU en el Handshake (ej: "CPU_A")
+    int socket_dispatch;   // Socket principal para mandarle el PCB a ejecutar
+    int socket_interrupt;  // Socket para mandarle una interrupción (fin de quantum)
+    bool esta_libre;       // Flag para saber si el planificador puede mandarle tarea
+    uint32_t pid_ejecutando; // (Opcional) Para saber qué proceso tiene esa CPU ahora mismo
+} t_cpu_informacion;
+
+
+
+typedef struct {
+    char* nombre;
+    int socket;
+    t_list* cola_bloqueados;  
+    pthread_mutex_t m_cola;   // <--- AGREGAR ESTO para proteger la t_list
+} t_io_informacion;
 
 typedef struct {
     t_log *logger;
     t_config *config;
     char *puerto_escucha;
+    int servidor;
     t_informacion_planificador *info_planificacion;  
 } t_kernel_info_inicial;
+
+
+
+
+
+
 //obviamenteeee hay que hacerlo mas particionado , pero funciona por ahora
 t_kernel_info_inicial *cargar_info_inicial(char *argv[]);
 t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicial *ctx, char *argv[]);
 void* manejar_cliente_scheduler(void* arg);
 t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[]);
 void *iniciar_planificador(void *arg);
+void *planificador_mediano_plazo(void *arg);
 t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio);
 //  IO (Asincronico)
 typedef struct { //Pasamos datos a los hilos de IO
@@ -76,4 +136,7 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path);
 
 void *planificador_largo_plazo(void *arg);
 void *planificador_corto_plazo(void *arg);
+
+
+void *router_de_clientes(void *arg);
 #endif

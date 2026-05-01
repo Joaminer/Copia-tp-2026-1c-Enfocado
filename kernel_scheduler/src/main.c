@@ -23,7 +23,7 @@ int main(int argc, char *argv[])
     pthread_t hilo_planificador_largo, hilo_planificador_corto, hilo_planificador_mediano;
     pthread_create(&hilo_planificador_largo, NULL, planificador_largo_plazo, ctx->info_planificacion);
 
-    //pthread_create(&hilo_planificador, NULL, planificador_mediano_plazo, ctx->info_planificacion); -- A desarrollar --
+    pthread_create(&hilo_planificador_mediano, NULL, planificador_mediano_plazo, ctx->info_planificacion); 
 
     pthread_create(&hilo_planificador_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 
@@ -56,7 +56,8 @@ int main(int argc, char *argv[])
         sem_post(&(ctx->info_planificacion->sem_procesos_new));
     }
     // Usamos el nuevo cerebro del scheduler
-    atender_clientes_multihilo(servidor, ctx->logger, manejar_cliente_scheduler);
+    ctx->servidor = servidor;
+    atender_clientes_multihilo(ctx, router_de_clientes);
 
     pthread_join(hilo_planificador_corto, NULL);
     pthread_join(hilo_planificador_largo, NULL);

@@ -1,4 +1,7 @@
 #include "operaciones.h"
+
+
+
 t_informacion_planificador *contexto=NULL;
 t_log* logger = NULL;
 // Variable global nueva (para saber a quién interrumpir)
@@ -206,6 +209,185 @@ void *manejar_cliente_scheduler(void *arg)
     }
     return NULL;
 }
+
+
+
+
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------------
+//Separe las funciones para hacerlo mas mantenible y escalable, era muy confuso cuando estaba todo en una funcion ,como si de una clase good se tratara xd
+void *router_de_clientes(void *arg) {
+    t_args_cliente *args = (t_args_cliente *)arg;
+    int socket = args->socket_cliente;
+
+    int codigo_operacion = recibir_operacion(socket);
+
+    switch (codigo_operacion) {
+        case HANDSHAKE_CPU_DISPATCH:
+            manejar_cpu_dispatch(args); 
+            break;
+        case HANDSHAKE_IO_KERNEL:
+            manejar_io(args); 
+            break;
+        default:
+            log_error(args->logger, "Cliente desconocido intentó conectarse");
+            close(socket);
+            free(args);
+    }
+    return NULL;
+}
+
+void manejar_cpu_dispatch(t_args_cliente* args) {
+    
+    char* id_cpu = recv_string(args->socket_cliente);
+
+    log_info(args->logger, "## CPU %s Conectada", id_cpu);
+
+    // 3. La registramos en nuestra lista dinámica
+    registrar_cpu_en_listado(id_cpu, args->socket_cliente, args->contexto);//--falta
+    
+    while(1) {
+        int cod = recibir_operacion(args->socket_cliente);
+        if (cod == -1) {
+            log_warning(args->logger, "CPU %s desconectada", id_cpu);
+            break;
+        }
+
+        switch(cod) {
+            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
+            case IO_SYSCALL:   logica_io_syscall(args);   break;
+            case PCB_DISPATCH: logica_proceso_devuelto(args); break;
+        }
+    }
+    
+
+    eliminar_cpu_de_listado(id_cpu, args->contexto);//--falta
+    free(id_cpu);
+    close(args->socket_cliente);
+    free(args);
+}
+
+void registrar_cpu_en_listado(char* id, int socket, t_informacion_planificador* contexto) {
+
+    t_cpu_informacion* nueva_cpu = malloc(sizeof(t_cpu_informacion));
+    
+    nueva_cpu->id = strdup(id); 
+    nueva_cpu->socket_dispatch = socket;
+    nueva_cpu->socket_interrupt = -1; // Se completará cuando se conecte por el otro puerto//ESTOY DUDOSO ....
+    nueva_cpu->esta_libre = true;
+    nueva_cpu->pid_ejecutando = -1;
+
+    pthread_mutex_lock(&(contexto->m_cpus));
+    list_add(contexto->cpus_conectadas, nueva_cpu);
+    pthread_mutex_unlock(&(contexto->m_cpus));
+}
+
+void eliminar_cpu_de_listado(char* id, t_informacion_planificador* contexto) {
+    
+    bool es_la_cpu_buscada(void* elemento) {
+        t_cpu_informacion* cpu = (t_cpu_informacion*) elemento;
+        return strcmp(cpu->id, id) == 0;
+     }
+
+    
+    pthread_mutex_lock(&(contexto->m_cpus));
+    t_cpu_informacion* cpu_a_borrar = list_remove_by_condition(contexto->cpus_conectadas, es_la_cpu_buscada);
+    pthread_mutex_unlock(&(contexto->m_cpus));
+
+    
+
+    //-------------------posible caso , investigar
+    //if (cpu_a_borrar != NULL) {
+        // Si la CPU se desconectó mientras ejecutaba algo, hay que manejar ese PID
+      //  if (cpu_a_borrar->pid_ejecutando != -1) {
+        //    log_warning(logger, "Se desconectó la CPU %s mientras ejecutaba el PID %d", id, cpu_a_borrar->pid_ejecutando);
+            // TODO: Podrías mandar el proceso de vuelta a READY o a EXIT según tu diseño
+        //}
+
+        free(cpu_a_borrar->id);
+        free(cpu_a_borrar);
+    }
+
+void manejar_io(t_args_cliente* args) {
+    // 1. Handshake: Recibimos los datos de identidad
+    char* nombre = recv_string(args->socket_cliente);
+    char* tipo = recv_string(args->socket_cliente);
+    
+    // Asumimos que args->ctx apunta a t_kernel_info_inicial
+    t_informacion_planificador* contexto = args->ctx->info_planificacion;//--OK
+
+    registrar_io_en_diccionario(nombre, tipo, args->socket_cliente, contexto);//--OK
+    
+    while(1) {
+        int cod = recibir_operacion(args->socket_cliente);
+        if (cod == -1) break; // Desconexión -----------------------------------------TODO:PENSAR DICHO CASO
+
+        if (cod == IO_FIN_OK) { 
+            uint32_t pid_terminado;
+            // Recibimos el PID (aunque usaremos el primero de la lista por orden FIFO)
+            recv(args->socket_cliente, &pid_terminado, sizeof(uint32_t), MSG_WAITALL);
+
+            // 2. Buscamos la estructura de esta interfaz en el diccionario
+            pthread_mutex_lock(&(contexto->m_diccionario_io));
+            t_io_informacion* io = dictionary_get(contexto->diccionario_io, nombre);
+            pthread_mutex_unlock(&(contexto->m_diccionario_io));
+
+            if (io != NULL) {
+                // 3. Sacamos al proceso de su bolsa de bloqueados privada
+                pthread_mutex_lock(&(io->m_cola)); // <--- Usamos el mutex de la IO
+                t_pcb* pcb = list_remove(io->cola_bloqueados, 0); 
+                pthread_mutex_unlock(&(io->m_cola));
+
+                if (pcb != NULL) {
+                    // 4. Lo entregamos al Planificador de Mediano Plazo vía el Buzón
+                    pthread_mutex_lock(&(contexto->m_buzon_eventos));
+                    queue_push(contexto->buzon_procesos_finalizados_espera, pcb);
+                    pthread_mutex_unlock(&(contexto->m_buzon_eventos));
+
+                    // 5. Despertamos al Mediano Plazo
+                    sem_post(&(contexto->sem_evento_en_buzon));
+                }
+            }
+        }
+    }
+    
+    // Limpieza (Opcional si manejas desconexión)
+    free(nombre); free(tipo);
+    close(args->socket_cliente);
+    free(args);
+}
+void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informacion_planificador* contexto) {
+    t_io_informacion* nueva_io = malloc(sizeof(t_io_informacion));
+    nueva_io->nombre = strdup(nombre);
+    nueva_io->tipo = strdup(tipo);
+    nueva_io->socket = socket;
+    nueva_io->cola_bloqueados = list_create(); 
+    pthread_mutex_init(&(nueva_io->m_cola), NULL);
+
+    pthread_mutex_lock(&(contexto->m_ios));
+    dictionary_put(contexto->diccionario_io, nombre, nueva_io);
+    pthread_mutex_unlock(&(contexto->m_ios));
+
+    log_info(logger, "## IO %s conectada - Tipo: %s", nombre, tipo);
+}
+
+
+void* planificador_mediano_plazo(void args*){}
+
+
+
+
+//-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+
+
+
+
+
 
 
 
