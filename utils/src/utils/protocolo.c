@@ -409,58 +409,49 @@ t_list* buffer_read_access_list(t_buffer* buffer) {
     return list;
 }
 
-//Usamos el buffer real y no "send" para cada iteracion(Evitamos la fragmentacion de red y por ende errores de sincronizacion con el Kernel Memory)
-void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses, uint32_t total_size) {
-    uint32_t list_size_bytes = sizeof(uint32_t) + (list_size(accesses) * (sizeof(uint32_t) * 2));
-    t_buffer* buffer = buffer_create(sizeof(uint32_t) + list_size_bytes + sizeof(uint32_t));
+void send_memory_read_request(int socket, uint32_t pid, t_list* memory_accesses, uint32_t size) {
+    // 1. Avisamos que queremos LEER
+    enviar_codigo_operacion(socket, LECTURA_MEMORIA);
     
-    buffer_add_uint32(buffer, pid);
-    buffer_add_access_list(buffer, accesses);
-    buffer_add_uint32(buffer, total_size);
+    // 2. Mandamos la meta-data básica
+    send(socket, &pid, sizeof(uint32_t), 0);
+    send(socket, &size, sizeof(uint32_t), 0);
 
-    //Empaquetamos todo en el formato final
-    uint32_t total_packet_size = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
-    void* stream = malloc(total_packet_size);
-    int offset = 0;
-    op_code code = LECTURA_MEMORIA; 
+    // 3. Mandamos la cantidad de fragmentos
+    int cant_accesos = list_size(memory_accesses);
+    send(socket, &cant_accesos, sizeof(int), 0);
 
-    memcpy(stream + offset, &code, sizeof(op_code));
-    offset += sizeof(op_code);
-    memcpy(stream + offset, &(buffer->size), sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    memcpy(stream + offset, buffer->stream, buffer->size);
-
-    send(memory_socket, stream, total_packet_size, 0);
-
-    free(stream);
-    buffer_destroy(buffer);
-}
-
-void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size) {
-    uint32_t list_size_bytes = sizeof(uint32_t) + (list_size(accesses) * (sizeof(uint32_t) * 2));
-    t_buffer* buffer = buffer_create(sizeof(uint32_t) + list_size_bytes + total_size);
+    // 4. Mandamos las direcciones y tamaños uno por uno
+    for (int i = 0; i < cant_accesos; i++) {
+        t_acceso_memoria* acceso = list_get(memory_accesses, i);
+        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
+        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
+    }
     
-    buffer_add_uint32(buffer, pid);
-    buffer_add_access_list(buffer, accesses);
-    buffer_add(buffer, data, total_size); //Usamos buffer_add porque enviamos "bytes", no enteros
-
-    uint32_t total_packet_size = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
-    void* stream = malloc(total_packet_size);
-    int offset = 0;
-    op_code code = ESCRITURA_MEMORIA; 
-
-    memcpy(stream + offset, &code, sizeof(op_code));
-    offset += sizeof(op_code);
-    memcpy(stream + offset, &(buffer->size), sizeof(uint32_t));
-    offset += sizeof(uint32_t);
-    memcpy(stream + offset, buffer->stream, buffer->size);
-
-    send(memory_socket, stream, total_packet_size, 0);
-
-    free(stream);
-    buffer_destroy(buffer);
+    
 }
+void send_memory_write_request(int socket, uint32_t pid, t_list* memory_accesses, void* data, uint32_t size) {
+    // 1. Avisamos qué vamos a hacer
+    enviar_codigo_operacion(socket, ESCRITURA_MEMORIA);
+    
+    // 2. Mandamos la meta-data básica
+    send(socket, &pid, sizeof(uint32_t), 0);
+    send(socket, &size, sizeof(uint32_t), 0);
 
+    // 3. Mandamos la cantidad de "fragmentos" en los que partimos la página
+    int cant_accesos = list_size(memory_accesses);
+    send(socket, &cant_accesos, sizeof(int), 0);
+
+    // 4. Mandamos cada fragmento uno por uno
+    for (int i = 0; i < cant_accesos; i++) {
+        t_acceso_memoria* acceso = list_get(memory_accesses, i);
+        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
+        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
+    }
+
+    // 5. Finalmente, mandamos la data cruda que el usuario tipeó en la consola
+    send(socket, data, size, 0);
+}
 void* recv_memory_buffer(int memory_socket, uint32_t size) {
     void* buffer = malloc(size);
     if (recv(memory_socket, buffer, size, MSG_WAITALL) <= 0) {

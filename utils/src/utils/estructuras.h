@@ -41,7 +41,8 @@ typedef enum
     IO_SYSCALL,
     IO_FIN_OK,
 
-    MUTEX_LOCK
+    MUTEX_LOCK,
+    PEDIDO_TAM_PAGINA
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

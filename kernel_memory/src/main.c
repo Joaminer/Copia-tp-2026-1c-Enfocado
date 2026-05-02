@@ -4,7 +4,7 @@
 #include <commons/config.h>
 #include "utils/sockets.h"
 #include <operaciones_memoria.h>
-
+int tamanio_pagina;
 void* manejar_cliente_memoria(void* arg) {
     t_args_cliente* args = (t_args_cliente*)arg;
     int socket_cliente = args->socket_cliente;
@@ -73,22 +73,80 @@ void* manejar_cliente_memoria(void* arg) {
                 free(path_script);
                 break;
             }
+            case PEDIDO_TAM_PAGINA:{
+                // Suponiendo que hay una variable global 'tamanio_pagina' cargada de tu config
+                send(socket_cliente, &tamanio_pagina, sizeof(int), 0);
+                break;
+            }
             case LECTURA_MEMORIA: {
-                log_info(logger, "¡Consulta de lectura de memoria");
-                uint32_t pid;
-                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
-                leer_memoria(socket_cliente, pid, logger);
+                uint32_t pid_leer, total_size;
+                int cant_accesos;
+
+                // 1. Recibimos la meta-data
+                recv(socket_cliente, &pid_leer, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &cant_accesos, sizeof(int), MSG_WAITALL);
+
+                // 2. Reconstruimos la lista de accesos
+                t_list* accesos = list_create();
+                for (int i = 0; i < cant_accesos; i++) {
+                    t_acceso_memoria* acc = malloc(sizeof(t_acceso_memoria));
+                    recv(socket_cliente, &(acc->direccion_fisica), sizeof(uint32_t), MSG_WAITALL);
+                    recv(socket_cliente, &(acc->tamanio), sizeof(uint32_t), MSG_WAITALL);
+                    list_add(accesos, acc);
+                }
+
+                log_info(logger, "Pedido de Lectura - PID: %d - Fragmentos: %d", pid_leer, cant_accesos);
+
+                // 3. TODO: Leer de la memoria física real.
+                // Por ahora, creamos un string falso para ver si el viaje de vuelta funciona
+                char* buffer_datos = malloc(total_size);
+                memset(buffer_datos, 'A', total_size); // Llenamos de letras 'A' para probar
+
+                // 4. Se lo mandamos de vuelta al Scheduler
+                enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+                send(socket_cliente, buffer_datos, total_size, 0);
+
+                // 5. Limpiamos la casa
+                list_destroy_and_destroy_elements(accesos, free);
+                free(buffer_datos);
                 break;
             }
             case ESCRITURA_MEMORIA: {
-                log_info(logger, "¡Consulta de escritura de memoria!");
-                uint32_t pid;
-                recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
-                escribir_memoria(socket_cliente, pid, logger);
+                uint32_t pid_escribir, total_size;
+                int cant_accesos;
+
+                recv(socket_cliente, &pid_escribir, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &cant_accesos, sizeof(int), MSG_WAITALL);
+
+                // Reconstruimos la lista
+                t_list* accesos = list_create();
+                for (int i = 0; i < cant_accesos; i++) {
+                    t_acceso_memoria* acc = malloc(sizeof(t_acceso_memoria));
+                    recv(socket_cliente, &(acc->direccion_fisica), sizeof(uint32_t), MSG_WAITALL);
+                    recv(socket_cliente, &(acc->tamanio), sizeof(uint32_t), MSG_WAITALL);
+                    list_add(accesos, acc);
+                }
+
+                // Recibimos los datos
+                void* buffer_datos = malloc(total_size);
+                recv(socket_cliente, buffer_datos, total_size, MSG_WAITALL);
+
+                log_info(logger, "Pedido de Escritura - PID: %d - Fragmentos: %d", pid_escribir, cant_accesos);
+
+                // TODO: Acá iría la lógica real de escritura en el espacio de usuario físico de la RAM
+                // (Haciendo memcpy usando las direcciones físicas de la lista)
+
+                // Confirmamos al Scheduler que terminamos
+                enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+
+                list_destroy_and_destroy_elements(accesos, free);
+                free(buffer_datos);
                 break;
             }
         }
-    } // ESTA ES LA LLAVE DEL WHILE QUE FALTABA
+    } 
     return NULL;
 }
 
@@ -111,7 +169,8 @@ int main(int argc, char* argv[]) {
         log_destroy(logger);
         return EXIT_FAILURE;
     }
-
+    tamanio_pagina = config_get_int_value(config, "TAM_PAGINA");
+    log_info(logger, "Tamaño de página configurado: %d", tamanio_pagina);
     // 2. Leemos el puerto desde el archivo
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 

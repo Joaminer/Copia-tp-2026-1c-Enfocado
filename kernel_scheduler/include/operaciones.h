@@ -71,6 +71,7 @@ typedef struct
     sem_t sem_evento_en_buzon;    // Despierta al Mediano Plazo (un PCB terminó su espera)
     sem_t sem_memoria_disponible; // Despierta al Mediano Plazo (se liberó RAM)
 
+    int tam_pagina;
 } t_informacion_planificador;
 
 

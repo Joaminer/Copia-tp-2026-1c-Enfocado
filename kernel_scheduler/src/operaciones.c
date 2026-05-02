@@ -547,6 +547,10 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
     info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
 
+    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
+    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
+    log_info(logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
+
     if (info->socket_kernel_memory == -1) {
         log_error(ctx->logger, "Fallo de conexión inicial a Memoria.");
         free(info);
@@ -807,19 +811,36 @@ void* handle_io_stdout(void* args) {
 
 t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio) {
     t_list* lista_accesos = list_create();
+    uint32_t bytes_restantes = tamanio;
+    uint32_t direccion_actual = dir_logica;
 
-    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
-    acceso->direccion_fisica = dir_logica; // En esta entrega usamos la lógica directo
-    acceso->tamanio = tamanio;
+    while (bytes_restantes > 0) {
+        // 1. Calculamos dónde estamos parados
+        int numero_pagina = direccion_actual / contexto->tam_pagina;
+        int offset = direccion_actual % contexto->tam_pagina;
 
-    list_add(lista_accesos, acceso);
-    // NOTA : En entregas futuras, si el TP usa Paginación,
-    // acá vamos a tener que hacer un while() calculando si el 'tamanio' 
-    // supera el fin de la página actual, y en ese caso, crear múltiples 
-    // 't_memory_access' y agregarlos a la lista.
+        // 2. Calculamos cuánto podemos escribir en esta página
+        uint32_t bytes_disponibles_en_pagina = contexto->tam_pagina - offset;
+        uint32_t bytes_a_operar = (bytes_restantes < bytes_disponibles_en_pagina) ? bytes_restantes : bytes_disponibles_en_pagina;
+
+        // 3. TODO:preguntarle a la Tabla de Páginas cuál es el "Marco Físico" real. 
+        // Por ahora, como no hay tabla, asumimos Dirección Física = Dirección Lógica (Mapeo Directo 1:1)
+        uint32_t marco_fisico = numero_pagina; // <- A IMPLEMENTAR DESPUÉS
+        uint32_t direccion_fisica = (marco_fisico * contexto->tam_pagina) + offset;
+
+        // 4. Creamos el acceso y lo mandamos a la lista
+        t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
+        acceso->direccion_fisica = direccion_fisica;
+        acceso->tamanio = bytes_a_operar;
+        list_add(lista_accesos, acceso);
+
+        // 5. Avanzamos para la próxima iteración del bucle
+        bytes_restantes -= bytes_a_operar;
+        direccion_actual += bytes_a_operar;
+    }
+
     return lista_accesos;
 }
-
 void logica_io_syscall(t_args_cliente* args) {
     t_log* logger = args->logger;
     int socket_cpu = args->socket_cliente;
