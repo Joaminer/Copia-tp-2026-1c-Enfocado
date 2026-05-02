@@ -297,27 +297,34 @@ void manejar_cpu_interrupt(t_args_cliente* args) {
     
     char buffer_id[20];
     sprintf(buffer_id, "CPU_%d", id_num);
-
     log_info(args->logger, "## %s Conectada al Interrupt", buffer_id);
 
-    // Le asignamos el socket a la CPU que ya se registró en el dispatch
-    pthread_mutex_lock(&(contexto->m_cpus));
-    for(int i = 0; i < list_size(contexto->cpus_conectadas); i++) {
-        t_cpu_informacion* cpu = list_get(contexto->cpus_conectadas, i);
-        if(strcmp(cpu->identificador, buffer_id) == 0) {
-            cpu->socket_interrupt = args->socket_cliente;
-            break;
+    // Esperamos Activamente (hasta 1 segundo) a que el Dispatch cree la estructura
+    bool cpu_encontrada = false;
+    for(int intentos = 0; intentos < 100; intentos++) {
+        pthread_mutex_lock(&(contexto->m_cpus));
+        for(int i = 0; i < list_size(contexto->cpus_conectadas); i++) {
+            t_cpu_informacion* cpu = list_get(contexto->cpus_conectadas, i);
+            if(strcmp(cpu->identificador, buffer_id) == 0) {
+                cpu->socket_interrupt = args->socket_cliente;
+                cpu_encontrada = true;
+                break;
+            }
         }
+        pthread_mutex_unlock(&(contexto->m_cpus));
+        
+        if (cpu_encontrada) break;
+        usleep(10000); // Dormimos 10ms y volvemos a buscar
     }
-    pthread_mutex_unlock(&(contexto->m_cpus));
 
-    // Como ya están los dos cables conectados, la CPU está libre para recibir procesos
-    sem_post(&(contexto->sem_cpu_libre));
+    if (cpu_encontrada) {
+        sem_post(&(contexto->sem_cpu_libre)); // Recién acá despertamos al Corto Plazo
+    } else {
+        log_error(args->logger, "Llegó un Interrupt de %s pero nunca se conectó por Dispatch!", buffer_id);
+    }
     
-    // Este hilo no necesita el while(1), la CPU nunca nos manda nada por acá. Muere en paz.
     free(args); 
 }
-
 void manejar_io(t_args_cliente* args) {
     // 1. Drenamos el OpCode 'MENSAJE' que manda send_message
     int op = recibir_operacion(args->socket_cliente);
