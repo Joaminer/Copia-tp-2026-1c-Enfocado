@@ -58,7 +58,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo al conectar Dispatch con Scheduler");
         return EXIT_FAILURE;
     }
-
+    usleep(10000);
     // --- 2. CONEXIÓN AL KERNEL SCHEDULER (INTERRUPT) ---
     int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_interrupt != -1) {
@@ -69,7 +69,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo al conectar Interrupt con Scheduler");
         return EXIT_FAILURE;
     }
-
+    
     // --- 3. CONEXIÓN AL KERNEL MEMORY ---
     int conexion_memoria = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_memoria != -1) {
@@ -113,9 +113,10 @@ int main(int argc, char* argv[]) {
 
                 // --- EXECUTE ---
                 if (strcmp(opcode, "SET") == 0) {
-                    //ACA FALTA LA LOGICA PARA LOS REGISTRY!!!
+                    uint32_t valor = atoi(tokens[2]);
+                    set_valor_registro(pcb_actual, tokens[1], valor);
                     pcb_actual->program_counter++;
-                } 
+                }
                 else if (strcmp(opcode, "SLEEP") == 0) {
                     uint32_t tiempo = atoi(tokens[1]);
                     log_info(logger, "## PID: %u - Ejecutando: SLEEP - %u", pcb_actual->pid, tiempo);
@@ -153,12 +154,7 @@ int main(int argc, char* argv[]) {
                     log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT;
                     seguir_ejecutando = 0;
-                } else if (strcmp(opcode, "SET") == 0) {
-                    uint32_t valor = atoi(tokens[2]);
-                    set_valor_registro(pcb_actual, tokens[1], valor);
-                    pcb_actual->program_counter++;
-                }
-                else if (strcmp(opcode, "SUM") == 0) {
+                }else if (strcmp(opcode, "SUM") == 0) {
                     uint32_t dest = get_valor_registro(pcb_actual, tokens[1]);
                     uint32_t orig = get_valor_registro(pcb_actual, tokens[2]);
                     set_valor_registro(pcb_actual, tokens[1], dest + orig);
