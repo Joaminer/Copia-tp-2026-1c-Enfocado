@@ -169,20 +169,17 @@ void liberar_conexion(int socket_cliente) {
 
 
 //falta linkear el tipo
-void atender_clientes_multihilo(t_kernel_info_inicial* ctx, void* (*handler_cliente)(void*)) {
+void atender_clientes_multihilo(int socket_servidor, t_log* logger, void* ctx, void* (*handler_cliente)(void*)) {
     while (1) {
-        int socket_cliente = esperar_cliente(ctx->socket_servidor, ctx->logger);
+        int socket_cliente = esperar_cliente(socket_servidor, logger);
         
         if (socket_cliente != -1) {
-
-        
             t_args_cliente* args = malloc(sizeof(t_args_cliente));
             args->socket_cliente = socket_cliente;
-            args->logger = ctx->logger;
-            args->ctx = ctx;
+            args->logger = logger;
+            args->ctx = ctx; // Pasamos el puntero sin importar su tipo real
 
             pthread_t hilo_cliente;
-
             pthread_create(&hilo_cliente, NULL, handler_cliente, (void*) args);
             pthread_detach(hilo_cliente); 
         }

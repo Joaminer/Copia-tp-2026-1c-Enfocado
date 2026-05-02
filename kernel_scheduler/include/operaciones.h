@@ -91,6 +91,7 @@ typedef struct {
 typedef struct {
     char* nombre;
     int socket;
+    char* tipo;
     t_list* cola_bloqueados;  
     pthread_mutex_t m_cola;   // <--- AGREGAR ESTO para proteger la t_list
 } t_io_informacion;
@@ -126,6 +127,7 @@ typedef struct {
     t_pcb* pcb;
     uint32_t size;
     t_list* memory_accesses;
+    int socket_io;
 } t_io_std_args;
 
 //Enviamos peticiones al IO
@@ -139,4 +141,14 @@ void *planificador_corto_plazo(void *arg);
 
 
 void *router_de_clientes(void *arg);
+
+void manejar_cpu_dispatch(t_args_cliente* args);
+void manejar_io(t_args_cliente* args);
+void registrar_cpu_en_listado(char* id, int socket, t_informacion_planificador* contexto);
+void eliminar_cpu_de_listado(char* id, t_informacion_planificador* contexto);
+void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informacion_planificador* contexto);
+void logica_mutex_lock(t_args_cliente* args);
+void logica_io_syscall(t_args_cliente* args);
+void logica_proceso_devuelto(t_args_cliente* args);
+void manejar_cpu_interrupt(t_args_cliente* args);
 #endif

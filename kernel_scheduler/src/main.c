@@ -57,7 +57,7 @@ int main(int argc, char *argv[])
     }
     // Usamos el nuevo cerebro del scheduler
     ctx->servidor = servidor;
-    atender_clientes_multihilo(ctx, router_de_clientes);
+    atender_clientes_multihilo(servidor, ctx->logger, ctx, router_de_clientes);
 
     pthread_join(hilo_planificador_corto, NULL);
     pthread_join(hilo_planificador_largo, NULL);

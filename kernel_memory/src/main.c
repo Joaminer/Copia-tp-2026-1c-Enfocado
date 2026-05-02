@@ -124,8 +124,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     // 4. Usamos el nuevo cerebro de memoria
-    atender_clientes_multihilo(servidor, logger, manejar_cliente_memoria);
-
+    atender_clientes_multihilo(servidor, logger, NULL, manejar_cliente_memoria);
     config_destroy(config);
     return 0;
 }
