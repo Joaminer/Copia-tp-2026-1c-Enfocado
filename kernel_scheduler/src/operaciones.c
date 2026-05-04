@@ -7,6 +7,12 @@ t_log* logger = NULL;
 // Variable global nueva (para saber a quién interrumpir)
 uint32_t pid_en_ejecucion = -1;
 
+void destruir_pcb(void* elemento) {
+    t_pcb* pcb = (t_pcb*) elemento;
+    if (pcb->path_script != NULL) free(pcb->path_script);
+    free(pcb);
+}
+
 void* hilo_contador_quantum(void* arg) {
     t_pcb* pcb = (t_pcb*)arg;
     int tiempo_quantum = contexto->quantum; // En milisegundos
@@ -272,8 +278,8 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     registrar_cpu_en_listado(id_cpu, args->socket_cliente, contexto);
     
     while(1) {
-        int cod = recibir_operacion(args->socket_cliente);
-        if (cod == -1) {
+        int cod =recibir_operacion(args->socket_cliente);
+        if (cod ==-1) {
             log_warning(args->logger, "%s desconectada", id_cpu);
             break;
         }
@@ -547,16 +553,17 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
     info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
 
-    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
-    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
-    log_info(logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
-
     if (info->socket_kernel_memory == -1) {
         log_error(ctx->logger, "Fallo de conexión inicial a Memoria.");
+        // Liberamos lo que ya habíamos creado antes de abortar
         free(info);
         return NULL;
     }
+    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
+    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
+    log_info(ctx->logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
 
+    
     // 3. Inicializar Colas y Mutex
     info->cola_new = queue_create();
     info->cola_ready = list_create();
@@ -574,7 +581,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
 
     info->buzon_procesos_finalizados_espera = queue_create();
     pthread_mutex_init(&(info->m_buzon_eventos), NULL);
-
+    sem_init(&(info->sem_evento_en_buzon), 0, 0);
     // 4. Inicializar Semáforos
     sem_init(&(info->sem_procesos_new), 0, 0);
     sem_init(&(info->sem_procesos_ready), 0, 0);
@@ -823,9 +830,19 @@ t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tama
         uint32_t bytes_disponibles_en_pagina = contexto->tam_pagina - offset;
         uint32_t bytes_a_operar = (bytes_restantes < bytes_disponibles_en_pagina) ? bytes_restantes : bytes_disponibles_en_pagina;
 
-        // 3. TODO:preguntarle a la Tabla de Páginas cuál es el "Marco Físico" real. 
-        // Por ahora, como no hay tabla, asumimos Dirección Física = Dirección Lógica (Mapeo Directo 1:1)
-        uint32_t marco_fisico = numero_pagina; // <- A IMPLEMENTAR DESPUÉS
+        // 3.
+        // Le pedimos a la Memoria el Marco Físico
+        enviar_codigo_operacion(contexto->socket_kernel_memory, PEDIDO_MARCO);
+        send(contexto->socket_kernel_memory, &(pcb->pid), sizeof(uint32_t), 0);
+        send(contexto->socket_kernel_memory, &numero_pagina, sizeof(int), 0);
+
+        // Esperamos la respuesta
+        int marco_fisico;
+        recibir_operacion(contexto->socket_kernel_memory); // Drenamos RESPUESTA_MARCO
+        recv(contexto->socket_kernel_memory, &marco_fisico, sizeof(int), MSG_WAITALL);
+
+        log_info(logger, "Traducción MMU (PID %d): Pag. Lógica %d -> Marco Físico %d", pcb->pid, numero_pagina, marco_fisico);
+
         uint32_t direccion_fisica = (marco_fisico * contexto->tam_pagina) + offset;
 
         // 4. Creamos el acceso y lo mandamos a la lista
@@ -841,6 +858,7 @@ t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tama
 
     return lista_accesos;
 }
+
 void logica_io_syscall(t_args_cliente* args) {
     t_log* logger = args->logger;
     int socket_cpu = args->socket_cliente;
@@ -944,7 +962,10 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             sem_post(&(contexto->sem_procesos_ready));
             break;
             
-        default: break;
+        default: 
+            log_warning(args->logger, "Estado no manejado: %d. Destruyendo PCB para evitar fugas.", pcb_recibido->estado_actual);
+            destruir_pcb(pcb_recibido); 
+            break;
     }
     pthread_mutex_lock(&(contexto->m_cpus));
     for(int i = 0; i < list_size(contexto->cpus_conectadas); i++) {

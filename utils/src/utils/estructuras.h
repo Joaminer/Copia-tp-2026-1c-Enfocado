@@ -42,7 +42,10 @@ typedef enum
     IO_FIN_OK,
 
     MUTEX_LOCK,
-    PEDIDO_TAM_PAGINA
+    PEDIDO_TAM_PAGINA,
+
+    PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
+    RESPUESTA_MARCO    // La memoria le contesta al Scheduler
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

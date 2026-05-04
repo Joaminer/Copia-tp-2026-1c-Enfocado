@@ -152,4 +152,5 @@ void logica_mutex_lock(t_args_cliente* args);
 void logica_io_syscall(t_args_cliente* args);
 void logica_proceso_devuelto(t_args_cliente* args);
 void manejar_cpu_interrupt(t_args_cliente* args);
+void destruir_pcb(void* elemento);
 #endif

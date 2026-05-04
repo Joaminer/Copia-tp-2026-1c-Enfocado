@@ -118,13 +118,13 @@ void process_stdout() {
 
 int main(int argc, char* argv[]) {
     
-    if (argc < 3) { //Validacion según el documento: ./bin/io [Archivo Config] [Tipo]
+    if (argc < 3) { //Validacion : ./bin/io [Archivo Config] [Tipo]
         fprintf(stderr, "Uso correcto: %s [PATH_CONFIG] [TIPO_IO]\n", argv[0]);
         fprintf(stderr, "Ejemplo: %s ./config/io.config STDIN\n", argv[0]);
         return EXIT_FAILURE;
     }
 
-    io_name = argv[2]; //Ej: STDIN, STDOUT, SLEEP
+    io_name = argv[2]; //STDIN, STDOUT, SLEEP
 
     load_config(argv[1]);
     init_logger();

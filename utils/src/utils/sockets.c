@@ -140,34 +140,6 @@ void liberar_conexion(int socket_cliente) {
  */
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 //falta linkear el tipo
 void atender_clientes_multihilo(int socket_servidor, t_log* logger, void* ctx, void* (*handler_cliente)(void*)) {
     while (1) {

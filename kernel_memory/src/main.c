@@ -145,6 +145,23 @@ void* manejar_cliente_memoria(void* arg) {
                 free(buffer_datos);
                 break;
             }
+            case PEDIDO_MARCO: {
+                uint32_t pid_pedido;
+                int pagina_pedida;
+                
+                recv(socket_cliente, &pid_pedido, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &pagina_pedida, sizeof(int), MSG_WAITALL);
+
+                log_info(logger, "Acceso a Tabla de Páginas: PID %d - Página: %d", pid_pedido, pagina_pedida);
+
+                // TODO: En el Checkpoint 3 acá buscar en el diccionario de tablas de páginas.
+                // Por ahora, simulamos que el Marco Físico es igual a la Página Lógica.
+                int marco_simulado = pagina_pedida;
+
+                enviar_codigo_operacion(socket_cliente, RESPUESTA_MARCO);
+                send(socket_cliente, &marco_simulado, sizeof(int), 0);
+                break;
+            }
         }
     } 
     return NULL;

@@ -10,21 +10,21 @@
 #include "utils/estructuras.h"
 
 uint32_t get_valor_registro(t_pcb* pcb, char* registro) {
-    if(strcmp(registro, "AX") == 0) return pcb->registros_cpu.AX;
+    if(strcmp(registro,"AX") ==0) return pcb->registros_cpu.AX;
     if(strcmp(registro, "BX") == 0) return pcb->registros_cpu.BX;
     if(strcmp(registro, "CX") == 0) return pcb->registros_cpu.CX;
-    if(strcmp(registro, "DX") == 0) return pcb->registros_cpu.DX;
+    if(strcmp(registro, "DX") ==0) return pcb->registros_cpu.DX;
     return atoi(registro); // Por si en vez de un registro nos mandan un número directo
 }
 void set_valor_registro(t_pcb* pcb, char* registro, uint32_t valor) {
-    if(strcmp(registro, "AX") == 0) pcb->registros_cpu.AX = valor;
-    else if(strcmp(registro, "BX") == 0) pcb->registros_cpu.BX = valor;
-    else if(strcmp(registro, "CX") == 0) pcb->registros_cpu.CX = valor;
+    if(strcmp(registro, "AX") == 0) pcb->registros_cpu.AX =valor;
+    else if(strcmp(registro, "BX") == 0) pcb->registros_cpu.BX =valor;
+    else if(strcmp(registro,"CX") == 0) pcb->registros_cpu.CX = valor;
     else if(strcmp(registro, "DX") == 0) pcb->registros_cpu.DX = valor;
 }
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        printf("Uso: ./bin/cpu [Archivo Config] [Identificador]\n");
+        printf("Uso:./bin/cpu [Archivo Config] [Identificador]\n");
         return EXIT_FAILURE;
     }
 
@@ -33,7 +33,7 @@ int main(int argc, char* argv[]) {
 
     char log_name[30];
     sprintf(log_name, "cpu_%d.log", id_cpu);
-    t_log* logger = log_create(log_name, "CPU", 1, LOG_LEVEL_INFO);
+    t_log* logger = log_create(log_name, "CPU", 1,LOG_LEVEL_INFO);
     t_config* config = config_create(path_config);
 
     if (config == NULL) {
