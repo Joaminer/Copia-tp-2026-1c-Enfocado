@@ -1,10 +1,12 @@
 TARGET = bin/cpu
 CC = gcc
-CFLAGS = -Wall -Wextra -g -I../utils/src
+CFLAGS = -Wall -Wextra -g -I./include -I../utils/src
 LDFLAGS = -L../utils -lutils -lcommons -lpthread
 
-SRCS = src/main.c
-OBJS = $(SRCS:.c=.o)
+# Busca automáticamente todos los .c en src/
+SRCS = $(shell find src -name "*.c")
+# Convierte los .c en .o dentro de la carpeta obj/
+OBJS = $(patsubst src/%.c, obj/%.o, $(SRCS))
 
 all: directories $(TARGET)
 
@@ -13,7 +15,9 @@ $(TARGET): $(OBJS)
 	$(CC) -o $@ $^ $(LDFLAGS)
 	@echo "¡CPU compilada con éxito!"
 
-%.o: %.c
+# Regla para compilar cada .c
+obj/%.o: src/%.c
+	@mkdir -p obj
 	@echo "Compilando $<..."
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -22,6 +26,6 @@ directories:
 
 clean:
 	@echo "Limpiando CPU..."
-	rm -rf bin *.o
+	rm -rf bin obj
 
 .PHONY: all clean directories
