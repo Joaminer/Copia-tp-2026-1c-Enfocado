@@ -1,0 +1,26 @@
+==21865== Memcheck, a memory error detector
+==21865== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==21865== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==21865== Command: ./bin/kernel_scheduler config/kernel_scheduler.config ../scripts/proceso_5.txt
+==21865== 
+[INFO] 22:32:49:477 KERNEL/(21865:21865): El tamaño de página recibido es: 32 bytes
+[0m[INFO] 22:32:49:527 KERNEL/(21865:21865): Servidor levantado correctamente en el puerto 9098
+[0m[INFO] 22:32:49:641 KERNEL/(21865:21865): Creando proceso inicial PID 0
+[0m[INFO] 22:32:49:654 KERNEL/(21865:21868): ## (0) Pasa del estado NEW al estado READY
+[0m[INFO] 22:32:54:977 KERNEL/(21865:21865): ¡Se conectó un nuevo cliente! (FD: 6)
+[0m[INFO] 22:32:55:115 KERNEL/(21865:21917): ## IO STDIN conectada - Tipo: STDIN
+[0m[INFO] 22:32:55:234 KERNEL/(21865:21865): ¡Se conectó un nuevo cliente! (FD: 7)
+[0m[INFO] 22:32:55:242 KERNEL/(21865:21918): ## IO STDOUT conectada - Tipo: STDOUT
+[0m[INFO] 22:32:55:349 KERNEL/(21865:21865): ¡Se conectó un nuevo cliente! (FD: 8)
+[0m[INFO] 22:32:55:361 KERNEL/(21865:21919): ## IO SLEEP conectada - Tipo: SLEEP
+[0m[INFO] 22:32:56:783 KERNEL/(21865:21865): ¡Se conectó un nuevo cliente! (FD: 9)
+[0m[INFO] 22:32:56:824 KERNEL/(21865:21930): ## CPU_1 Conectada al Dispatch
+[0m[INFO] 22:32:56:836 KERNEL/(21865:21865): ¡Se conectó un nuevo cliente! (FD: 10)
+[0m[INFO] 22:32:56:925 KERNEL/(21865:21931): ## CPU_1 Conectada al Interrupt
+[0m[INFO] 22:32:56:927 KERNEL/(21865:21870): PID: 0 - Estado Anterior: READY - Estado Actual: EXEC
+[0m[INFO] 22:32:59:095 KERNEL/(21865:21933): ## (0) finalizó espera (SLEEP) y pasa a READY
+[0m[INFO] 22:32:59:097 KERNEL/(21865:21870): PID: 0 - Estado Anterior: READY - Estado Actual: EXEC
+[0m[INFO] 22:33:55:575 KERNEL/(21865:21946): ## (0) finalizó IO (STDOUT) y pasa a READY
+[0m[INFO] 22:33:55:575 KERNEL/(21865:21870): PID: 0 - Estado Anterior: READY - Estado Actual: EXEC
+[0m[33m[WARNING] 22:33:55:593 KERNEL/(21865:21930): CPU_1 desconectada
+[0m

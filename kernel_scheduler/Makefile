@@ -1,7 +1,7 @@
 ################################################################################
 
 outname = bin/$(1)
-
+CFLAGS = -Wall -g
 define compile_out
 	$(CC) $(CFLAGS) -o "$@" $^ $(IDIRS:%=-I%) $(LIBDIRS:%=-L%) $(RUNDIRS:%=-Wl,-rpath,%) $(LIBS:%=-l%)
 endef

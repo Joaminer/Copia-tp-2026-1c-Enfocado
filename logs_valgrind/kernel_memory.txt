@@ -1,0 +1,34 @@
+==21836== Memcheck, a memory error detector
+==21836== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==21836== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==21836== Command: ./bin/kernel_memory config/kernel_memory.config
+==21836== 
+[INFO] 22:32:46:357 KERNEL_MEMORY/(21836:21836): Tamaño de página configurado: 32
+[0m[INFO] 22:32:46:436 KERNEL_MEMORY/(21836:21836): Servidor levantado correctamente en el puerto 8000
+[0m[INFO] 22:32:49:417 KERNEL_MEMORY/(21836:21836): ¡Se conectó un nuevo cliente! (FD: 5)
+[0m[INFO] 22:32:49:648 KERNEL_MEMORY/(21836:21867): Nuevo proceso Creado!
+[0m[INFO] 22:32:49:649 KERNEL_MEMORY/(21836:21867): [DEBUG] Guardando PID 0 con Path: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:49:650 KERNEL_MEMORY/(21836:21867): ## PID: 0 - Proceso Creado
+[0m[INFO] 22:32:52:143 KERNEL_MEMORY/(21836:21836): ¡Se conectó un nuevo cliente! (FD: 6)
+[0m[INFO] 22:32:52:250 KERNEL_MEMORY/(21836:21889): ## Memory Stick de 1024 bytes Conectada
+[0m[INFO] 22:32:52:250 KERNEL_MEMORY/(21836:21889): --> Mapeado en rango físico: [0 al 1023]. Memoria total: 1024 bytes
+[0m[INFO] 22:32:52:250 KERNEL_MEMORY/(21836:21836): ¡Se conectó un nuevo cliente! (FD: 7)
+[0m[INFO] 22:32:56:852 KERNEL_MEMORY/(21836:21836): ¡Se conectó un nuevo cliente! (FD: 8)
+[0m[INFO] 22:32:56:934 KERNEL_MEMORY/(21836:21932): ¡Se conectó una CPU al Kernel Memory!
+[0m[INFO] 22:32:56:935 KERNEL_MEMORY/(21836:21932): Nuevo Pedido de Instruccion
+[0m[INFO] 22:32:56:935 KERNEL_MEMORY/(21836:21932): [DEBUG] Buscando PC 0 para PID 0 en: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:56:941 KERNEL_MEMORY/(21836:21932): ## PID: 0 - Obtener instrucción: 0 - Instrucción: SET EAX 10
+[0m[INFO] 22:32:56:952 KERNEL_MEMORY/(21836:21932): Nuevo Pedido de Instruccion
+[0m[INFO] 22:32:56:991 KERNEL_MEMORY/(21836:21932): [DEBUG] Buscando PC 1 para PID 0 en: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:56:992 KERNEL_MEMORY/(21836:21932): ## PID: 0 - Obtener instrucción: 1 - Instrucción: SET EBX 15
+[0m[INFO] 22:32:56:992 KERNEL_MEMORY/(21836:21932): Nuevo Pedido de Instruccion
+[0m[INFO] 22:32:57:035 KERNEL_MEMORY/(21836:21932): [DEBUG] Buscando PC 2 para PID 0 en: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:57:037 KERNEL_MEMORY/(21836:21932): ## PID: 0 - Obtener instrucción: 2 - Instrucción: SUM EAX EBX
+[0m[INFO] 22:32:57:038 KERNEL_MEMORY/(21836:21932): Nuevo Pedido de Instruccion
+[0m[INFO] 22:32:57:080 KERNEL_MEMORY/(21836:21932): [DEBUG] Buscando PC 3 para PID 0 en: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:57:080 KERNEL_MEMORY/(21836:21932): ## PID: 0 - Obtener instrucción: 3 - Instrucción: SLEEP 2000
+[0m[INFO] 22:32:59:098 KERNEL_MEMORY/(21836:21932): Nuevo Pedido de Instruccion
+[0m[INFO] 22:32:59:136 KERNEL_MEMORY/(21836:21932): [DEBUG] Buscando PC 4 para PID 0 en: ../scripts/proceso_5.txt
+[0m[INFO] 22:32:59:136 KERNEL_MEMORY/(21836:21932): ## PID: 0 - Obtener instrucción: 4 - Instrucción: STDOUT EAX EBX
+[0m[INFO] 22:32:59:181 KERNEL_MEMORY/(21836:21867): Pedido de Lectura - PID: 0 - Fragmentos: 0
+[0m

@@ -1,7 +1,7 @@
 include settings.mk
 
 ################################################################################
-
+CFLAGS = -Wall -g
 outname = bin/$(1)
 
 define compile_out

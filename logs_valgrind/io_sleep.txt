@@ -1,0 +1,20 @@
+==21915== Memcheck, a memory error detector
+==21915== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==21915== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==21915== Command: ./bin/io config/io.config SLEEP
+==21915== 
+[INFO] 22:32:55:354 SLEEP/(21915:21915): ## Conectado a Kernel Scheduler
+[0m[INFO] 22:32:55:400 SLEEP/(21915:21915): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[0m[INFO] 22:32:57:091 SLEEP/(21915:21915): ## PID: 0 Inicio de IO
+[0m[INFO] 22:32:57:093 SLEEP/(21915:21915): ## PID: 0 Haciendo sleep por 2000 milisegundos.
+[0m[INFO] 22:32:59:095 SLEEP/(21915:21915): ## PID: 0 Fin de IO
+[0m[31m[ERROR] 22:33:56:274 SLEEP/(21915:21915): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
+[0m==21915== 
+==21915== HEAP SUMMARY:
+==21915==     in use at exit: 0 bytes in 0 blocks
+==21915==   total heap usage: 137 allocs, 137 frees, 21,505 bytes allocated
+==21915== 
+==21915== All heap blocks were freed -- no leaks are possible
+==21915== 
+==21915== For lists of detected and suppressed errors, rerun with: -s
+==21915== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)

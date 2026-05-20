@@ -10,6 +10,7 @@ t_dictionary* diccionario_contextos = NULL;
 t_list* memory_sticks_conectados = NULL;
 uint32_t memoria_total_disponible = 0;
 int contador_ms = 0;
+t_dictionary* diccionario_paths = NULL;
 
 /*
  * Punto de entrada principal para el módulo Kernel Memory.
@@ -24,7 +25,8 @@ int main(int argc, char* argv[]) {
 
     t_log *logger = log_create("kernel_memory.log", "KERNEL_MEMORY", true, LOG_LEVEL_INFO);
     t_config *config = config_create(argv[1]);
-
+    diccionario_paths = dictionary_create();
+    
     if (config == NULL) {
         log_error(logger, "No se encontro el archivo de configuracion");
         log_destroy(logger);

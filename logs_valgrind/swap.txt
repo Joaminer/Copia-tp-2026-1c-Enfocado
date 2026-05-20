@@ -1,0 +1,5 @@
+==21886== Memcheck, a memory error detector
+==21886== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==21886== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==21886== Command: ./bin/swap config/swap.config
+==21886== 

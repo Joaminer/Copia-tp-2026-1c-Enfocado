@@ -60,9 +60,9 @@ int main(int argc, char *argv[]) {
 
     // Bloque de prueba temporal: Inyecta un lote de procesos iniciales en el sistema
     // para estimular el funcionamiento del planificador de largo plazo de forma inmediata.
-    for(int i = 0; i < 3; i++) {
-        log_info(ctx->logger, "Creando proceso inicial PID %d", i);
-        t_pcb* pcb_inicial = crear_pcb(i, 0, ctx->info_planificacion->path_inicial);
+    //for(int i = 0; i < 3; i++) {
+        log_info(ctx->logger, "Creando proceso inicial PID 0");
+        t_pcb* pcb_inicial = crear_pcb(0, 0, ctx->info_planificacion->path_inicial);
         
         pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
         queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
@@ -70,8 +70,9 @@ int main(int argc, char *argv[]) {
         
         // Notifica al hilo de largo plazo que existe una nueva carga de trabajo en NEW.
         sem_post(&(ctx->info_planificacion->sem_procesos_new));
-    }
+    //}
 
+    
     // Transfiere el control del hilo principal a la función de red,
     // la cual bloquea la ejecución en un ciclo infinito esperando y derivando nuevos clientes.
     atender_clientes_multihilo(servidor, ctx->logger, ctx, router_de_clientes);

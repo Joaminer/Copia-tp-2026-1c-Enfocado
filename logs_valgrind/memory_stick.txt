@@ -1,0 +1,10 @@
+==21879== Memcheck, a memory error detector
+==21879== Copyright (C) 2002-2017, and GNU GPL'd, by Julian Seward et al.
+==21879== Using Valgrind-3.18.1 and LibVEX; rerun with -h for copyright info
+==21879== Command: ./bin/memory_stick config/memory_stick.config 1024
+==21879== 
+[INFO] 22:32:52:075 MEMORY_STICK/(21879:21879): Memoria inicializada con 1024 bytes
+[0m[INFO] 22:32:52:158 MEMORY_STICK/(21879:21879): ## Conectado a Kernel Memory
+[0m[INFO] 22:32:52:225 MEMORY_STICK/(21879:21879): Servidor levantado correctamente en el puerto 8001
+[0m[INFO] 22:32:52:248 MEMORY_STICK/(21879:21879): Memory Stick listo escuchando a las CPUs en el puerto 8001
+[0m
