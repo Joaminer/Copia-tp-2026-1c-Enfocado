@@ -103,4 +103,18 @@ typedef struct {
     uint32_t direccion_fisica;
     uint32_t tamanio;
 } t_acceso_memoria;
+
+// Representa una fila en la Tabla de Segmentos de un proceso
+typedef struct {
+    int id_segmento;
+    uint32_t base_fisica;
+    uint32_t tamanio; // Funciona como limite
+} t_segmento;
+
+// Representa todo lo que la Memoria sabe de un proceso
+typedef struct {
+    uint32_t pid;
+    t_registros registros_cpu; // Para guardar AX,BX,etc
+    t_list* tabla_segmentos;   // Su propia tabla de segmentos
+} t_contexto_ejecucion;
 #endif

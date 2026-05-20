@@ -79,21 +79,22 @@ void process_stdin() {
     log_info(logger, "## PID: %u Inicio de IO", pid);
     log_info(logger, "## PID: %u Ingrese %u caracteres:", pid, size_to_read);
 
-    //Usamos calloc para asegurarnos de que la memoria extra este llena de "\0"
-    char* input_buffer = calloc(1, size_to_read + 2); //Un +2 para manejar el \n y el truncado
+    char* input_buffer = calloc(1, size_to_read + 2); 
 
     if (fgets(input_buffer, size_to_read + 2, stdin) != NULL) {
-        //Limpiamos el salto de linea del Enter
         input_buffer[strcspn(input_buffer, "\n")] = '\0';
     }
-
-    //Cortamos en size_to_read si se ingreso de mas(Truncamiento)
     input_buffer[size_to_read] = '\0';
 
-    //Enviamos los caracteres leidos al Kernel Scheduler
+    
+    // Solo mandamos el OpCode y el string puro (sin PID y sin el OpCode extra de send_message)
+    // porque el Scheduler espera exactamente eso.
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
-    send(kernel_socket, &pid, sizeof(uint32_t), 0);
-    send_message(kernel_socket, input_buffer);
+    
+    // Armamos manualmente lo que espera recv_string: [TAMAÑO] + [CARACTERES]
+    uint32_t length = strlen(input_buffer) + 1; // +1 para el \0
+    send(kernel_socket, &length, sizeof(uint32_t), 0);
+    send(kernel_socket, input_buffer, length, 0);
 
     log_info(logger, "## PID: %u Fin de IO", pid);
     free(input_buffer);
@@ -101,17 +102,21 @@ void process_stdin() {
 
 void process_stdout() {
     uint32_t pid = recv_uint32(kernel_socket);
+    
+    // El Scheduler usó send_message(), lo cual inyectó un OpCode (MENSAJE) extra en el buffer.
+    // Tenemos que "drenarlo" o sacarlo del tubo antes de intentar leer el string real.
+    recibir_operacion(kernel_socket); 
+
     char* content = recv_string(kernel_socket);
 
     log_info(logger, "## PID: %u Inicio de IO", pid);
-    
     log_info(logger, "## PID: %u %s", pid, content);
-    
     log_info(logger, "## PID: %u Fin de IO", pid);
 
-    //Avisamos al Kernel que terminamos la escritura
+    // El Scheduler NO hace recv(&pid) para STDOUT en handle_io_stdout, 
+    // solo espera el OpCode de confirmación. Si mandamos el PID, corrompemos el socket.
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
-    send(kernel_socket, &pid, sizeof(uint32_t), 0);
+    
     free(content);
 }
 

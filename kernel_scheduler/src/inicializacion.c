@@ -1,0 +1,130 @@
+#include "../include/inicializacion.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include "../../utils/src/utils/sockets.h" 
+
+/*
+ * Actúa como la rutina principal de arranque del módulo Kernel Scheduler.
+ * Verifica que los parámetros ingresados por consola sean correctos y 
+ * delega la creación de las estructuras globales en funciones auxiliares.
+ */
+t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[])
+{
+    if (argc < 3) {
+        printf("Error: Uso ./bin/kernel_scheduler [Config] [Path Script]\n");
+        return NULL;
+    }
+
+    t_kernel_info_inicial *ctx = cargar_info_inicial(argv);
+    if (ctx == NULL) return NULL;
+
+    ctx->info_planificacion = cargar_informacion_planificador(ctx, argv);
+    
+    // Si la planificación falla (ej: memoria apagada), ejecuta una rutina 
+    // de limpieza temprana para evitar fugas de memoria antes de abortar.
+    if (ctx->info_planificacion == NULL) {
+        config_destroy(ctx->config);
+        log_destroy(ctx->logger);
+        free(ctx);
+        return NULL;
+    }
+
+    return ctx;
+}
+
+/*
+ * Instancia la estructura base de inicialización, levanta el archivo 
+ * de configuración y configura el logger global para el sistema.
+ */
+t_kernel_info_inicial *cargar_info_inicial(char *argv[])
+{
+    t_kernel_info_inicial *ctx = malloc(sizeof(t_kernel_info_inicial));
+    // FALTA LA IPPPPPPPPPP
+    
+    ctx->logger = log_create("kernel_scheduler.log", "KERNEL", true, LOG_LEVEL_INFO);
+    
+    // Asigna el logger recién creado al puntero global para que pueda ser 
+    // accedido desde cualquier otro archivo del módulo sin pasarlo por parámetro.
+    logger_global = ctx->logger;
+    
+    ctx->config = config_create(argv[1]);  
+    if (ctx->config == NULL) {
+        log_error(ctx->logger, "No se encontró el archivo de configuración.");
+        log_destroy(ctx->logger);
+        free(ctx);
+        return NULL;
+    }
+
+    ctx->puerto_escucha = config_get_string_value(ctx->config, "PUERTO_ESCUCHA");
+    return ctx;
+}
+
+/*
+ * Lee los parámetros operativos desde el archivo de configuración, establece 
+ * la conexión vital con la Memoria e inicializa todas las estructuras de sincronización.
+ */
+t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicial *ctx, char *argv[])
+{
+    t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
+
+    // 1. Extrae los valores fundamentales para dictar el comportamiento del Scheduler.
+    info->quantum = config_get_int_value(ctx->config, "QUANTUM");
+    info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
+    info->path_inicial = argv[2];
+    
+    int grado_mult = config_get_int_value(ctx->config, "GRADO_MULTIPROGRAMACION");
+
+    // 2. Establece la conexión obligatoria como cliente hacia el módulo Kernel Memory.
+    // Si la memoria no está operativa, el sistema no puede funcionar y debe abortar.
+    char *ip_mem = config_get_string_value(ctx->config, "IP_KERNEL_MEMORY");
+    char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
+    info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
+
+    if (info->socket_kernel_memory == -1) {
+        log_error(ctx->logger, "Fallo de conexión inicial a Memoria.");
+        free(info);
+        return NULL;
+    }
+    
+    // Realiza un pedido inicial de configuración para sincronizar el tamaño 
+    // de página físico que utilizará la Unidad de Manejo de Memoria (MMU).
+    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
+    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
+    log_info(ctx->logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
+
+    
+    // 3. Inicializa las colas de estados y las listas dinámicas de hardware.
+    // Cada estructura compartida se acompaña de un cerrojo (mutex) para garantizar 
+    // la exclusión mutua frente a los múltiples hilos que operarán sobre ellas.
+    info->cola_new = queue_create();
+    info->cola_ready = list_create();
+    info->cola_exit = queue_create();
+    pthread_mutex_init(&(info->m_cola_new), NULL);
+    pthread_mutex_init(&(info->m_cola_ready), NULL);
+    pthread_mutex_init(&(info->m_cola_exit), NULL);
+
+    info->cpus_conectadas = list_create();
+    pthread_mutex_init(&(info->m_cpus), NULL);
+
+    info->diccionario_io = dictionary_create();
+    pthread_mutex_init(&(info->m_diccionario_io), NULL);
+
+    info->buzon_procesos_finalizados_espera = queue_create();
+    pthread_mutex_init(&(info->m_buzon_eventos), NULL);
+    sem_init(&(info->sem_evento_en_buzon), 0, 0);
+    
+    // 4. Prepara los semáforos contadores que coordinarán el flujo de procesos 
+    // despertando a los distintos planificadores según corresponda.
+    sem_init(&(info->sem_procesos_new), 0, 0);
+    sem_init(&(info->sem_procesos_ready), 0, 0);
+    // sem_init(&(info->sem_multiprogramacion), 0, grado_mult); 
+
+    // Mantiene en cero el contador de procesadores disponibles hasta que un 
+    // hardware de CPU complete su conexión por el puerto Interrupt.
+    sem_init(&(info->sem_cpu_libre), 0, 0); 
+    
+    // Ancla la estructura local al puntero global para su acceso distribuido.
+    contexto_global = info;
+    
+    return info;
+}

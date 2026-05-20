@@ -1,5 +1,8 @@
 #!/bin/bash
 
+# 1. Aseguramos que la carpeta de logs exista para que 'tee' no falle
+mkdir -p /media/sf_Logs/
+
 echo "========================================"
 echo "🔨 COMPILANDO MÓDULOS (LOCAL)..."
 echo "========================================"
@@ -7,7 +10,13 @@ echo "========================================"
 for modulo in utils kernel_memory kernel_scheduler memory_stick swap cpu io; do
     echo "--> Limpiando y compilando $modulo..."
     make -C $modulo clean > /dev/null
-    make -C $modulo > /dev/null
+    
+    # 2. SEGURO DE COMPILACIÓN: Si el make falla, abortamos el script
+    if ! make -C $modulo > /dev/null; then
+        echo "❌ ERROR FATAL: Falló la compilación en el módulo '$modulo'."
+        echo "Revisá el código, arreglá el error y volvé a correr el script."
+        exit 1
+    fi
 done
 
 echo "✅ ¡Todo compilado con éxito!"
