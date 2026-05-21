@@ -94,6 +94,34 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             } else {
                 pcb_actual->program_counter++; // Continúa el flujo normal
             }
+        }else if (strcmp(opcode, "MUTEX_CREATE") == 0 || 
+                 strcmp(opcode, "MUTEX_LOCK") == 0 || 
+                 strcmp(opcode, "MUTEX_UNLOCK") == 0) {
+            
+            char* recurso = tokens[1];
+            log_info(logger, "## PID: %u - Ejecutando: %s - %s", pcb_actual->pid, opcode, recurso);
+            
+           
+            pcb_actual->program_counter++; 
+            
+            // 2. Detenemos la ejecución porque las operaciones de Mutex son Syscalls
+            // que debe resolver el Kernel Scheduler, no la CPU.
+            seguir_ejecutando = 0;
+            
+            // 3. Le avisamos al Scheduler qué queremos hacer.
+            
+            int op_code_kernel;
+            if (strcmp(opcode, "MUTEX_CREATE") == 0) op_code_kernel = MUTEX_CREATE;
+            else if (strcmp(opcode, "MUTEX_LOCK") == 0) op_code_kernel = MUTEX_LOCK;
+            else op_code_kernel = MUTEX_UNLOCK;
+            
+            // 4. Se lo mandamos al Dispatch
+            enviar_codigo_operacion(conexion_dispatch, op_code_kernel);
+            
+            // Le mandamos la longitud del nombre del recurso y el nombre en sí
+            uint32_t len_recurso = strlen(recurso) + 1;
+            send(conexion_dispatch, &len_recurso, sizeof(uint32_t), 0);
+            send(conexion_dispatch, recurso, len_recurso, 0);
         }
 
         // --- 4. CHECK INTERRUPT ---

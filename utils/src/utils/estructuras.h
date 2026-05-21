@@ -42,6 +42,8 @@ typedef enum
     IO_FIN_OK,
 
     MUTEX_LOCK,
+    MUTEX_CREATE,
+    MUTEX_UNLOCK,
     PEDIDO_TAM_PAGINA,
 
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
