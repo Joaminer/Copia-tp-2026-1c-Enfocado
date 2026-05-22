@@ -53,11 +53,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
             break; 
         }
         switch(cod) {
-            case IO_SYSCALL:   logica_io_syscall(args);   break;
-            case PCB_DISPATCH: logica_proceso_devuelto(args); break;
-            case MUTEX_CREATE: logica_mutex_create(args); break;
-            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
-            case MUTEX_UNLOCK: logica_mutex_unlock(args); break;
             
             // --- GESTIÓN DE PROCESOS ---
             case INIT_PROC:

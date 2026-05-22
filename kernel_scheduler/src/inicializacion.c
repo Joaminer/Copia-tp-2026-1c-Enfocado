@@ -67,12 +67,6 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
 {
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
-    // 1. Extrae los valores fundamentales
-    info->quantum = config_get_int_value(ctx->config, "QUANTUM");
-    info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
-    info->path_inicial = argv[2];
-    
-    // 2. Establece la conexión obligatoria con Kernel Memory
     // 1. Configuración básica
     info->quantum = config_get_int_value(ctx->config, "QUANTUM");
     info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");

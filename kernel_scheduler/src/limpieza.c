@@ -83,7 +83,6 @@ void terminar_programa(int señal) {
         if (contexto_global->buzon_procesos_finalizados_espera != NULL)
             queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
-        // 2. Destruye los registros de hardware y recursos
         // 3. Hardware (CPU e IO)
         if (contexto_global->diccionario_io != NULL)
             dictionary_destroy_and_destroy_elements(contexto_global->diccionario_io, destruir_io);
