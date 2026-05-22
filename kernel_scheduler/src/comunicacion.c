@@ -33,6 +33,7 @@ void *router_de_clientes(void *arg) {
     return NULL;
 }
 
+
 void manejar_cpu_dispatch(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -46,14 +47,55 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     
     while(1) {
         int cod = recibir_operacion(args->socket_cliente);
+        
         if (cod == -1) {
             log_warning(args->logger, "%s desconectada", id_cpu);
             break; 
         }
         switch(cod) {
-            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
-            case IO_SYSCALL:   logica_io_syscall(args);   break;
-            case PCB_DISPATCH: logica_proceso_devuelto(args); break;
+            
+            // --- GESTIÓN DE PROCESOS ---
+            case INIT_PROC:
+                logica_init_proc(args); //OK
+                break;
+            
+            case EXIT:
+                logica_exit_proceso(args);
+                break;
+            // --- SINCRONIZACIÓN (MUTEX) ---
+            case MUTEX_CREATE:
+                logica_mutex_create(args);
+                break;
+
+            case MUTEX_LOCK:
+                logica_mutex_lock(args);
+                break;
+
+            case MUTEX_UNLOCK:
+                logica_mutex_unlock(args);
+                break;
+            // --- MEMORIA ---
+            case MEM_ALLOC:
+                logica_mem_alloc(args);
+                break;
+
+            case MEM_FREE:
+                logica_mem_free(args);
+                break;
+
+            // --- ENTRADA / SALIDA ---
+            case IO_SYSCALL:   
+                logica_io_syscall(args); 
+                break;
+
+            // --- CONTROL DE PLANIFICACIÓN ---
+            //case PCB_DISPATCH: 
+               // logica_proceso_devuelto(args); 
+              //  break;
+
+            default:
+                log_error(args->logger, "Código de operación desconocido desde CPU: %d", cod);
+                break;
         }
     }
     
@@ -63,6 +105,9 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     free(args);
 }
 
+
+
+//AHORA TENGO QUE REPENSAR LA FUNCION DE ABAJOOOOO
 void manejar_cpu_interrupt(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);

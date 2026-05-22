@@ -23,7 +23,11 @@ typedef struct {
     char *algoritmo;              
     char *path_inicial;           
     int suspension_timeout;       
-    int socket_kernel_memory;     
+    int socket_km_operaciones; 
+
+
+    t_queue* cola_pedidos_creacion; 
+    pthread_mutex_t m_cola_pedidos; //NUEVO
 
     t_list* cpus_conectadas; 
     pthread_mutex_t m_cpus;
@@ -52,6 +56,8 @@ typedef struct {
     
     sem_t sem_evento_en_buzon;    
     sem_t sem_memoria_disponible; 
+
+    int socket_km_alertas;     // Solo para BSOD
 
     int tam_pagina;
 } t_informacion_planificador;
@@ -95,7 +101,18 @@ typedef struct {
     t_io_informacion* io;
 } t_io_std_args;
 
+typedef struct {
+    char* path;
+    uint32_t prioridad;
+} t_pedido;                   // NUEVO
 
+
+typedef struct {
+    char* nombre;
+    int valor;           // 1: Libre, 0: Ocupado
+    uint32_t pid_duenio; // PID del proceso que lo tiene
+    t_queue* cola_bloqueados; // Procesos esperando este mutex
+} t_mutex_simulado;
 // ============================================================
 // 2. VARIABLES GLOBALES
 // ============================================================

@@ -87,53 +87,48 @@ void* hilo_contador_quantum(void* arg) {
  * Regula la admisión de nuevos procesos al sistema (transición de NEW a READY)
  * y delega la creación de las estructuras de memoria correspondientes.
  */
-void *planificador_largo_plazo(void *arg)
-{
-    while (1)
-    {
-        // Bloquea su ejecución hasta detectar el ingreso de un nuevo PCB al sistema.
+void *planificador_largo_plazo(void *arg) {
+    while (1) {
+        // 1. Espera que alguien anote un pedido (un t_pedido)
         sem_wait(&(contexto_global->sem_procesos_new));
 
-        // BARRERA DE MULTIPROGRAMACIÓN (Comentada actualmente): 
-        // Controlaría el límite de procesos activos compitiendo en la memoria RAM.
-        // sem_wait(&(contexto_global->sem_multiprogramacion));
+        // 2. Saca el pedido de la cola
+        pthread_mutex_lock(&(contexto_global->m_pedidos));
+        t_pedido* pedido = queue_pop(contexto_global->cola_pedidos);
+        pthread_mutex_unlock(&(contexto_global->m_pedidos));
 
-        // Extrae el primer proceso ingresado respetando el orden de llegada (FIFO inicial).
-        pthread_mutex_lock(&(contexto_global->m_cola_new));
-        t_pcb *pcb = queue_pop(contexto_global->cola_new);
-        pthread_mutex_unlock(&(contexto_global->m_cola_new));
+        // 3. USA TU FUNCIÓN: El largo plazo crea el PCB
+        // (Asumimos que crear_pcb ahora asigna el PID solo con un mutex)
+        t_pcb* pcb = crear_pcb(contexto_global->proximo_pid++, pedido->prioridad, pedido->path);//mejorar
+        
+        log_info(logger_global, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
 
-        // Realiza una petición fundamental hacia Kernel Memory para que éste instancie 
-        // la Tabla de Páginas/Segmentos real que pertenecerá al proceso.
-        enviar_solicitud_creacion(contexto_global->socket_kernel_memory, pcb->pid, pcb->path_script);
+        // 4. Pide la creación a memoria (por el socket de operaciones)
+        enviar_solicitud_creacion(contexto_global->socket_km_operaciones, pcb->pid, pcb->path_script);
 
         op_code respuesta;
-        if (recv(contexto_global->socket_kernel_memory, &respuesta, sizeof(op_code), MSG_WAITALL) > 0)
-        {
-            if (respuesta == RESPUESTA_OK) 
-            {
-                // Solo si la memoria aprueba la creación, el proceso se admite formalmente 
-                // y se posiciona en la cola principal de ejecución.
+        if (recv(contexto_global->socket_km_operaciones, &respuesta, sizeof(op_code), MSG_WAITALL) > 0) {
+            if (respuesta == RESPUESTA_OK) {
                 pthread_mutex_lock(&(contexto_global->m_cola_ready));
                 pcb->estado_actual = READY;
                 list_add(contexto_global->cola_ready, pcb);
                 pthread_mutex_unlock(&(contexto_global->m_cola_ready));
 
                 log_info(logger_global, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
-
-                // Dispara al planificador de corto plazo para que evalúe si debe despacharlo.
                 sem_post(&(contexto_global->sem_procesos_ready));
-            }
-            else
+            }else
             {
                 log_error(logger_global, "Error: Memoria rechazó la creación del PID %d", pcb->pid);
                 // En caso de rechazo o falta de recursos, se restituye el cupo del sistema.
                 // sem_post(&(contexto_global->sem_multiprogramacion));
             }
         }
+        free(pedido->path); 
+        free(pedido);
     }
     return NULL;
 }
+
 
 /*
  * Ejerce como el núcleo despachador (Dispatcher). Su responsabilidad es 
@@ -166,6 +161,7 @@ void *planificador_corto_plazo(void *arg)
         // Explora la colección de hardware conectado para apoderarse de un procesador libre.
         t_cpu_informacion* cpu_libre = NULL;
         pthread_mutex_lock(&(contexto_global->m_cpus));
+        
         for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
             t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
             if(cpu->esta_libre) {
@@ -196,6 +192,13 @@ void *planificador_corto_plazo(void *arg)
     }
     return NULL;
 }
+
+
+
+
+
+
+
 
 /*
  * Instancia e inicializa la estructura de datos que representa 

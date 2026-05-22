@@ -44,49 +44,50 @@ void destruir_io(void* elemento) {
  * paso a paso, garantizando que Valgrind no reporte fugas de memoria al finalizar la ejecución.
  */
 void terminar_programa(int señal) {
-    log_warning(logger_global, "¡Ctrl+C detectado! Apagando el Scheduler de forma segura...");
+    log_warning(logger_global, "¡Apagando el Scheduler de forma segura!");
 
     if (contexto_global != NULL) {
         
-        // 1. Vacía las colas de estados de planificación.
-        // Aplica la función 'destruir_pcb' a cada elemento remanente para 
-        // asegurar que ningún proceso quede atrapado en la memoria.
+        // 1. Limpieza de Sockets (¡NUEVO!)
+        // Cerramos los dos cables hacia la memoria
+        if(contexto_global->socket_km_operaciones != -1) close(contexto_global->socket_km_operaciones);
+        if(contexto_global->socket_km_alertas != -1) close(contexto_global->socket_km_alertas);
+
+        // 2. Vaciar Colas de Procesos
         if (contexto_global->cola_ready != NULL)
             list_destroy_and_destroy_elements(contexto_global->cola_ready, destruir_pcb);
             
-        if (contexto_global->cola_new != NULL)
-            queue_destroy_and_destroy_elements(contexto_global->cola_new, destruir_pcb);
+        // (¡NUEVO!) Limpiamos la cola de pedidos que usa el Largo Plazo
+        if (contexto_global->cola_pedidos != NULL)
+            queue_destroy_and_destroy_elements(contexto_global->cola_pedidos, destruir_pedido);
             
         if (contexto_global->buzon_procesos_finalizados_espera != NULL)
             queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
-        // 2. Destruye los registros de hardware conectado.
-        // Itera sobre el diccionario de I/O y la lista de CPUs para eliminarlos por completo.
+        // 3. Hardware (CPU e IO)
         if (contexto_global->diccionario_io != NULL)
             dictionary_destroy_and_destroy_elements(contexto_global->diccionario_io, destruir_io);
             
         if (contexto_global->cpus_conectadas != NULL)
             list_destroy_and_destroy_elements(contexto_global->cpus_conectadas, destruir_cpu);
 
-        // 3. Desactiva las primitivas de sincronización.
-        // Destruye los cerrojos (mutex) y semáforos contadores para liberar 
-        // los recursos internos que el sistema operativo les asigna.
+        // 4. Sincronización (Mutex y Semáforos)
         pthread_mutex_destroy(&(contexto_global->m_cola_ready));
-        pthread_mutex_destroy(&(contexto_global->m_cola_new));
+        pthread_mutex_destroy(&(contexto_global->m_pedidos)); // ¡NUEVO!
+        pthread_mutex_destroy(&(contexto_global->m_pid));     // ¡NUEVO!
         pthread_mutex_destroy(&(contexto_global->m_cpus));
+        
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
+        sem_destroy(&(contexto_global->sem_procesos_new));
 
-        // Finalmente, libera el bloque contenedor principal del contexto.
+        // 5. Liberar el contenedor principal
         free(contexto_global);
     }
 
-    // Cierra de forma ordenada los componentes provistos por la cátedra.
     log_destroy(logger_global);
     config_destroy(config_global);
     
     printf("Apagado completo. ¡Adiós!\n");
-    
-    // Fuerzo la salida exitosa del programa, notificando a Linux que el cierre fue esperado.
     exit(EXIT_SUCCESS); 
 }

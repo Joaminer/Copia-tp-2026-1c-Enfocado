@@ -67,64 +67,61 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
 {
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
-    // 1. Extrae los valores fundamentales para dictar el comportamiento del Scheduler.
+    // 1. Configuración básica
     info->quantum = config_get_int_value(ctx->config, "QUANTUM");
     info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
     info->path_inicial = argv[2];
-    
     int grado_mult = config_get_int_value(ctx->config, "GRADO_MULTIPROGRAMACION");
 
-    // 2. Establece la conexión obligatoria como cliente hacia el módulo Kernel Memory.
-    // Si la memoria no está operativa, el sistema no puede funcionar y debe abortar.
+    // 2. DOBLE CONEXIÓN A MEMORIA (Operaciones y Alertas)
     char *ip_mem = config_get_string_value(ctx->config, "IP_KERNEL_MEMORY");
     char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
-    info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
 
-    if (info->socket_kernel_memory == -1) {
-        log_error(ctx->logger, "Fallo de conexión inicial a Memoria.");
-        free(info);
-        return NULL;
-    }
-    
-    // Realiza un pedido inicial de configuración para sincronizar el tamaño 
-    // de página físico que utilizará la Unidad de Manejo de Memoria (MMU).
-    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
-    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
-    log_info(ctx->logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
+    // Socket 1: Operaciones (crear procesos, pedir marcos)
+    info->socket_km_operaciones = crear_conexion(ip_mem, puerto_mem);
+    if (info->socket_km_operaciones == -1) return NULL;
+    enviar_codigo_operacion(info->socket_km_operaciones, HANDSHAKE_KM_OPERACIONES);
 
+    // Socket 2: Alertas (BSOD)
+    info->socket_km_alertas = crear_conexion(ip_mem, puerto_mem);
+    if (info->socket_km_alertas == -1) return NULL;
+    enviar_codigo_operacion(info->socket_km_alertas, HANDSHAKE_KM_ALERTAS);
+
+    // LANZAR EL VIGILANTE DEL BSOD (Acá sí va el hilo)
+    pthread_t hilo_bsod;
+    pthread_create(&hilo_bsod, NULL, hilo_escucha_alertas_memoria, (void*)info);
+    pthread_detach(hilo_bsod); 
+
+    // Sincronización inicial (Tamaño de página) por el socket de operaciones
+    enviar_codigo_operacion(info->socket_km_operaciones, PEDIDO_TAM_PAGINA);
+    recv(info->socket_km_operaciones, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
+
+    // 3. ESTRUCTURAS DE PLANIFICACIÓN
+    // Cambiamos la cola_new de PCBs por la de PEDIDOS
+    info->cola_pedidos = queue_create();
+    pthread_mutex_init(&(info->m_pedidos), NULL);
     
-    // 3. Inicializa las colas de estados y las listas dinámicas de hardware.
-    // Cada estructura compartida se acompaña de un cerrojo (mutex) para garantizar 
-    // la exclusión mutua frente a los múltiples hilos que operarán sobre ellas.
-    info->cola_new = queue_create();
     info->cola_ready = list_create();
     info->cola_exit = queue_create();
-    pthread_mutex_init(&(info->m_cola_new), NULL);
     pthread_mutex_init(&(info->m_cola_ready), NULL);
     pthread_mutex_init(&(info->m_cola_exit), NULL);
 
+    // Para el PID autoincremental seguro
+    info->proximo_pid = 0;
+    pthread_mutex_init(&(info->m_pid), NULL);
+
+    // Listas de hardware
     info->cpus_conectadas = list_create();
     pthread_mutex_init(&(info->m_cpus), NULL);
-
     info->diccionario_io = dictionary_create();
     pthread_mutex_init(&(info->m_diccionario_io), NULL);
 
-    info->buzon_procesos_finalizados_espera = queue_create();
-    pthread_mutex_init(&(info->m_buzon_eventos), NULL);
-    sem_init(&(info->sem_evento_en_buzon), 0, 0);
-    
-    // 4. Prepara los semáforos contadores que coordinarán el flujo de procesos 
-    // despertando a los distintos planificadores según corresponda.
-    sem_init(&(info->sem_procesos_new), 0, 0);
-    sem_init(&(info->sem_procesos_ready), 0, 0);
-    // sem_init(&(info->sem_multiprogramacion), 0, grado_mult); 
+    // 4. SEMÁFOROS
+    sem_init(&(info->sem_procesos_new), 0, 0);   // "Hay un t_pedido esperando"
+    sem_init(&(info->sem_procesos_ready), 0, 0); // "Hay un PCB en ready"
+    sem_init(&(info->sem_cpu_libre), 0, 0);      // Espera conexión de CPU
+    sem_init(&(info->sem_multiprogramacion), 0, grado_mult); // Control de RAM
 
-    // Mantiene en cero el contador de procesadores disponibles hasta que un 
-    // hardware de CPU complete su conexión por el puerto Interrupt.
-    sem_init(&(info->sem_cpu_libre), 0, 0); 
-    
-    // Ancla la estructura local al puntero global para su acceso distribuido.
     contexto_global = info;
-    
     return info;
 }
