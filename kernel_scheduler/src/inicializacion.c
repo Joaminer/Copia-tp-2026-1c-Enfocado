@@ -67,15 +67,12 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
 {
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
-    // 1. Extrae los valores fundamentales para dictar el comportamiento del Scheduler.
+    // 1. Extrae los valores fundamentales
     info->quantum = config_get_int_value(ctx->config, "QUANTUM");
     info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
     info->path_inicial = argv[2];
     
-    int grado_mult = config_get_int_value(ctx->config, "GRADO_MULTIPROGRAMACION");
-
-    // 2. Establece la conexión obligatoria como cliente hacia el módulo Kernel Memory.
-    // Si la memoria no está operativa, el sistema no puede funcionar y debe abortar.
+    // 2. Establece la conexión obligatoria con Kernel Memory
     char *ip_mem = config_get_string_value(ctx->config, "IP_KERNEL_MEMORY");
     char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
     info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
@@ -86,16 +83,11 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
         return NULL;
     }
     
-    // Realiza un pedido inicial de configuración para sincronizar el tamaño 
-    // de página físico que utilizará la Unidad de Manejo de Memoria (MMU).
     enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
     recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
     log_info(ctx->logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
 
-    
-    // 3. Inicializa las colas de estados y las listas dinámicas de hardware.
-    // Cada estructura compartida se acompaña de un cerrojo (mutex) para garantizar 
-    // la exclusión mutua frente a los múltiples hilos que operarán sobre ellas.
+    // 3. Inicializa las colas de estados y las listas dinámicas
     info->cola_new = queue_create();
     info->cola_ready = list_create();
     info->cola_exit = queue_create();
@@ -109,21 +101,20 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     info->diccionario_io = dictionary_create();
     pthread_mutex_init(&(info->m_diccionario_io), NULL);
 
+   
+    info->diccionario_mutexes = dictionary_create();
+    pthread_mutex_init(&(info->m_mutexes), NULL);
+    
+
     info->buzon_procesos_finalizados_espera = queue_create();
     pthread_mutex_init(&(info->m_buzon_eventos), NULL);
     sem_init(&(info->sem_evento_en_buzon), 0, 0);
     
-    // 4. Prepara los semáforos contadores que coordinarán el flujo de procesos 
-    // despertando a los distintos planificadores según corresponda.
+    // 4. Semáforos de coordinación
     sem_init(&(info->sem_procesos_new), 0, 0);
     sem_init(&(info->sem_procesos_ready), 0, 0);
-    // sem_init(&(info->sem_multiprogramacion), 0, grado_mult); 
-
-    // Mantiene en cero el contador de procesadores disponibles hasta que un 
-    // hardware de CPU complete su conexión por el puerto Interrupt.
     sem_init(&(info->sem_cpu_libre), 0, 0); 
     
-    // Ancla la estructura local al puntero global para su acceso distribuido.
     contexto_global = info;
     
     return info;

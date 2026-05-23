@@ -51,9 +51,11 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
             break; 
         }
         switch(cod) {
-            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
             case IO_SYSCALL:   logica_io_syscall(args);   break;
             case PCB_DISPATCH: logica_proceso_devuelto(args); break;
+            case MUTEX_CREATE: logica_mutex_create(args); break;
+            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
+            case MUTEX_UNLOCK: logica_mutex_unlock(args); break;
         }
     }
     
@@ -299,8 +301,131 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     sem_post(&(contexto_global->sem_cpu_libre));
 }
 
+void logica_mutex_create(t_args_cliente* args) {
+    uint32_t tamanio;
+    recv(args->socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+    char* nombre_recurso = malloc(tamanio);
+    recv(args->socket_cliente, nombre_recurso, tamanio, MSG_WAITALL);
+
+    t_recurso* nuevo_recurso = malloc(sizeof(t_recurso));
+    nuevo_recurso->nombre_recurso = strdup(nombre_recurso);
+    nuevo_recurso->pid_duenio = -1; // -1 significa que arranca libre
+    nuevo_recurso->cola_bloqueados = queue_create();
+
+    
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    dictionary_put(contexto_global->diccionario_mutexes, nombre_recurso, nuevo_recurso);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    log_info(args->logger, "Se creó el Mutex: %s", nombre_recurso);
+
+    // Devolvemos el PCB a la CPU para que siga ejecutando la siguiente instrucción
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+    enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH);
+
+    free(nombre_recurso);
+    free(pcb);
+}
+
 void logica_mutex_lock(t_args_cliente* args) {
-    log_warning(args->logger, "Lógica de Mutex aún no implementada");
+    uint32_t tamanio;
+    recv(args->socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+    char* nombre_recurso = malloc(tamanio);
+    recv(args->socket_cliente, nombre_recurso, tamanio, MSG_WAITALL);
+
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    t_recurso* recurso = dictionary_get(contexto_global->diccionario_mutexes, nombre_recurso);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    if (recurso == NULL) {
+        log_error(args->logger, "El recurso %s no existe! Mandando proceso a EXIT.", nombre_recurso);
+        pcb->estado_actual = EXIT;
+        
+        pthread_mutex_lock(&(contexto_global->m_cola_exit));
+        queue_push(contexto_global->cola_exit, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_exit));
+
+        // Liberamos la CPU de tu array global
+        pthread_mutex_lock(&(contexto_global->m_cpus));
+        for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+            t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
+            if(cpu->socket_dispatch == args->socket_cliente) {
+                cpu->esta_libre = true; 
+                cpu->pid_ejecutando = -1;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&(contexto_global->m_cpus));
+        sem_post(&(contexto_global->sem_cpu_libre));
+
+    } else {
+        if (recurso->pid_duenio == -1) {
+            // El recurso está libre, el proceso se lo apropia
+            recurso->pid_duenio = pcb->pid;
+            log_info(args->logger, "PID %d tomó el Mutex %s", pcb->pid, nombre_recurso);
+            enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH); 
+        } else {
+            // El recurso está ocupado. El proceso queda bloqueado.
+            log_info(args->logger, "PID %d bloqueado esperando Mutex %s (Dueño actual: %d)", pcb->pid, nombre_recurso, recurso->pid_duenio);
+            pcb->estado_actual = BLOCK;
+            queue_push(recurso->cola_bloqueados, pcb);
+            
+            // Liberamos la CPU para que trabaje con otro proceso 
+            pthread_mutex_lock(&(contexto_global->m_cpus));
+            for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+                t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
+                if(cpu->socket_dispatch == args->socket_cliente) {
+                    cpu->esta_libre = true; 
+                    cpu->pid_ejecutando = -1;
+                    break;
+                }
+            }
+            pthread_mutex_unlock(&(contexto_global->m_cpus));
+            sem_post(&(contexto_global->sem_cpu_libre));
+        }
+    }
+    free(nombre_recurso);
+}
+
+void logica_mutex_unlock(t_args_cliente* args) {
+    uint32_t tamanio;
+    recv(args->socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+    char* nombre_recurso = malloc(tamanio);
+    recv(args->socket_cliente, nombre_recurso, tamanio, MSG_WAITALL);
+
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    t_recurso* recurso = dictionary_get(contexto_global->diccionario_mutexes, nombre_recurso);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    if (recurso != NULL && recurso->pid_duenio == pcb->pid) {
+        log_info(args->logger, "PID %d liberó el Mutex %s", pcb->pid, nombre_recurso);
+        recurso->pid_duenio = -1; // Lo soltamos
+        
+        // Si hay alguien bloqueado esperando este mutex, lo despertamos
+        if (!queue_is_empty(recurso->cola_bloqueados)) {
+            t_pcb* pcb_desbloqueado = queue_pop(recurso->cola_bloqueados);
+            recurso->pid_duenio = pcb_desbloqueado->pid; 
+            
+            log_info(args->logger, "PID %d despertó y se apropió del Mutex %s", pcb_desbloqueado->pid, nombre_recurso);
+            
+            // Lo mandamos a READY
+            pcb_desbloqueado->estado_actual = READY;
+            pthread_mutex_lock(&(contexto_global->m_cola_ready));
+            list_add(contexto_global->cola_ready, pcb_desbloqueado);
+            pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+            sem_post(&(contexto_global->sem_procesos_ready));
+        }
+    } else if (recurso != NULL && recurso->pid_duenio != pcb->pid) {
+        log_warning(args->logger, "PID %d intentó liberar Mutex %s pero no es el dueño!", pcb->pid, nombre_recurso);
+    }
+
+    // El proceso que hizo UNLOCK sigue su ejecución
+    enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH);
+    free(nombre_recurso);
 }
 
 void* handle_io_stdin(void* args) {

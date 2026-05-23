@@ -95,7 +95,11 @@ typedef struct {
     t_io_informacion* io;
 } t_io_std_args;
 
-
+typedef struct {
+    char* nombre_recurso;
+    int pid_duenio; // PID del proceso que lo tiene. Si es -1, está libre.
+    t_queue* cola_bloqueados; // Cola de PCBs esperando por esta llave
+} t_recurso;
 // ============================================================
 // 2. VARIABLES GLOBALES
 // ============================================================

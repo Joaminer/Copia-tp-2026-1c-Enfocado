@@ -37,6 +37,21 @@ void destruir_io(void* elemento) {
     free(io);
 }
 
+void destruir_recurso(void* arg) {
+    t_recurso* recurso = (t_recurso*) arg;
+    
+    // 1. Liberamos el string del nombre del recurso
+    if (recurso->nombre_recurso != NULL) {
+        free(recurso->nombre_recurso);
+    }
+    
+    if (recurso->cola_bloqueados != NULL) {
+        queue_destroy_and_destroy_elements(recurso->cola_bloqueados, destruir_pcb);
+    }
+    
+    // 3. Liberamos el contenedor del recurso
+    free(recurso);
+}
 /*
  * Rutina central de "Apagado Seguro" (Graceful Shutdown).
  * Se ejecuta automáticamente al interceptar una señal del sistema operativo (como SIGINT / Ctrl+C).
@@ -48,45 +63,50 @@ void terminar_programa(int señal) {
 
     if (contexto_global != NULL) {
         
-        // 1. Vacía las colas de estados de planificación.
-        // Aplica la función 'destruir_pcb' a cada elemento remanente para 
-        // asegurar que ningún proceso quede atrapado en la memoria.
+        // 1. Vacía las colas de estados
         if (contexto_global->cola_ready != NULL)
             list_destroy_and_destroy_elements(contexto_global->cola_ready, destruir_pcb);
             
         if (contexto_global->cola_new != NULL)
             queue_destroy_and_destroy_elements(contexto_global->cola_new, destruir_pcb);
             
+        if (contexto_global->cola_exit != NULL)
+            queue_destroy_and_destroy_elements(contexto_global->cola_exit, destruir_pcb);
+
         if (contexto_global->buzon_procesos_finalizados_espera != NULL)
             queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
-        // 2. Destruye los registros de hardware conectado.
-        // Itera sobre el diccionario de I/O y la lista de CPUs para eliminarlos por completo.
+        // 2. Destruye los registros de hardware y recursos
         if (contexto_global->diccionario_io != NULL)
             dictionary_destroy_and_destroy_elements(contexto_global->diccionario_io, destruir_io);
+        
+        
+        if (contexto_global->diccionario_mutexes != NULL)
+            dictionary_destroy_and_destroy_elements(contexto_global->diccionario_mutexes, destruir_recurso);
+        // -------------------
             
         if (contexto_global->cpus_conectadas != NULL)
             list_destroy_and_destroy_elements(contexto_global->cpus_conectadas, destruir_cpu);
 
-        // 3. Desactiva las primitivas de sincronización.
-        // Destruye los cerrojos (mutex) y semáforos contadores para liberar 
-        // los recursos internos que el sistema operativo les asigna.
+        // 3. Desactiva las primitivas de sincronización
         pthread_mutex_destroy(&(contexto_global->m_cola_ready));
         pthread_mutex_destroy(&(contexto_global->m_cola_new));
+        pthread_mutex_destroy(&(contexto_global->m_cola_exit));
         pthread_mutex_destroy(&(contexto_global->m_cpus));
+ 
+        pthread_mutex_destroy(&(contexto_global->m_mutexes));
+        // --------------------
+
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
 
-        // Finalmente, libera el bloque contenedor principal del contexto.
+        // Finalmente, libera el bloque contenedor principal
         free(contexto_global);
     }
 
-    // Cierra de forma ordenada los componentes provistos por la cátedra.
     log_destroy(logger_global);
     config_destroy(config_global);
     
     printf("Apagado completo. ¡Adiós!\n");
-    
-    // Fuerzo la salida exitosa del programa, notificando a Linux que el cierre fue esperado.
     exit(EXIT_SUCCESS); 
 }
