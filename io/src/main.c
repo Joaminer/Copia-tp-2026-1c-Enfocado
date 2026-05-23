@@ -68,7 +68,7 @@ void process_sleep() {
     log_info(logger, "## PID: %u Fin de IO", pid);
     
     //Avisamos al Kernel que terminamos
-    enviar_codigo_operacion(kernel_socket, RESPUESTA_OK); 
+    enviar_codigo_operacion(kernel_socket, IO_FIN_OK); 
     send(kernel_socket, &pid, sizeof(uint32_t), 0);
 }
 
@@ -79,21 +79,21 @@ void process_stdin() {
     log_info(logger, "## PID: %u Inicio de IO", pid);
     log_info(logger, "## PID: %u Ingrese %u caracteres:", pid, size_to_read);
 
-    //Usamos calloc para asegurarnos de que la memoria extra este llena de "\0"
-    char* input_buffer = calloc(1, size_to_read + 2); //Un +2 para manejar el \n y el truncado
+    char* input_buffer = calloc(1, size_to_read + 2); 
 
     if (fgets(input_buffer, size_to_read + 2, stdin) != NULL) {
-        //Limpiamos el salto de linea del Enter
         input_buffer[strcspn(input_buffer, "\n")] = '\0';
     }
-
-    //Cortamos en size_to_read si se ingreso de mas(Truncamiento)
     input_buffer[size_to_read] = '\0';
 
-    //Enviamos los caracteres leidos al Kernel Scheduler
+    
+   
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
-    send(kernel_socket, &pid, sizeof(uint32_t), 0);
-    send_message(kernel_socket, input_buffer);
+    
+   
+    uint32_t length = strlen(input_buffer) + 1; // +1 para el \0
+    send(kernel_socket, &length, sizeof(uint32_t), 0);
+    send(kernel_socket, input_buffer, length, 0);
 
     log_info(logger, "## PID: %u Fin de IO", pid);
     free(input_buffer);
@@ -101,30 +101,32 @@ void process_stdin() {
 
 void process_stdout() {
     uint32_t pid = recv_uint32(kernel_socket);
+    
+    
+    recibir_operacion(kernel_socket); 
+
     char* content = recv_string(kernel_socket);
 
     log_info(logger, "## PID: %u Inicio de IO", pid);
-    
     log_info(logger, "## PID: %u %s", pid, content);
-    
     log_info(logger, "## PID: %u Fin de IO", pid);
 
-    //Avisamos al Kernel que terminamos la escritura
+   
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
-    send(kernel_socket, &pid, sizeof(uint32_t), 0);
+    
     free(content);
 }
 
 
 int main(int argc, char* argv[]) {
     
-    if (argc < 3) { //Validacion según el documento: ./bin/io [Archivo Config] [Tipo]
+    if (argc < 3) { //Validacion : ./bin/io [Archivo Config] [Tipo]
         fprintf(stderr, "Uso correcto: %s [PATH_CONFIG] [TIPO_IO]\n", argv[0]);
         fprintf(stderr, "Ejemplo: %s ./config/io.config STDIN\n", argv[0]);
         return EXIT_FAILURE;
     }
 
-    io_name = argv[2]; //Ej: STDIN, STDOUT, SLEEP
+    io_name = argv[2]; //STDIN, STDOUT, SLEEP
 
     load_config(argv[1]);
     init_logger();

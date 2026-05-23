@@ -138,27 +138,27 @@ void liberar_conexion(int socket_cliente) {
 /**
  * @brief Escucha conexiones en un loop infinito y levanta un hilo por cada cliente.
  */
-void atender_clientes_multihilo(int socket_servidor, t_log* logger, void* (*handler_cliente)(void*)) {
+
+
+//falta linkear el tipo
+void atender_clientes_multihilo(int socket_servidor, t_log* logger, void* ctx, void* (*handler_cliente)(void*)) {
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor, logger);
         
         if (socket_cliente != -1) {
-
-            //Reservamos memoria para los argumentos del hilo
-            //Usar malloc para que no se pisen los datos entre hilos
             t_args_cliente* args = malloc(sizeof(t_args_cliente));
             args->socket_cliente = socket_cliente;
             args->logger = logger;
+            args->ctx = ctx; // Pasamos el puntero sin importar su tipo real
 
             pthread_t hilo_cliente;
-
-            //Creamos el hilo
             pthread_create(&hilo_cliente, NULL, handler_cliente, (void*) args);
-            //Usamo detach para que el SO libere los recursos del hilo al terminar
             pthread_detach(hilo_cliente); 
         }
     }
 }
+
+
 
 
 

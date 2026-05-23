@@ -39,6 +39,15 @@ typedef enum
 
     //IO
     IO_SYSCALL,
+    IO_FIN_OK,
+
+    MUTEX_LOCK,
+    MUTEX_CREATE,
+    MUTEX_UNLOCK,
+    PEDIDO_TAM_PAGINA,
+
+    PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
+    RESPUESTA_MARCO    // La memoria le contesta al Scheduler
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -96,4 +105,18 @@ typedef struct {
     uint32_t direccion_fisica;
     uint32_t tamanio;
 } t_acceso_memoria;
+
+// Representa una fila en la Tabla de Segmentos de un proceso
+typedef struct {
+    int id_segmento;
+    uint32_t base_fisica;
+    uint32_t tamanio; // Funciona como limite
+} t_segmento;
+
+// Representa todo lo que la Memoria sabe de un proceso
+typedef struct {
+    uint32_t pid;
+    t_registros registros_cpu; // Para guardar AX,BX,etc
+    t_list* tabla_segmentos;   // Su propia tabla de segmentos
+} t_contexto_ejecucion;
 #endif

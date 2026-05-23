@@ -95,8 +95,7 @@ int main(int argc, char* argv[]) {
         // Usamos la función de protocolo para enviar el Handshake
         enviar_codigo_operacion(conexion_km, HANDSHAKE_MS_MEMORIA);
         
-        // Nota: Seguramente hay que mandar un paquete extra acá avisándole al Kernel Memory
-        // de qué tamaño es este Memory Stick (el tam_memoria),.
+        send(conexion_km, &tam_memoria, sizeof(int), 0);
     } else {
         log_error(logger, "Fallo la conexión con Kernel Memory en %s:%s", ip_kernel_memory, puerto_kernel_memory);
         free(memoria_fisica);
@@ -118,8 +117,8 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "Memory Stick listo escuchando a las CPUs en el puerto %s", puerto_escucha);
 
-    // Atender CPUs (Bloquea el hilo principal y delega la gestión de hilos a la lib compartida)
-    atender_clientes_multihilo(socket_servidor, logger, manejar_cliente_cpu);
+    // Atender CPUs
+    atender_clientes_multihilo(socket_servidor, logger, NULL, manejar_cliente_cpu);
 
     // Limpieza (solo llega acá si hay alguna señal de interrupción que rompa el loop)
     free(memoria_fisica);
