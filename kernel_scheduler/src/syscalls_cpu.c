@@ -302,6 +302,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
         // 7. AVISAMOS AL SISTEMA (sem_post)
         // El Planificador de Corto Plazo ahora sabe que hay alguien nuevo para ejecutar
         sem_post(&(contexto_global->sem_procesos_ready));
+        chequear_desalojo_por_prioridad(pcb_despierto);
     } 
     else {
         // Si nadie esperaba, el mutex queda LIBRE
@@ -383,6 +384,164 @@ void atender_mem_alloc(t_args_cliente* args) {
 
 
 
+void atender_io_syscall(t_args_cliente* args) {
+    int socket_cpu = args->socket_cliente;
+
+    // 1. Recibimos qué interfaz quiere usar y el PCB
+    char* nombre_interfaz = recv_string(socket_cpu);
+    
+    // Dependiendo del tipo, recibimos parámetros extra
+    uint32_t param1 = 0, param2 = 0;
+    if (strcmp(nombre_interfaz, "SLEEP") == 0) {
+        param1 = recv_uint32(socket_cpu); // Tiempo en ms
+    } else {
+        param1 = recv_uint32(socket_cpu); // Dirección lógica
+        param2 = recv_uint32(socket_cpu); // Tamaño
+    }
+
+    // Recibimos el PCB que la CPU nos devuelve porque se bloqueó
+    t_pcb* pcb = recibir_pcb(socket_cpu);
+    pcb->estado_actual = BLOCK;
+
+    // 2. Buscamos la interfaz en el diccionario
+    pthread_mutex_lock(&(contexto_global->m_diccionario_io));
+    t_io_informacion* io = dictionary_get(contexto_global->diccionario_io, nombre_interfaz);
+    pthread_mutex_unlock(&(contexto_global->m_diccionario_io));
+
+    if (io == NULL) {
+        log_error(logger_global, "Interfaz %s no encontrada", nombre_interfaz);
+        destruir_pcb(pcb);
+        free(nombre_interfaz);
+        return;
+    }
+
+    log_info(logger_global, "## (%d) - Bloqueado por interfaz: %s", pcb->pid, nombre_interfaz);
+
+
+    pthread_mutex_lock(&(io->m_cola));
+    
+    // Metemos el proceso en la cola de la interfaz
+    // Guardamos los parámetros dentro del PCB o en una estructura auxiliar
+    t_io_generico_args* task = malloc(sizeof(t_io_generico_args));
+    task->pcb = pcb;
+    task->p1 = param1;
+    task->p2 = param2;
+    list_add(io->cola_bloqueados, task);
+
+    // Si la cola tenía solo 1 (el que acabamos de meter), significa que la IO estaba LIBRE
+    if (list_size(io->cola_bloqueados) == 1) {
+        lanzar_hilo_io(io, task);
+    }
+    
+    pthread_mutex_unlock(&(io->m_cola));
+
+    // 5. LIBERAMOS LA CPU
+    sem_post(&(contexto_global->sem_cpu_libre));
+    free(nombre_interfaz);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void* hilo_io_sleep(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+    t_io_informacion* io = thread_data->io;
+    t_io_generico_args* task = thread_data->task;
+
+    // 1. Mandamos la orden al proceso externo de IO
+    enviar_codigo_operacion(io->socket, IO_SYSCALL);
+    send(io->socket, &(task->pcb->pid), sizeof(uint32_t), 0);
+    send(io->socket, &(task->p1), sizeof(uint32_t), 0); // ms
+
+    // 2. Esperamos que el módulo externo termine su usleep()
+    recibir_operacion(io->socket); // Espera el IO_FIN_OK
+
+    // 3. Finalizar y pasar al siguiente en la fila
+    finalizar_y_replanificar_io(io, task->pcb);
+    
+    free(task); free(thread_data);
+    return NULL;
+}
+
+
+
+
+
+
+void* hilo_io_stdin(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+    
+    // 1. Traducir Dir. Lógica a lista de Dir. Físicas (MMU)
+    t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
+
+    // 2. Pedir al módulo STDIN que lea del teclado
+    enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
+    send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
+    send(thread_data->io->socket, &(thread_data->task->p2), sizeof(uint32_t), 0); // tamaño
+
+    // 3. Recibir el texto que escribió el usuario
+    char* texto_leido = recv_string(thread_data->io->socket);
+
+    // 4. Mandar ese texto a KERNEL MEMORY para que lo guarde en las dir_fisicas
+    send_memory_write_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, texto_leido, thread_data->task->p2);
+    recibir_operacion(contexto_global->socket_km_operaciones); // Esperar OK de memoria
+
+    // 5. Finalizar
+    finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+    
+    list_destroy_and_destroy_elements(accesos, free);
+    free(texto_leido);
+    return NULL;
+}
+
+
+
+
+void* hilo_io_stdout(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+
+    // 1. Traducir (MMU)
+    t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
+
+    // 2. Pedir a KERNEL MEMORY los datos que hay en esas direcciones
+    send_memory_read_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, thread_data->task->p2);
+    void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, thread_data->task->p2);
+
+    // 3. Mandar esos datos al módulo STDOUT para que los imprima
+    enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
+    send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
+    send_message(thread_data->io->socket, (char*)datos_leidos);
+    recibir_operacion(thread_data->io->socket); // Esperar OK de la pantalla
+
+    // 4. Finalizar
+    finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+
+    list_destroy_and_destroy_elements(accesos, free);
+    free(datos_leidos);
+    return NULL;
+}
+
+
+
+
+
+
+
 
 
 
@@ -445,17 +604,3 @@ void atender_mem_free(t_args_cliente* args) {
 
 
 
-// --- ENTRADA / SALIDA ---
-
-void atender_io_syscall(t_args_cliente* args) {
-    char* interfaz = recv_string(args->socket_cliente);
-    t_pcb* pcb = recibir_pcb(args->socket_cliente);
-
-    log_info(args->logger, "## PID: %d - Syscall: IO (%s) - Bloqueado", pcb->pid, interfaz);
-
-    pcb->estado_actual = BLOCK;
-    // Mandarlo a la cola de la interfaz...
-
-    sem_post(&(contexto_global->sem_cpu_libre));
-    free(interfaz);
-}
