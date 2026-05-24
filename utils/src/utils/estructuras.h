@@ -43,15 +43,28 @@ typedef enum
     IO_SYSCALL,
     IO_FIN_OK,
 
+    // --- SINCRONIZACIÓN (MUTEX) ---
+    MUTEX_CREATE, // ¡FALTABA!
     MUTEX_LOCK,
+    MUTEX_UNLOCK, // ¡FALTABA!
     PEDIDO_TAM_PAGINA,
-
+// --- NUEVAS SYSCALLS DE MEMORIA ---
+    MEM_ALLOC, // ¡FALTABA!
+    MEM_FREE,  // ¡FALTABA!
+    
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
     RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
 
 
 
-    MEMORIA_CORRUPTA  
+    MEMORIA_CORRUPTA,
+
+
+    // --- NUEVOS CÓDIGOS PARA EL CHECKPOINT 3 ---
+    CREACION_SEGMENTO,
+    ELIMINACION_SEGMENTO,
+    FINALIZAR_PROCESO,
+    ERROR_OUT_OF_MEMORY
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

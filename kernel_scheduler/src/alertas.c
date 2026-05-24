@@ -1,5 +1,6 @@
 #include "../include/globales.h"
 #include "../include/limpieza.h"
+#include <signal.h> 
 
 void* hilo_escucha_alertas_memoria(void* arg) {
     t_informacion_planificador* info = (t_informacion_planificador*) arg;

@@ -120,7 +120,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     sem_init(&(info->sem_procesos_new), 0, 0);   // "Hay un t_pedido esperando"
     sem_init(&(info->sem_procesos_ready), 0, 0); // "Hay un PCB en ready"
     sem_init(&(info->sem_cpu_libre), 0, 0);      // Espera conexión de CPU
-    sem_init(&(info->sem_multiprogramacion), 0, grado_mult); // Control de RAM
+    // sem_init(&(info->sem_multiprogramacion), 0, grado_mult); // Control de RAM
 
     contexto_global = info;
     return info;

@@ -5,6 +5,10 @@
 #include <string.h>
 #include <unistd.h>
 #include "../../utils/src/utils/sockets.h"
+#include "../include/syscalls_cpu.h"
+#include "../../utils/src/utils/protocolo.h"
+#include "../include/syscalls_cpu.h"
+#include "../../utils/src/utils/estructuras.h"
 
 /*
  * Actúa como un enrutador inicial para cada cliente que se conecta.
@@ -47,7 +51,9 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     
     while(1) {
         int cod = recibir_operacion(args->socket_cliente);
-        
+        log_info(args->logger, "DEBUG: Recibí código de operación: %d", cod); 
+
+
         if (cod == -1) {
             log_warning(args->logger, "%s desconectada", id_cpu);
             break; 
@@ -56,43 +62,38 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
             
             // --- GESTIÓN DE PROCESOS ---
             case INIT_PROC:
-                logica_init_proc(args); //OK
+                atender_init_proc(args); 
                 break;
-            
             case EXIT:
-                logica_exit_proceso(args);
+                atender_exit(args);
                 break;
             // --- SINCRONIZACIÓN (MUTEX) ---
             case MUTEX_CREATE:
-                logica_mutex_create(args);
+                atender_mutex_create(args);
                 break;
-
             case MUTEX_LOCK:
-                logica_mutex_lock(args);
+                atender_mutex_lock(args);
                 break;
-
             case MUTEX_UNLOCK:
-                logica_mutex_unlock(args);
+                atender_mutex_unlock(args);
                 break;
             // --- MEMORIA ---
             case MEM_ALLOC:
-                logica_mem_alloc(args);
+                atender_mem_alloc(args);
                 break;
-
             case MEM_FREE:
-                logica_mem_free(args);
+                atender_mem_free(args);
                 break;
 
             // --- ENTRADA / SALIDA ---
             case IO_SYSCALL:   
-                atender_io_syscall(args) 
+                atender_io_syscall(args);
                 break;
 
             // --- CONTROL DE PLANIFICACIÓN ---
-            //case PCB_DISPATCH: 
-               // logica_proceso_devuelto(args); 
-              //  break;
-
+            case PCB_DISPATCH: 
+               logica_proceso_devuelto(args); 
+               break;
             default:
                 log_error(args->logger, "Código de operación desconocido desde CPU: %d", cod);
                 break;
@@ -181,7 +182,7 @@ void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informa
     nueva_io->socket = socket;
     nueva_io->cola_bloqueados = list_create(); 
     pthread_mutex_init(&(nueva_io->m_cola), NULL);
-    pthread_mutex_init(&(nueva_io->m_uso_interfaz), NULL); // Cerrojo de uso
+    // pthread_mutex_init(&(nueva_io->m_uso_interfaz), NULL); // Cerrojo de uso
 
     pthread_mutex_lock(&(contexto_global->m_diccionario_io)); 
     dictionary_put(contexto_global->diccionario_io, nombre, nueva_io);
@@ -212,7 +213,7 @@ void manejar_io(t_args_cliente* args) {
 void* handle_io_sleep(void* args) {
     t_io_sleep_args* sleep_args = (t_io_sleep_args*)args;
 
-    pthread_mutex_lock(&(sleep_args->io->m_uso_interfaz));
+    // pthread_mutex_lock(&(sleep_args->io->m_uso_interfaz));
 
     enviar_codigo_operacion(sleep_args->io->socket, IO_SYSCALL);
     send(sleep_args->io->socket, &(sleep_args->pcb->pid), sizeof(uint32_t), 0);
@@ -231,7 +232,7 @@ void* handle_io_sleep(void* args) {
         sem_post(&(contexto_global->sem_procesos_ready));
     }
 
-    pthread_mutex_unlock(&(sleep_args->io->m_uso_interfaz));
+    // pthread_mutex_unlock(&(sleep_args->io->m_uso_interfaz));
     free(sleep_args);
     return NULL;
 }
@@ -344,15 +345,15 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     sem_post(&(contexto_global->sem_cpu_libre));
 }
 
-void logica_mutex_lock(t_args_cliente* args) {
-    log_warning(args->logger, "Lógica de Mutex aún no implementada");
-}
+// void logica_mutex_lock(t_args_cliente* args) {
+//     log_warning(args->logger, "Lógica de Mutex aún no implementada");
+// }
 
 void* handle_io_stdin(void* args) {
     t_io_std_args* std_args = (t_io_std_args*)args;
 
     log_info(logger_global, "[DEBUG-STDIN] Hilo iniciado para PID %d. Pidiendo Mutex...", std_args->pcb->pid);
-    pthread_mutex_lock(&(std_args->io->m_uso_interfaz));
+    // pthread_mutex_lock(&(std_args->io->m_uso_interfaz));
     log_info(logger_global, "[DEBUG-STDIN] Mutex adquirido. Enviando orden a IO...");
 
     enviar_codigo_operacion(std_args->io->socket, MENSAJE);
@@ -372,10 +373,10 @@ void* handle_io_stdin(void* args) {
         
         log_info(logger_global, "[DEBUG-STDIN] ¡Texto recibido!: '%s'. Enviando a Kernel Memory...", input_usuario);
         
-        send_memory_write_request(contexto_global->socket_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, input_usuario, std_args->size);
+        send_memory_write_request(contexto_global->socket_km_operaciones, std_args->pcb->pid, std_args->memory_accesses, input_usuario, std_args->size);
         
         log_info(logger_global, "[DEBUG-STDIN] Enviado a Memoria. Esperando confirmación de Memoria...");
-        int r_mem = recibir_operacion(contexto_global->socket_kernel_memory);
+        int r_mem = recibir_operacion(contexto_global->socket_km_operaciones);
         
         if (r_mem == RESPUESTA_OK) {
             log_info(logger_global, "## (%d) finalizó IO (STDIN) y pasa a READY", std_args->pcb->pid);
@@ -391,7 +392,7 @@ void* handle_io_stdin(void* args) {
     }
     
     list_destroy_and_destroy_elements(std_args->memory_accesses, free);
-    pthread_mutex_unlock(&(std_args->io->m_uso_interfaz));
+    // pthread_mutex_unlock(&(std_args->io->m_uso_interfaz));
     log_info(logger_global, "[DEBUG-STDIN] Mutex liberado y memoria limpiada.");
     free(std_args);
     return NULL;
@@ -400,12 +401,12 @@ void* handle_io_stdout(void* args) {
     t_io_std_args* std_args = (t_io_std_args*)args;
 
     // 1. Bloquea la interfaz para uso exclusivo.
-    pthread_mutex_lock(&(std_args->io->m_uso_interfaz));
+    // pthread_mutex_lock(&(std_args->io->m_uso_interfaz));
 
-    send_memory_read_request(contexto_global->socket_kernel_memory, std_args->pcb->pid, std_args->memory_accesses, std_args->size);
+    send_memory_read_request(contexto_global->socket_km_operaciones, std_args->pcb->pid, std_args->memory_accesses, std_args->size);
     
-    if (recibir_operacion(contexto_global->socket_kernel_memory) == RESPUESTA_OK) {
-        char* data_from_memory = (char*)recv_memory_buffer(contexto_global->socket_kernel_memory, std_args->size);
+    if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
+        char* data_from_memory = (char*)recv_memory_buffer(contexto_global->socket_km_operaciones, std_args->size);
         
         char* safe_string = calloc(1, std_args->size + 1);
         memcpy(safe_string, data_from_memory, std_args->size);
@@ -435,7 +436,7 @@ void* handle_io_stdout(void* args) {
     }
 
     list_destroy_and_destroy_elements(std_args->memory_accesses, free);
-    pthread_mutex_unlock(&(std_args->io->m_uso_interfaz));
+    // pthread_mutex_unlock(&(std_args->io->m_uso_interfaz));
     free(std_args);
     return NULL;
 }
