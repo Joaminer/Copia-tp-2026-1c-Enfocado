@@ -83,51 +83,67 @@ void* hilo_contador_quantum(void* arg) {
     return NULL;
 }
 
-/*
- * Regula la admisión de nuevos procesos al sistema (transición de NEW a READY)
- * y delega la creación de las estructuras de memoria correspondientes.
- */
-void *planificador_largo_plazo(void *arg) {
+//OK
+void *planificador_largo_plazo(void *arg) { 
     while (1) {
-        // 1. Espera que alguien anote un pedido (un t_pedido)
+        // 1. Espera un pedido (del main o de INIT_PROC)
         sem_wait(&(contexto_global->sem_procesos_new));
 
-        // 2. Saca el pedido de la cola
         pthread_mutex_lock(&(contexto_global->m_pedidos));
         t_pedido* pedido = queue_pop(contexto_global->cola_pedidos);
         pthread_mutex_unlock(&(contexto_global->m_pedidos));
 
-        // 3. USA TU FUNCIÓN: El largo plazo crea el PCB
-        // (Asumimos que crear_pcb ahora asigna el PID solo con un mutex)
-        t_pcb* pcb = crear_pcb(contexto_global->proximo_pid++, pedido->prioridad, pedido->path);//mejorar
+        // 2. Asignación de PID segura
+        pthread_mutex_lock(&(contexto_global->m_pid));
+        uint32_t nuevo_pid = contexto_global->proximo_pid++;
+        pthread_mutex_unlock(&(contexto_global->m_pid));
+
+        // 3. Creación física del PCB
+        t_pcb* pcb = crear_pcb(nuevo_pid, pedido->prioridad, pedido->path);
         
+       
         log_info(logger_global, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
 
-        // 4. Pide la creación a memoria (por el socket de operaciones)
+        // 4. Avisar a Kernel Memory para que registre el proceso
         enviar_solicitud_creacion(contexto_global->socket_km_operaciones, pcb->pid, pcb->path_script);
 
         op_code respuesta;
         if (recv(contexto_global->socket_km_operaciones, &respuesta, sizeof(op_code), MSG_WAITALL) > 0) {
+
             if (respuesta == RESPUESTA_OK) {
+                // 5. Transición NEW -> READY
                 pthread_mutex_lock(&(contexto_global->m_cola_ready));
                 pcb->estado_actual = READY;
                 list_add(contexto_global->cola_ready, pcb);
                 pthread_mutex_unlock(&(contexto_global->m_cola_ready));
 
+                // --- LOG OBLIGATORIO: CAMBIO DE ESTADO (Pág 12) ---
                 log_info(logger_global, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
+                
+                // Despertamos al Corto Plazo
                 sem_post(&(contexto_global->sem_procesos_ready));
-            }else
-            {
-                log_error(logger_global, "Error: Memoria rechazó la creación del PID %d", pcb->pid);
-                // En caso de rechazo o falta de recursos, se restituye el cupo del sistema.
-                // sem_post(&(contexto_global->sem_multiprogramacion));
+                chequear_desalojo_por_prioridad(pcb); 
             }
+            else {
+                log_error(logger_global, "Error: Memoria rechazó la creación del PID %d", pcb->pid);
+                destruir_pcb(pcb); // Limpieza para evitar fugas
+            }
+        } else {
+            log_error(logger_global, "Error: Desconexión de Memoria al intentar crear PID %d", pcb->pid);
+            destruir_pcb(pcb);
         }
+
+        // 6. Limpieza del pedido (el "ticket" de entrada)
         free(pedido->path); 
         free(pedido);
     }
     return NULL;
 }
+
+
+
+
+
 
 
 /*

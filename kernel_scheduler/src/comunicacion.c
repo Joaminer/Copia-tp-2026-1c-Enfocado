@@ -85,7 +85,7 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
 
             // --- ENTRADA / SALIDA ---
             case IO_SYSCALL:   
-                logica_io_syscall(args); 
+                atender_io_syscall(args) 
                 break;
 
             // --- CONTROL DE PLANIFICACIÓN ---
