@@ -2,6 +2,15 @@
 #include "../../utils/src/utils/protocolo.h"
 #include <string.h>
 
+
+#include "../include/limpieza.h"         // Para destruir_pcb
+#include "../include/planificadores.h"   // Para chequear_desalojo, lanzar_hilo_io, finalizar_y_replanificar_io
+#include "../include/memoria.h"          // Para translate_logical_to_list
+
+void* hilo_io_sleep(void* args);
+void* hilo_io_stdin(void* args);
+void* hilo_io_stdout(void* args);
+
 // --- GESTIÓN DE PROCESOS ---
 
 void atender_init_proc(t_args_cliente* args) {
@@ -35,11 +44,6 @@ void atender_init_proc(t_args_cliente* args) {
     free(path_nuevo);
     destruir_pcb(pcb_solicitante);
 }
-
-
-
-
-
 
 
 
@@ -90,36 +94,6 @@ void atender_exit(t_args_cliente* args) {
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // --- SINCRONIZACIÓN (MUTEX) ---
 
 void atender_mutex_create(t_args_cliente* args) {
@@ -161,25 +135,6 @@ void atender_mutex_create(t_args_cliente* args) {
     free(nombre_mutex);
     destruir_pcb(pcb); 
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
@@ -246,11 +201,6 @@ void atender_mutex_lock(t_args_cliente* args) {
         destruir_pcb(pcb);
     }
 }
-
-
-
-
-
 
 
 
@@ -449,6 +399,58 @@ void atender_io_syscall(t_args_cliente* args) {
 
 
 
+
+
+void lanzar_hilo_io(void* io_void, void* task_void) {
+    // 1. Casteamos a los tipos reales según tus estructuras
+    t_io_informacion* io = (t_io_informacion*) io_void;
+    t_io_generico_args* task = (t_io_generico_args*) task_void;
+
+    // 2. Preparamos los argumentos para el hilo
+    t_io_thread_args* thread_args = malloc(sizeof(t_io_thread_args));
+    thread_args->io = io;
+    thread_args->task = task;
+
+    pthread_t thread;
+    void* (*handler)(void*);
+
+    // 3. Seleccionamos el manejador según el nombre de la interfaz
+    if (strcmp(io->nombre, "SLEEP") == 0) handler = hilo_io_sleep;
+    else if (strcmp(io->nombre, "STDIN") == 0) handler = hilo_io_stdin;
+    else if (strcmp(io->nombre, "STDOUT") == 0) handler = hilo_io_stdout;
+    else {
+        free(thread_args);
+        return;
+    }
+
+    pthread_create(&thread, NULL, handler, (void*)thread_args);
+    pthread_detach(thread);
+}
+
+void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
+    t_io_informacion* io = (t_io_informacion*) io_void;
+    t_pcb* pcb = (t_pcb*) pcb_void;
+
+    pthread_mutex_lock(&(io->m_cola));
+    // Eliminamos la tarea de la lista (asumiendo que es la primera en la cola de bloqueados de la IO)
+    // Nota: hilos guardan la task, debemos borrar la task correspondiente
+    list_remove(io->cola_bloqueados, 0); 
+    
+    // Si hay alguien más esperando en la cola, lanzamos el siguiente hilo
+    if (!list_is_empty(io->cola_bloqueados)) {
+        t_io_generico_args* next_task = list_get(io->cola_bloqueados, 0);
+        lanzar_hilo_io(io, next_task);
+    }
+    pthread_mutex_unlock(&(io->m_cola));
+
+    // Pasamos el proceso a READY y avisamos al planificador
+    pthread_mutex_lock(&(contexto_global->m_cola_ready));
+    pcb->estado_actual = READY;
+    list_add(contexto_global->cola_ready, pcb);
+    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    
+    sem_post(&(contexto_global->sem_procesos_ready));
+}
 
 
 

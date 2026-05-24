@@ -28,14 +28,14 @@ t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tama
 
         // 3. Emite una petición síncrona hacia el módulo Kernel Memory 
         // para consultar el marco físico real (o base física) asignado a la página del proceso.
-        enviar_codigo_operacion(contexto_global->socket_kernel_memory, PEDIDO_MARCO);
-        send(contexto_global->socket_kernel_memory, &(pcb->pid), sizeof(uint32_t), 0);
-        send(contexto_global->socket_kernel_memory, &numero_pagina, sizeof(int), 0);
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_MARCO);
+        send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+        send(contexto_global->socket_km_operaciones, &numero_pagina, sizeof(int), 0);
 
         // Bloquea el hilo a la espera de la respuesta con la ubicación real en hardware.
         int marco_fisico;
-        recibir_operacion(contexto_global->socket_kernel_memory); 
-        recv(contexto_global->socket_kernel_memory, &marco_fisico, sizeof(int), MSG_WAITALL);
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+        recv(contexto_global->socket_km_operaciones, &marco_fisico, sizeof(int), MSG_WAITALL);
 
         log_info(logger_global, "Traducción MMU (PID %d): Pag. Lógica %d -> Marco Físico %d", pcb->pid, numero_pagina, marco_fisico);
 

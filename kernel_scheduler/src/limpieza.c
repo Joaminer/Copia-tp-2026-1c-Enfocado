@@ -52,6 +52,13 @@ void destruir_recurso(void* arg) {
     // 3. Liberamos el contenedor del recurso
     free(recurso);
 }
+void destruir_pedido(void* elemento) {
+    t_pedido* pedido = (t_pedido*) elemento;
+    if (pedido->path != NULL) {
+        free(pedido->path);
+    }
+    free(pedido);
+}
 /*
  * Rutina central de "Apagado Seguro" (Graceful Shutdown).
  * Se ejecuta automáticamente al interceptar una señal del sistema operativo (como SIGINT / Ctrl+C).

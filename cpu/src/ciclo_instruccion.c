@@ -7,7 +7,7 @@
 #include <sys/socket.h>
 #include <stdlib.h>
 #include <string.h>
-
+#include "../../utils/src/utils/estructuras.h"
 /*
  * Ejecuta el ciclo de vida completo de un proceso asignado a la CPU.
  * Consta de las etapas de Fetch (búsqueda), Decode (decodificación), 
@@ -18,8 +18,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
     int seguir_ejecutando = 1;
 
     while (seguir_ejecutando) { 
-        
+        log_info(logger, "DEBUG: FETCHING PC: %d", pcb_actual->program_counter);
         // --- 1. FETCH ---
+        log_info(logger, "DEBUG CPU: Enviando OpCode %d", PEDIDO_INSTRUCCION);
         enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION); 
         send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
         send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
@@ -43,7 +44,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             
             pcb_actual->estado_actual = BLOCK;
             seguir_ejecutando = 0;
-            
+            log_info(logger, "DEBUG CPU: Enviando OpCode %d", IO_SYSCALL);
             enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
             uint32_t len_sleep = strlen("SLEEP") + 1;
             send(conexion_dispatch, &len_sleep, sizeof(uint32_t), 0);
@@ -60,7 +61,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             
             pcb_actual->estado_actual = BLOCK;
             seguir_ejecutando = 0;
-
+            log_info(logger, "DEBUG CPU: Enviando OpCode %d", IO_SYSCALL);
             enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
             uint32_t len_opcode = strlen(opcode) + 1;
             send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
@@ -122,6 +123,20 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t len_recurso = strlen(recurso) + 1;
             send(conexion_dispatch, &len_recurso, sizeof(uint32_t), 0);
             send(conexion_dispatch, recurso, len_recurso, 0);
+        }else if (strcmp(opcode, "MEM_FREE") == 0) {
+            uint32_t id_segmento = (uint32_t)atoi(tokens[1]);
+            log_info(logger, "## PID: %u - Ejecutando: MEM_FREE - ID: %u", pcb_actual->pid, id_segmento);
+            
+            // --- ENVÍO DE LA SYSCALL ---
+            log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_FREE);
+            enviar_codigo_operacion(conexion_dispatch, MEM_FREE); 
+            send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
+            
+            // IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
+            // solo estamos esperando que el Scheduler nos responda con el PCB actualizado.
+            pcb_actual->program_counter++; 
+    seguir_ejecutando = 0;
+            
         }
 
         // --- 4. CHECK INTERRUPT ---
