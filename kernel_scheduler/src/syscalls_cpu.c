@@ -346,27 +346,22 @@ void atender_mem_free(t_args_cliente* args) {
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
 void atender_io_syscall(t_args_cliente* args) {
     int socket_cpu = args->socket_cliente;
 
-    // 1. Recibimos qué interfaz quiere usar y el PCB
     char* nombre_interfaz = recv_string(socket_cpu);
     
-    // Dependiendo del tipo, recibimos parámetros extra
     uint32_t param1 = 0, param2 = 0;
     if (strcmp(nombre_interfaz, "SLEEP") == 0) {
-        param1 = recv_uint32(socket_cpu); // Tiempo en ms
+        param1 = recv_uint32(socket_cpu);
     } else {
-        param1 = recv_uint32(socket_cpu); // Dirección lógica
-        param2 = recv_uint32(socket_cpu); // Tamaño
+        param1 = recv_uint32(socket_cpu);
+        param2 = recv_uint32(socket_cpu);
     }
 
-    // Recibimos el PCB que la CPU nos devuelve porque se bloqueó
     t_pcb* pcb = recibir_pcb(socket_cpu);
-    pcb->estado_actual = BLOCK;
+    pcb->estado_actual = BLOCK; // <--- USANDO TU NOMBRE: estado_actual
 
-    // 2. Buscamos la interfaz en el diccionario
     pthread_mutex_lock(&(contexto_global->m_diccionario_io));
     t_io_informacion* io = dictionary_get(contexto_global->diccionario_io, nombre_interfaz);
     pthread_mutex_unlock(&(contexto_global->m_diccionario_io));
@@ -380,28 +375,27 @@ void atender_io_syscall(t_args_cliente* args) {
 
     log_info(logger_global, "## (%d) - Bloqueado por interfaz: %s", pcb->pid, nombre_interfaz);
 
-
     pthread_mutex_lock(&(io->m_cola));
-    
-    // Metemos el proceso en la cola de la interfaz
-    // Guardamos los parámetros dentro del PCB o en una estructura auxiliar
     t_io_generico_args* task = malloc(sizeof(t_io_generico_args));
     task->pcb = pcb;
     task->p1 = param1;
     task->p2 = param2;
     list_add(io->cola_bloqueados, task);
 
-    // Si la cola tenía solo 1 (el que acabamos de meter), significa que la IO estaba LIBRE
+    // --- LANZAMOS EL TIMER DE SUSPENSIÓN ---
+    pthread_t thread_timer;
+    pthread_create(&thread_timer, NULL, hilo_timer_suspension, (void*)task);
+    pthread_detach(thread_timer);
+
     if (list_size(io->cola_bloqueados) == 1) {
         lanzar_hilo_io(io, task);
     }
-    
     pthread_mutex_unlock(&(io->m_cola));
 
-    // 5. LIBERAMOS LA CPU
     sem_post(&(contexto_global->sem_cpu_libre));
     free(nombre_interfaz);
 }
+
 
 void lanzar_hilo_io(void* io_void, void* task_void) {
     // 1. Casteamos a los tipos reales según tus estructuras
@@ -434,24 +428,34 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
     t_pcb* pcb = (t_pcb*) pcb_void;
 
     pthread_mutex_lock(&(io->m_cola));
-    // Eliminamos la tarea de la lista (asumiendo que es la primera en la cola de bloqueados de la IO)
-    // Nota: hilos guardan la task, debemos borrar la task correspondiente
     list_remove(io->cola_bloqueados, 0); 
-    
-    // Si hay alguien más esperando en la cola, lanzamos el siguiente hilo
     if (!list_is_empty(io->cola_bloqueados)) {
         t_io_generico_args* next_task = list_get(io->cola_bloqueados, 0);
         lanzar_hilo_io(io, next_task);
     }
     pthread_mutex_unlock(&(io->m_cola));
 
-    // Pasamos el proceso a READY y avisamos al planificador
-    pthread_mutex_lock(&(contexto_global->m_cola_ready));
-    pcb->estado_actual = READY;
-    list_add(contexto_global->cola_ready, pcb);
-    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
-    
-    sem_post(&(contexto_global->sem_procesos_ready));
+    if (pcb->estado_actual == BLOCK) {
+        log_info(logger_global, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+        pcb->estado_actual = READY;
+
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        list_add(contexto_global->cola_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+        sem_post(&(contexto_global->sem_procesos_ready));
+    } 
+    else if (pcb->estado_actual == SUSP_BLOCK) {
+        // --- USANDO TUS NOMBRES: buzon_procesos_finalizados_espera y m_buzon_eventos ---
+        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP_READY (Buzón)", pcb->pid);
+        pcb->estado_actual = SUSP_READY;
+
+        pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
+        queue_push(contexto_global->buzon_procesos_finalizados_espera, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_buzon_eventos));
+
+        sem_post(&(contexto_global->sem_evento_en_buzon));
+    }
 }
 
 void* hilo_io_sleep(void* args) {
@@ -525,5 +529,22 @@ void* hilo_io_stdout(void* args) {
 }
 
 
+void* hilo_timer_suspension(void* arg) {
+    t_io_generico_args* task = (t_io_generico_args*) arg;
+    t_pcb* pcb = task->pcb;
+
+    usleep(contexto_global->suspension_timeout * 1000);
+
+    if (pcb->estado_actual == BLOCK) {
+        log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
+        pcb->estado_actual = SUSP_BLOCK;
+
+        // Avisamos a memoria para que libere espacio (CP3)
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO); 
+        send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+    }
+    return NULL;
+}
 //no entiendo esto ultimo
 
