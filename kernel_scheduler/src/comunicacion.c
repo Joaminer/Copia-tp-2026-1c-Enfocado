@@ -59,30 +59,34 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
             break; 
         }
         switch(cod) {
-            
-            // --- GESTIÓN DE PROCESOS ---
+          
             case INIT_PROC:
-                atender_init_proc(args); 
+                atender_init_proc(args); //OK
                 break;
             case EXIT:
-                atender_exit(args);
+                atender_exit(args);//OK
                 break;
+
             // --- SINCRONIZACIÓN (MUTEX) ---
             case MUTEX_CREATE:
-                atender_mutex_create(args);
+                atender_mutex_create(args);//OK
                 break;
             case MUTEX_LOCK:
-                atender_mutex_lock(args);
+                atender_mutex_lock(args);//OK
                 break;
             case MUTEX_UNLOCK:
-                atender_mutex_unlock(args);
+                atender_mutex_unlock(args);//ok
                 break;
+
+
+
+
             // --- MEMORIA ---
             case MEM_ALLOC:
-                atender_mem_alloc(args);
+                atender_mem_alloc(args);//ok
                 break;
             case MEM_FREE:
-                atender_mem_free(args);
+                atender_mem_free(args);//ok
                 break;
 
             // --- ENTRADA / SALIDA ---
