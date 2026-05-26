@@ -17,5 +17,6 @@ void chequear_desalojo_por_prioridad(t_pcb* pcb);
 
 void lanzar_hilo_io(void* io, void* task);
 void finalizar_y_replanificar_io(void* io, void* pcb);
+void* hilo_timer_suspension(void* arg); 
 
 #endif

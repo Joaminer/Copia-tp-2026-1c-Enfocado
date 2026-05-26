@@ -22,7 +22,7 @@ typedef struct {
     int quantum;
     char *algoritmo;              
     char *path_inicial;           
-    int suspension_timeout;       
+    int suspension_timeout;       // <--- SE QUEDA (estaba duplicado abajo)
     int socket_km_operaciones; 
 
     t_queue* cola_pedidos; 
@@ -40,7 +40,7 @@ typedef struct {
     t_queue* cola_new;
     t_list* cola_ready;          
     t_queue* cola_exit;
-    t_list* lista_susp_ready;    
+    t_list* lista_susp_ready;    // <--- SE QUEDA (estaba duplicado abajo)
 
     pthread_mutex_t m_cola_new;
     pthread_mutex_t m_cola_ready;
@@ -57,14 +57,18 @@ typedef struct {
     sem_t sem_memoria_disponible; 
 
     int socket_km_alertas;     // Solo para BSOD
-
     int tam_pagina;
-
 
     uint32_t proximo_pid;
     pthread_mutex_t m_pid;
     bool preemption_enabled;
+
+    // --- LO QUE AGREGASTE PARA MEDIANO PLAZO (SIN DUPLICADOS) ---
+    pthread_mutex_t m_susp_ready;   
+    sem_t sem_recursos_liberados;  
 } t_informacion_planificador;
+
+
 typedef struct {
     char* identificador;
     int socket_dispatch;
