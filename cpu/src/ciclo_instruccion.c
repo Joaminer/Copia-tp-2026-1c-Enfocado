@@ -107,9 +107,57 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             // IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
             // solo estamos esperando que el Scheduler nos responda con el PCB actualizado.
             pcb_actual->program_counter++; 
-    seguir_ejecutando = 0;
+            seguir_ejecutando = 0;
             
+        }else if (strcmp(opcode, "MUTEX_CREATE") == 0 || strcmp(opcode, "MUTEX_LOCK") == 0 || strcmp(opcode, "MUTEX_UNLOCK") == 0) {
+            char* recurso = tokens[1];
+            log_info(logger, "## PID: %u - Ejecutando: %s - Recurso: %s", pcb_actual->pid, opcode, recurso);
+            
+            op_code codigo_syscall;
+            if(strcmp(opcode, "MUTEX_CREATE") == 0) codigo_syscall = MUTEX_CREATE;
+            else if(strcmp(opcode, "MUTEX_LOCK") == 0) codigo_syscall = MUTEX_LOCK;
+            else codigo_syscall = MUTEX_UNLOCK;
+            
+            log_info(logger, "DEBUG CPU: Enviando Syscall Mutex OpCode %d", codigo_syscall);
+            enviar_codigo_operacion(conexion_dispatch, codigo_syscall);
+            
+            uint32_t len_recurso = strlen(recurso) + 1;
+            send(conexion_dispatch, &len_recurso, sizeof(uint32_t), 0);
+            send(conexion_dispatch, recurso, len_recurso, 0);
+            
+            pcb_actual->program_counter++;
+            seguir_ejecutando = 0; // Desalojamos la CPU
         }
+        else if (strcmp(opcode, "MEM_ALLOC") == 0) {
+            uint32_t id_segmento = (uint32_t)atoi(tokens[1]);
+            uint32_t tamanio = (uint32_t)atoi(tokens[2]);
+            log_info(logger, "## PID: %u - Ejecutando: MEM_ALLOC - ID: %u - Tamaño: %u", pcb_actual->pid, id_segmento, tamanio);
+            
+            log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_ALLOC);
+            enviar_codigo_operacion(conexion_dispatch, MEM_ALLOC);
+            send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
+            send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
+            
+            pcb_actual->program_counter++;
+            seguir_ejecutando = 0; // Desalojamos la CPU
+        }
+        else if (strcmp(opcode, "INIT_PROC") == 0) {
+            char* path = tokens[1];
+            uint32_t prioridad = (uint32_t)atoi(tokens[2]);
+            log_info(logger, "## PID: %u - Ejecutando: INIT_PROC - Path: %s - Prioridad: %u", pcb_actual->pid, path, prioridad);
+            
+            log_info(logger, "DEBUG CPU: Enviando OpCode %d", INIT_PROC);
+            enviar_codigo_operacion(conexion_dispatch, INIT_PROC);
+            
+            uint32_t len_path = strlen(path) + 1;
+            send(conexion_dispatch, &len_path, sizeof(uint32_t), 0);
+            send(conexion_dispatch, path, len_path, 0);
+            send(conexion_dispatch, &prioridad, sizeof(uint32_t), 0);
+            
+            pcb_actual->program_counter++;
+            seguir_ejecutando = 0; // Desalojamos la CPU
+        }
+    
 
         // --- 4. CHECK INTERRUPT ---
         if (seguir_ejecutando) {

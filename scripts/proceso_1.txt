@@ -1,3 +1,0 @@
-SET AX 50
-SUB AX 5
-EXIT

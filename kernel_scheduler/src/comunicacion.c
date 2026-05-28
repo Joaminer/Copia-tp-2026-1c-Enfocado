@@ -310,6 +310,35 @@ void logica_io_syscall(t_args_cliente* args) {
     sem_post(&(ctx->sem_cpu_libre)); 
 }
 
+void liberar_mutexes_proceso(uint32_t pid) {
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    
+    t_list* lista_mutexes = dictionary_elements(contexto_global->diccionario_mutexes);
+    
+    for(int i = 0; i < list_size(lista_mutexes); i++) {
+        t_mutex_simulado* m = list_get(lista_mutexes, i);
+        if(m->pid_duenio == pid) {
+            // Liberamos el mutex (similar a la lógica de UNLOCK)
+            if(!queue_is_empty(m->cola_bloqueados)) {
+                t_pcb* pcb_despierto = queue_pop(m->cola_bloqueados);
+                m->pid_duenio = pcb_despierto->pid;
+                
+                // Poner el despertado en READY
+                pthread_mutex_lock(&(contexto_global->m_cola_ready));
+                pcb_despierto->estado_actual = READY;
+                list_add(contexto_global->cola_ready, pcb_despierto);
+                pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+                sem_post(&(contexto_global->sem_procesos_ready));
+            } else {
+                m->valor = 1;
+                m->pid_duenio = -1;
+            }
+        }
+    }
+    list_destroy(lista_mutexes);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+}
+
 void logica_proceso_devuelto(t_args_cliente* args) {
     t_pcb *pcb_recibido = recibir_pcb(args->socket_cliente);
     if (pcb_recibido == NULL) return;
@@ -317,6 +346,17 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     switch(pcb_recibido->estado_actual) {
         case EXIT:
             log_info(args->logger, "Finaliza el proceso %d - Motivo: SUCCESS", pcb_recibido->pid);
+            
+            // --- NUEVO: Avisar a la Memoria para que limpie ---
+            enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
+            send(contexto_global->socket_km_operaciones, &(pcb_recibido->pid), sizeof(uint32_t), 0);
+            recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
+            
+            // --- NUEVO: Liberar Mutexes (si el proceso tenía alguno tomado) ---
+            // IMPORTANTE: Esto evita que otros procesos queden bloqueados forever.
+            liberar_mutexes_proceso(pcb_recibido->pid); 
+
+            // Mover el PCB a la cola de EXIT
             pthread_mutex_lock(&(contexto_global->m_cola_exit));
             queue_push(contexto_global->cola_exit, pcb_recibido);
             pthread_mutex_unlock(&(contexto_global->m_cola_exit));
@@ -348,6 +388,8 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     pthread_mutex_unlock(&(contexto_global->m_cpus));
     sem_post(&(contexto_global->sem_cpu_libre));
 }
+
+
 
 // void logica_mutex_lock(t_args_cliente* args) {
 //     log_warning(args->logger, "Lógica de Mutex aún no implementada");

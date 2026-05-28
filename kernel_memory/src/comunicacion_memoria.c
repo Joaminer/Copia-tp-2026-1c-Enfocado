@@ -37,16 +37,34 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
                 
             case PEDIDO_INSTRUCCION: {
-                log_info(logger, "Nuevo Pedido de Instruccion");
-                uint32_t pc, pid;
+                uint32_t pid, pc;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
-                
-                // FIXME Temporal: El path debería provenir del contexto del proceso, no hardcodeado.
-                char path_archivo[128];
-                sprintf(path_archivo, "../scripts/proceso_1.txt"); 
-                
-                obtener_y_enviar_instruccion(socket_cliente, pid, path_archivo, pc, logger);
+
+                char pid_str[15];
+                sprintf(pid_str, "%d", pid);
+                char* path_archivo = dictionary_get(diccionario_rutas, pid_str);
+
+                if (path_archivo == NULL) {
+                    log_error(logger, "No se encontro el script para el PID %d", pid);
+                    break;
+                }
+
+                // 1. Extraemos SOLO el nombre del archivo (magia de punteros)
+                // Si el string es "../scripts/proceso_1.txt", buscamos la última '/'
+                char* solo_nombre = strrchr(path_archivo, '/');
+                if (solo_nombre != NULL) {
+                    solo_nombre++; // Avanzamos 1 posición para saltar la '/'
+                } else {
+                    solo_nombre = path_archivo; // Si era "hijo.txt", ya es solo el nombre
+                }
+
+                // 2. Armamos la ruta absoluta infalible
+                char ruta_real[512];
+                sprintf(ruta_real, "%s/%s", basepath_scripts, solo_nombre);
+
+                // 3. Mandamos a leer el archivo con la ruta perfecta
+                obtener_y_enviar_instruccion(socket_cliente, pid, ruta_real, pc, logger);
                 break;
             }
             
@@ -58,8 +76,14 @@ void* manejar_cliente_memoria(void* arg) {
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &tam_path, sizeof(uint32_t), MSG_WAITALL);
 
-                char* path_script = malloc(tam_path);
+                char* path_script = malloc(tam_path + 1);
                 recv(socket_cliente, path_script, tam_path, MSG_WAITALL);
+                path_script[tam_path] = '\0'; 
+
+                // FIX: NUEVO DICCIONARIO para guardar la ruta
+                char pid_str[15];
+                sprintf(pid_str, "%d", pid);
+                dictionary_put(diccionario_rutas, pid_str, strdup(path_script));
 
                 crear_proceso_en_memoria(socket_cliente, pid, logger);
                 free(path_script);

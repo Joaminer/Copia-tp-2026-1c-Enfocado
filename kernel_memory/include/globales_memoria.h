@@ -25,5 +25,6 @@ extern t_dictionary* diccionario_contextos;
 extern t_list* memory_sticks_conectados;
 extern uint32_t memoria_total_disponible;
 extern int contador_ms;
-
+extern t_dictionary* diccionario_rutas;
+extern char* basepath_scripts;
 #endif
