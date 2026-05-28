@@ -69,8 +69,8 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
     // 1. Configuración básica
-    info->quantum = config_get_int_value(ctx->config, "QUANTUM");
-    info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
+    info->quantum = config_get_int_value(ctx->config, "RR_QUANTUM");
+    info->algoritmo = config_get_string_value(ctx->config, "PLANIFICATION_ALGORITHM");
     info->path_inicial = argv[2];
     
     // Carga de timeout para el hilo de suspensión
@@ -117,6 +117,8 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     pthread_mutex_init(&(info->m_cola_ready), NULL);
     pthread_mutex_init(&(info->m_cola_exit), NULL);
 
+    info->diccionario_mutexes = dictionary_create();
+    pthread_mutex_init(&(info->m_mutexes), NULL);
     // --- NUEVO: Estructuras de Mediano Plazo ---
     info->lista_susp_ready = list_create();
     pthread_mutex_init(&(info->m_susp_ready), NULL); // <--- AGREGADO

@@ -377,34 +377,89 @@ void chequear_desalojo_por_prioridad(t_pcb* pcb_recien_llegado) {
     pthread_mutex_unlock(&(contexto_global->m_cpus));
 }
 
+// void *planificador_corto_plazo(void *arg) {
+//     t_informacion_planificador* ctx = (t_informacion_planificador*) arg;
+
+//     while (1) {
+//         sem_wait(&(ctx->sem_procesos_ready));
+//         sem_wait(&(ctx->sem_cpu_libre)); 
+//         //log_info(logger_global, "DEBUG: Semáforo CPU tiene valor: %d", sem_cpu_libre);
+//         t_pcb* pcb = seleccionar_proximo_proceso(ctx);
+
+//         if (pcb == NULL) {
+//             sem_post(&(ctx->sem_cpu_libre)); 
+//             continue;
+//         }
+
+//         // Asegurate de que la funcion obtener_y_ocupar_cpu_libre exista en tu código!
+//         t_cpu_informacion* cpu_destino = obtener_y_ocupar_cpu_libre(ctx, pcb->pid);
+    
+//         if (cpu_destino == NULL) {
+//             log_error(logger_global, "Error: Se esperaba una CPU libre pero no se encontró.");
+//             usleep(2000);
+//             pthread_mutex_lock(&(ctx->m_cola_ready));
+//             list_add_in_index(ctx->cola_ready, 0, pcb); 
+//             pthread_mutex_unlock(&(ctx->m_cola_ready));
+//             sem_post(&(ctx->sem_procesos_ready));
+//             sem_post(&(ctx->sem_cpu_libre));
+//             continue;
+//         }
+
+//         // Actualizamos la prioridad en la CPU por si se necesita desalojar luego
+//         cpu_destino->prioridad_ejecutando = pcb->prioridad; 
+
+//         pcb->estado_actual = EXEC;
+//         log_info(logger_global, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
+
+//         enviar_pcb(cpu_destino->socket_dispatch, pcb, PCB_DISPATCH);
+
+//         if (obtener_tipo_algoritmo(ctx->algoritmo) == RR) {
+//             pthread_t hilo_quantum;
+//             uint32_t* pid_copy = malloc(sizeof(uint32_t));
+//             *pid_copy = pcb->pid;
+//             pthread_create(&hilo_quantum, NULL, hilo_contador_quantum, (void*)pid_copy);
+//             pthread_detach(hilo_quantum);
+//         }
+//     }
+//     return NULL;
+// }
+
+
 void *planificador_corto_plazo(void *arg) {
     t_informacion_planificador* ctx = (t_informacion_planificador*) arg;
 
     while (1) {
+        // 1. ESPERA PASIVA: El hilo se bloquea acá con costo de CPU 0.
+        // Solo despierta si hay un proceso EN READY y una CPU LIBRE.
         sem_wait(&(ctx->sem_procesos_ready));
         sem_wait(&(ctx->sem_cpu_libre)); 
 
-        t_pcb* pcb = seleccionar_proximo_proceso(ctx);
-
-        if (pcb == NULL) {
-            sem_post(&(ctx->sem_cpu_libre)); 
-            continue;
+        // 2. BUSCAR LA CPU: Si pasamos los semáforos, es GARANTÍA MATEMÁTICA 
+        // de que al menos una CPU está libre. No hace falta while ni usleep.
+        t_cpu_informacion* cpu_destino = NULL;
+        
+        pthread_mutex_lock(&(ctx->m_cpus));
+        for(int i = 0; i < list_size(ctx->cpus_conectadas); i++) {
+            t_cpu_informacion* cpu = list_get(ctx->cpus_conectadas, i);
+            if(cpu->esta_libre) {
+                cpu->esta_libre = false;         // La ocupamos atómicamente
+                cpu_destino = cpu;
+                break;
+            }
         }
+        pthread_mutex_unlock(&(ctx->m_cpus));
 
-        // Asegurate de que la funcion obtener_y_ocupar_cpu_libre exista en tu código!
-        t_cpu_informacion* cpu_destino = obtener_y_ocupar_cpu_libre(ctx, pcb->pid);
-    
-        if (cpu_destino == NULL) {
-            log_error(logger_global, "Error: Se esperaba una CPU libre pero no se encontró.");
-            pthread_mutex_lock(&(ctx->m_cola_ready));
-            list_add_in_index(ctx->cola_ready, 0, pcb); 
-            pthread_mutex_unlock(&(ctx->m_cola_ready));
-            sem_post(&(ctx->sem_procesos_ready));
+        // 3. SELECCIONAR PROCESO
+        t_pcb* pcb = seleccionar_proximo_proceso(ctx);
+        if (pcb == NULL) {
+            // Si por algún error de colas no había proceso, devolvemos la CPU y volvemos a esperar
+            cpu_destino->esta_libre = true;
             sem_post(&(ctx->sem_cpu_libre));
             continue;
         }
 
-        // Actualizamos la prioridad en la CPU por si se necesita desalojar luego
+        // 4. DESPACHAR
+        cpu_destino->pid_ejecutando = pcb->pid;
         cpu_destino->prioridad_ejecutando = pcb->prioridad; 
 
         pcb->estado_actual = EXEC;
@@ -412,7 +467,7 @@ void *planificador_corto_plazo(void *arg) {
 
         enviar_pcb(cpu_destino->socket_dispatch, pcb, PCB_DISPATCH);
 
-        if (obtener_tipo_algoritmo(ctx->algoritmo) == RR) {
+         if (obtener_tipo_algoritmo(ctx->algoritmo) == RR) {
             pthread_t hilo_quantum;
             uint32_t* pid_copy = malloc(sizeof(uint32_t));
             *pid_copy = pcb->pid;
@@ -420,5 +475,4 @@ void *planificador_corto_plazo(void *arg) {
             pthread_detach(hilo_quantum);
         }
     }
-    return NULL;
 }

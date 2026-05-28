@@ -1,5 +1,15 @@
-[INFO] 21:47:41:312 CPU/(16674:16674): Conectado al Scheduler (Puerto Dispatch)
-[0m[INFO] 21:47:41:312 CPU/(16674:16674): Conectado al Scheduler (Puerto Interrupt)
-[0m[INFO] 21:47:41:313 CPU/(16674:16674): Conectado exitosamente al Kernel Memory
-[0m[INFO] 21:47:41:313 CPU/(16674:16674): Esperando que el Scheduler me mande un PCB...
+[INFO] 15:40:41:060 CPU/(6625:6625): Conectado al Scheduler (Puerto Dispatch)
+[0m[INFO] 15:40:41:097 CPU/(6625:6625): Conectado al Scheduler (Puerto Interrupt)
+[0m[INFO] 15:40:41:097 CPU/(6625:6625): Conectado exitosamente al Kernel Memory
+[0m[INFO] 15:40:41:097 CPU/(6625:6625): Esperando que el Scheduler me mande un PCB...
+[0m[INFO] 15:40:41:115 CPU/(6625:6625): ¡Llegó el PID 0! Iniciando ejecución...
+[0m[INFO] 15:40:41:115 CPU/(6625:6625): DEBUG: FETCHING PC: 0
+[0m[INFO] 15:40:41:115 CPU/(6625:6625): DEBUG CPU: Enviando OpCode 7
+[0m[INFO] 15:40:41:115 CPU/(6625:6625): DEBUG: FETCHING PC: 1
+[0m[INFO] 15:40:41:115 CPU/(6625:6625): DEBUG CPU: Enviando OpCode 7
+[0m[INFO] 15:40:41:160 CPU/(6625:6625): DEBUG: FETCHING PC: 2
+[0m[INFO] 15:40:41:160 CPU/(6625:6625): DEBUG CPU: Enviando OpCode 7
+[0m[INFO] 15:40:41:203 CPU/(6625:6625): ## PID: 0 - Ejecutando: EXIT
+[0m[INFO] 15:40:41:204 CPU/(6625:6625): Devolviendo el PCB 0 al Scheduler...
+[0m[INFO] 15:40:41:204 CPU/(6625:6625): Esperando que el Scheduler me mande un PCB...
 [0m
