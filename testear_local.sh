@@ -25,7 +25,7 @@ echo "🚀 LEVANTANDO EL SISTEMA..."
 echo "========================================"
 
 gnome-terminal --title="Kernel Memory" -- bash -c "cd kernel_memory && ./bin/kernel_memory config/kernel_memory.config 2>&1 | tee /media/sf_Logs/kernel_memory.txt; exec bash"
-gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config ../scripts/proceso_1.txt 2>&1 | tee /media/sf_Logs/kernel_scheduler.txt; exec bash"
+gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config padre.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2
