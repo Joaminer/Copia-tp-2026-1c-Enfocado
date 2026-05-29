@@ -5,7 +5,7 @@
 #include "../../utils/src/utils/sockets.h"
 
 // Instanciación real de las variables globales
-int tamanio_pagina = 0;
+int segment_max_size = 0;
 t_dictionary* diccionario_contextos = NULL;
 t_list* memory_sticks_conectados = NULL;
 uint32_t memoria_total_disponible = 0;
@@ -33,8 +33,8 @@ int main(int argc, char* argv[]) {
     }
 
     // Configuración inicial leída del archivo .config
-    tamanio_pagina = config_get_int_value(config, "TAM_PAGINA");
-    log_info(logger, "Tamaño de página configurado: %d", tamanio_pagina);
+    segment_max_size = config_get_int_value(config, "TAM_PAGINA");
+    log_info(logger, "Tamaño de página configurado: %d", segment_max_size);
     
     basepath_scripts = config_get_string_value(config, "SCRIPTS_BASEPATH");
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");

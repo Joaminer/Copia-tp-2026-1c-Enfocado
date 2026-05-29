@@ -82,13 +82,16 @@ typedef enum
 // 2. Definimos los registros de la CPU
 typedef struct
 {
-    uint32_t AX;
-    uint32_t BX;
-    uint32_t CX;
-    uint32_t DX;
-
-    //tabla segmentos
-    //pc
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
 } t_registros;
 
 // 3.bloque de control (PCB)
@@ -97,6 +100,8 @@ typedef struct {
     uint32_t program_counter;
     t_estado estado_actual;
     t_registros registros_cpu;
+
+    t_list* tabla_segmentos; // MMU
     
     // --- AGREGADOS PARA EL SCHEDULER ---
     uint32_t prioridad; 
@@ -105,6 +110,7 @@ typedef struct {
     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
     int socket_cpu;            // (No se manda a la CPU, solo se usa local)
 } t_pcb;
+
 typedef struct
 {
     uint32_t size;   // Tamaño del payload
