@@ -399,6 +399,7 @@ void atender_io_syscall(t_args_cliente* args) {
     }
     int opcode_desalojo = recibir_operacion(socket_cpu);
     t_pcb* pcb = recibir_pcb(socket_cpu);
+    log_info(logger_global, "## (%d) Pasa del estado EXEC al estado BLOCK", pcb->pid);
     pcb->estado_actual = BLOCK; // <--- USANDO TU NOMBRE: estado_actual
 
     pthread_mutex_lock(&(contexto_global->m_diccionario_io));
@@ -476,6 +477,7 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
 
     if (pcb->estado_actual == BLOCK) {
         log_info(logger_global, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+        log_info(logger_global, "## (%d) Pasa del estado BLOCK al estado READY", pcb->pid);
         pcb->estado_actual = READY;
 
         pthread_mutex_lock(&(contexto_global->m_cola_ready));
@@ -486,7 +488,8 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
     } 
     else if (pcb->estado_actual == SUSP_BLOCK) {
         // --- USANDO TUS NOMBRES: buzon_procesos_finalizados_espera y m_buzon_eventos ---
-        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP_READY (Buzón)", pcb->pid);
+        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP_READY", pcb->pid); 
+        log_info(logger_global, "## (%d) Pasa del estado SUSP_BLOCK al estado SUSP_READY", pcb->pid);
         pcb->estado_actual = SUSP_READY;
 
         pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
@@ -526,20 +529,27 @@ void* hilo_io_stdin(void* args) {
     // 2. Pedir al módulo STDIN que lea del teclado
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
-    send(thread_data->io->socket, &(thread_data->task->p2), sizeof(uint32_t), 0); // tamaño
+    send(thread_data->io->socket, &(thread_data->task->p2), sizeof(uint32_t), 0); 
 
-    // 3. Recibir el texto que escribió el usuario
-    char* texto_leido = recv_string(thread_data->io->socket);
-
-    // 4. Mandar ese texto a KERNEL MEMORY para que lo guarde en las dir_fisicas
-    send_memory_write_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, texto_leido, thread_data->task->p2);
-    recibir_operacion(contexto_global->socket_km_operaciones); // Esperar OK de memoria
-
-    // 5. Finalizar
-    finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+    // 3. Vaciamos el OpCode 
+    int respuesta_io = recibir_operacion(thread_data->io->socket); 
     
-    list_destroy_and_destroy_elements(accesos, free);
-    free(texto_leido);
+    if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
+        char* texto_leido = recv_string(thread_data->io->socket);
+
+        // 4. Mandar ese texto a KERNEL MEMORY
+        send_memory_write_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, texto_leido, thread_data->task->p2);
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+
+        // 5. Finalizar
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        
+        list_destroy_and_destroy_elements(accesos, free);
+        free(texto_leido);
+    } else {
+        log_error(logger_global, "Error STDIN: Llegó OpCode %d inesperado", respuesta_io);
+        list_destroy_and_destroy_elements(accesos, free);
+    }
     return NULL;
 }
 
@@ -566,7 +576,6 @@ void* hilo_io_stdout(void* args) {
     free(datos_leidos);
     return NULL;
 }
-
 
 void* hilo_timer_suspension(void* arg) {
     t_io_generico_args* task = (t_io_generico_args*) arg;

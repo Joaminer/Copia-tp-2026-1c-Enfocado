@@ -26,6 +26,8 @@ void* manejar_cliente_memoria(void* arg) {
         switch (codigo_operacion) {
             case HANDSHAKE_CPU_MEMORIA:
                 log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
+                // Le mandamos el tamaño máximo de segmento para la MMU de la CPU
+                send(socket_cliente, &segment_max_size, sizeof(int), 0);
                 break;
                 
             case HANDSHAKE_MS_MEMORIA: 
@@ -92,7 +94,7 @@ void* manejar_cliente_memoria(void* arg) {
             }
             
             case PEDIDO_TAM_PAGINA:
-                send(socket_cliente, &tamanio_pagina, sizeof(int), 0);
+                send(socket_cliente, &SEGMENT_MAX_SIZE, sizeof(int), 0);
                 break;
                 
             case LECTURA_MEMORIA:

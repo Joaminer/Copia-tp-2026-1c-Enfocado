@@ -10,7 +10,18 @@
  */
 void destruir_pcb(void* elemento) {
     t_pcb* pcb = (t_pcb*) elemento;
-    if (pcb->path_script != NULL) free(pcb->path_script);
+    
+    // 1. Liberar el string del path
+    if (pcb->path_script != NULL) {
+        free(pcb->path_script);
+    }
+    
+    // 2. Liberar la tabla de segmentos y cada segmento adentro
+    if (pcb->tabla_segmentos != NULL) {
+        list_destroy_and_destroy_elements(pcb->tabla_segmentos, free);
+    }
+    
+    // 3. Matar la estructura principal
     free(pcb);
 }
 
