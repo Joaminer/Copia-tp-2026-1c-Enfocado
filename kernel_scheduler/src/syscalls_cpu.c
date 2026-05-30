@@ -522,7 +522,13 @@ void* hilo_io_stdin(void* args) {
     
     // 1. Traducir Dir. Lógica a lista de Dir. Físicas (MMU)
     t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
-
+    // --- PROTECCIÓN CONTRA SEGFAULT ---
+    if (accesos == NULL) {
+        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        free(thread_data->task); free(thread_data);
+        return NULL;
+    }
     // 2. Pedir al módulo STDIN que lea del teclado
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
@@ -548,7 +554,12 @@ void* hilo_io_stdout(void* args) {
 
     // 1. Traducir (MMU)
     t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
-
+    if (accesos == NULL) {
+        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        free(thread_data->task); free(thread_data);
+        return NULL;
+    }
     // 2. Pedir a KERNEL MEMORY los datos que hay en esas direcciones
     send_memory_read_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, thread_data->task->p2);
     void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, thread_data->task->p2);

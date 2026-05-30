@@ -1,5 +1,5 @@
-[INFO] 15:40:35:276 MEMORY_STICK/(6552:6552): Memoria inicializada con 1024 bytes
-[0m[INFO] 15:40:35:308 MEMORY_STICK/(6552:6552): ## Conectado a Kernel Memory
-[0m[INFO] 15:40:35:308 MEMORY_STICK/(6552:6552): Servidor levantado correctamente en el puerto 8001
-[0m[INFO] 15:40:35:308 MEMORY_STICK/(6552:6552): Memory Stick listo escuchando a las CPUs en el puerto 8001
+[INFO] 21:28:45:237 MEMORY_STICK/(17783:17783): Memoria inicializada con 1024 bytes
+[0m[INFO] 21:28:45:252 MEMORY_STICK/(17783:17783): ## Conectado a Kernel Memory
+[0m[INFO] 21:28:45:253 MEMORY_STICK/(17783:17783): Servidor levantado correctamente en el puerto 8001
+[0m[INFO] 21:28:45:253 MEMORY_STICK/(17783:17783): Memory Stick listo escuchando a las CPUs en el puerto 8001
 [0m
