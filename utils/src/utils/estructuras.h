@@ -6,11 +6,13 @@
 typedef enum
 {
     MENSAJE,
-    HANDSHAKE_KERNEL_MEMORIA,
+    //HANDSHAKE_KERNEL_MEMORIA,
     HANDSHAKE_CPU_MEMORIA,
     HANDSHAKE_IO_KERNEL,
     HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
+    HANDSHAKE_KM_OPERACIONES, //para pedir memoria 
+    HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
     //Dsp hay que agregarle mas para el resto de checkpoints
 
      //Operaciones de Kernel Memory (Checkpoint 2) ---
@@ -47,7 +49,11 @@ typedef enum
     PEDIDO_TAM_PAGINA,
 
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
-    RESPUESTA_MARCO    // La memoria le contesta al Scheduler
+    RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
+
+
+
+    MEMORIA_CORRUPTA  
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -119,4 +125,6 @@ typedef struct {
     t_registros registros_cpu; // Para guardar AX,BX,etc
     t_list* tabla_segmentos;   // Su propia tabla de segmentos
 } t_contexto_ejecucion;
+
+void* hilo_escucha_alertas_memoria(void* arg);//OJOOOOOO
 #endif

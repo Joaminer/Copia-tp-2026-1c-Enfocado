@@ -16,9 +16,11 @@
 t_informacion_planificador* contexto_global = NULL;
 t_log* logger_global = NULL;
 t_config* config_global = NULL;
-uint32_t pid_en_ejecucion = -1;
+uint32_t pid_en_ejecucion = -1; //porque -1?
 
 extern void terminar_programa(int señal); 
+
+
 
 int main(int argc, char *argv[]) {
     // Registra el manejador de señales para interceptar la interrupción del usuario (Ctrl+C)
@@ -28,6 +30,7 @@ int main(int argc, char *argv[]) {
     // Ejecuta la secuencia de arranque, validando argumentos y construyendo 
     // las estructuras base de configuración y registro (logger).
     t_kernel_info_inicial *ctx = inicializar_kernel(argc, argv);
+
     if (ctx == NULL) {
         printf("Fallo crítico al inicializar el Kernel Scheduler. Cerrando...\n");
         return EXIT_FAILURE;
@@ -42,6 +45,7 @@ int main(int argc, char *argv[]) {
     // Levanta el socket servidor principal que actuará como punto de anclaje 
     // para las conexiones entrantes dinámicas de las CPUs y las interfaces I/O.
     int servidor = iniciar_servidor(NULL, ctx->puerto_escucha, ctx->logger);
+
     if (servidor == -1){
         log_error(ctx->logger, "Fallo al iniciar el servidor. Cerrando módulo.");
         config_destroy(ctx->config);
@@ -62,7 +66,7 @@ int main(int argc, char *argv[]) {
     // para estimular el funcionamiento del planificador de largo plazo de forma inmediata.
     for(int i = 0; i < 3; i++) {
         log_info(ctx->logger, "Creando proceso inicial PID %d", i);
-        t_pcb* pcb_inicial = crear_pcb(i, 0, ctx->info_planificacion->path_inicial);
+        t_pcb* pcb_inicial = crear_pcb(i, 0, ctx->info_planificacion->path_inicial); //deberia pasarle i? o dentro de la funcion
         
         pthread_mutex_lock(&(ctx->info_planificacion->m_cola_new));
         queue_push(ctx->info_planificacion->cola_new, pcb_inicial);
@@ -74,6 +78,7 @@ int main(int argc, char *argv[]) {
 
     // Transfiere el control del hilo principal a la función de red,
     // la cual bloquea la ejecución en un ciclo infinito esperando y derivando nuevos clientes.
+    //ATIENDE A LA CPUS
     atender_clientes_multihilo(servidor, ctx->logger, ctx, router_de_clientes);
 
     // Aguarda la finalización de los hilos de planificación antes de terminar el proceso,
