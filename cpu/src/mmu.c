@@ -1,5 +1,7 @@
 #include <commons/collections/list.h>
-// Asegurate de incluir tu logger_global o el que uses en CPU
+#include <stdint.h>                              // <-- Agregá esto para el uint32_t
+#include "../../utils/src/utils/protocolo.h"
+#include "../include/globales_cpu.h"
 
 /*
  * Simula la Unidad de Manejo de Memoria.

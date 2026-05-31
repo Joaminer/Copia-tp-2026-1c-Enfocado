@@ -115,7 +115,7 @@ t_buffer* pcb_serializar(t_pcb* pcb) {
 
     // 5. Agregamos la tabla de segmentos
     buffer_add_uint32(buffer, cant_segmentos);
-    for (int i = 0; i < cant_segmentos; i++) {
+    for (uint32_t i = 0; i < cant_segmentos; i++) {
         t_segmento* seg = list_get(pcb->tabla_segmentos, i);
         buffer_add(buffer, &(seg->id_segmento), sizeof(int));
         buffer_add_uint32(buffer, seg->base_fisica);
@@ -148,7 +148,7 @@ t_pcb* pcb_deserializar(t_buffer* buffer) {
     uint32_t cant_segmentos = buffer_read_uint32(buffer);
     pcb->tabla_segmentos = list_create(); // Instanciamos la lista vacía
     
-    for (int i = 0; i < cant_segmentos; i++) {
+    for (uint32_t i = 0; i < cant_segmentos; i++) {
         t_segmento* seg = malloc(sizeof(t_segmento));
         buffer_read(buffer, &(seg->id_segmento), sizeof(int));
         seg->base_fisica = buffer_read_uint32(buffer);

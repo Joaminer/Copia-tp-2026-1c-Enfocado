@@ -250,7 +250,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t valor_a_escribir = get_valor_registro(pcb_actual, reg_datos);
             uint32_t dir_logica = get_valor_registro(pcb_actual, "DI"); 
             
-            uint32_t tamanio_a_leer = obtener_tamanio_registro(reg_datos);
+            uint32_t tamanio_a_escribir = obtener_tamanio_registro(reg_datos);
             
             log_info(logger, "## PID: %u - Ejecutando: MOV_OUT - Reg: %s - Dir. Logica: %u", pcb_actual->pid, reg_datos, dir_logica);
             

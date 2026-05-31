@@ -237,7 +237,6 @@ void *planificador_largo_plazo(void *arg) {
  */
 t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 {
-    pcb->tabla_segmentos = list_create(); // <-- Agregar esto para que inicie limpio
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->prioridad = prioridad;
@@ -249,18 +248,13 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 
     // Establece el contador de programa y blanquea los registros internos simulados.
     pcb->program_counter = 0;
-
     pcb->registros_cpu.AX = 0;
     pcb->registros_cpu.BX = 0;
     pcb->registros_cpu.CX = 0;
     pcb->registros_cpu.DX = 0;
-
-    pcb->registros_cpu.EAX = 0;
-    pcb->registros_cpu.EBX = 0;
-    pcb->registros_cpu.ECX = 0;
-    pcb->registros_cpu.EDX = 0;
-    pcb->registros_cpu.SI = 0;
-    pcb->registros_cpu.DI = 0;
+    
+    // <-- INICIALIZACIÓN DE LA TABLA DE SEGMENTOS -->
+    pcb->tabla_segmentos = list_create(); 
     
     return pcb;
 }
