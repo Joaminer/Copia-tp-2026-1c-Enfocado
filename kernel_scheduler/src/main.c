@@ -12,7 +12,7 @@
 t_informacion_planificador* contexto_global = NULL;
 t_log* logger_global = NULL;
 t_config* config_global = NULL;
-uint32_t pid_en_ejecucion = -1; //porque -1?
+// uint32_t pid_en_ejecucion = -1; //porque -1?
 
 extern void terminar_programa(int señal); 
 

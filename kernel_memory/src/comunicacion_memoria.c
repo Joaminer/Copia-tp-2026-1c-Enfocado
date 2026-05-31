@@ -94,7 +94,7 @@ void* manejar_cliente_memoria(void* arg) {
             }
             
             case PEDIDO_TAM_PAGINA:
-                send(socket_cliente, &SEGMENT_MAX_SIZE, sizeof(int), 0);
+                send(socket_cliente, &segment_max_size, sizeof(int), 0);
                 break;
                 
             case LECTURA_MEMORIA:
