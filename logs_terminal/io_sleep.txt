@@ -1,3 +1,7 @@
-[INFO] 15:40:38:583 SLEEP/(6608:6608): ## Conectado a Kernel Scheduler
-[0m[INFO] 15:40:38:585 SLEEP/(6608:6608): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[INFO] 21:28:48:595 SLEEP/(17832:17832): ## Conectado a Kernel Scheduler
+[0m[INFO] 21:28:48:596 SLEEP/(17832:17832): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[0m[INFO] 21:28:51:469 SLEEP/(17832:17832): ## PID: 0 Inicio de IO
+[0m[INFO] 21:28:51:469 SLEEP/(17832:17832): ## PID: 0 Haciendo sleep por 5000 milisegundos.
+[0m[INFO] 21:28:56:469 SLEEP/(17832:17832): ## PID: 0 Fin de IO
+[0m[31m[ERROR] 21:30:07:773 SLEEP/(17832:17832): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
 [0m

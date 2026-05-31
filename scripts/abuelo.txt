@@ -1,0 +1,4 @@
+INIT_PROC hijo.txt 1
+INIT_PROC hijo.txt 2
+INIT_PROC hijo.txt 3
+EXIT
