@@ -63,22 +63,19 @@ t_kernel_info_inicial *cargar_info_inicial(char *argv[])
  * Lee los parámetros operativos desde el archivo de configuración, establece 
  * la conexión vital con la Memoria e inicializa todas las estructuras de sincronización.
  */
-
 t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicial *ctx, char *argv[])
 {
     t_informacion_planificador *info = malloc(sizeof(t_informacion_planificador));
 
-    // 1. Configuración básica
-    info->quantum = config_get_int_value(ctx->config, "RR_QUANTUM");
-    info->algoritmo = config_get_string_value(ctx->config, "PLANIFICATION_ALGORITHM");
+    // 1. Extrae los valores fundamentales
+    info->quantum = config_get_int_value(ctx->config, "QUANTUM");
+    info->algoritmo = config_get_string_value(ctx->config, "ALGORITMO");
     info->path_inicial = argv[2];
     
-    // Carga de timeout para el hilo de suspensión
-    info->suspension_timeout = config_get_int_value(ctx->config, "SUSPENSION_TIMEOUT");
-
-    // 2. DOBLE CONEXIÓN A MEMORIA
+    // 2. Establece la conexión obligatoria con Kernel Memory
     char *ip_mem = config_get_string_value(ctx->config, "IP_KERNEL_MEMORY");
     char *puerto_mem = config_get_string_value(ctx->config, "PUERTO_KERNEL_MEMORY");
+    info->socket_kernel_memory = crear_conexion(ip_mem, puerto_mem);
 
     if (info->socket_kernel_memory == -1) {
         log_error(ctx->logger, "Fallo de conexión inicial a Memoria.");
@@ -112,27 +109,21 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     info->cola_pedidos = queue_create();
     pthread_mutex_init(&(info->m_pedidos), NULL);
     
+    enviar_codigo_operacion(info->socket_kernel_memory, PEDIDO_TAM_PAGINA);
+    recv(info->socket_kernel_memory, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
+    log_info(ctx->logger, "El tamaño de página recibido es: %d bytes", info->tam_pagina);
+
+    // 3. Inicializa las colas de estados y las listas dinámicas
+    info->cola_new = queue_create();
     info->cola_ready = list_create();
     info->cola_exit = queue_create();
+    pthread_mutex_init(&(info->m_cola_new), NULL);
     pthread_mutex_init(&(info->m_cola_ready), NULL);
     pthread_mutex_init(&(info->m_cola_exit), NULL);
 
-    info->diccionario_mutexes = dictionary_create();
-    pthread_mutex_init(&(info->m_mutexes), NULL);
-    // --- NUEVO: Estructuras de Mediano Plazo ---
-    info->lista_susp_ready = list_create();
-    pthread_mutex_init(&(info->m_susp_ready), NULL); // <--- AGREGADO
-
-    info->buzon_procesos_finalizados_espera = queue_create(); // <--- AGREGADO
-    pthread_mutex_init(&(info->m_buzon_eventos), NULL);
-
-    // Para el PID autoincremental seguro
-    info->proximo_pid = 0;
-    pthread_mutex_init(&(info->m_pid), NULL);
-
-    // Listas de hardware
     info->cpus_conectadas = list_create();
     pthread_mutex_init(&(info->m_cpus), NULL);
+
     info->diccionario_io = dictionary_create();
     pthread_mutex_init(&(info->m_diccionario_io), NULL);
 
@@ -155,10 +146,17 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     sem_init(&(info->sem_procesos_ready), 0, 0); 
     sem_init(&(info->sem_cpu_libre), 0, 0);      
     
-    // Semáforos para el Mediano Plazo
-    sem_init(&(info->sem_evento_en_buzon), 0, 0);
-    sem_init(&(info->sem_recursos_liberados), 0, 0); // <--- AGREGADO
 
+    info->buzon_procesos_finalizados_espera = queue_create();
+    pthread_mutex_init(&(info->m_buzon_eventos), NULL);
+    sem_init(&(info->sem_evento_en_buzon), 0, 0);
+    
+    // 4. Semáforos de coordinación
+    sem_init(&(info->sem_procesos_new), 0, 0);
+    sem_init(&(info->sem_procesos_ready), 0, 0);
+    sem_init(&(info->sem_cpu_libre), 0, 0); 
+    
     contexto_global = info;
+    
     return info;
 }

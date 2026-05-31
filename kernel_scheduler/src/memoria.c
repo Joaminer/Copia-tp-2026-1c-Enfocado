@@ -28,34 +28,17 @@ t_list* translate_logical_to_list(t_pcb* pcb, uint32_t dir_logica, uint32_t tama
 
         // 3. Emite una petición síncrona hacia el módulo Kernel Memory 
         // para consultar el marco físico real (o base física) asignado a la página del proceso.
-        enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_MARCO);
-        send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
-        send(contexto_global->socket_km_operaciones, &numero_pagina, sizeof(int), 0);
+        enviar_codigo_operacion(contexto_global->socket_kernel_memory, PEDIDO_MARCO);
+        send(contexto_global->socket_kernel_memory, &(pcb->pid), sizeof(uint32_t), 0);
+        send(contexto_global->socket_kernel_memory, &numero_pagina, sizeof(int), 0);
 
         // Bloquea el hilo a la espera de la respuesta con la ubicación real en hardware.
         int marco_fisico;
-        recibir_operacion(contexto_global->socket_km_operaciones); 
-        recv(contexto_global->socket_km_operaciones, &marco_fisico, sizeof(int), MSG_WAITALL);
+        recibir_operacion(contexto_global->socket_kernel_memory); 
+        recv(contexto_global->socket_kernel_memory, &marco_fisico, sizeof(int), MSG_WAITALL);
 
         log_info(logger_global, "Traducción MMU (PID %d): Pag. Lógica %d -> Marco Físico %d", pcb->pid, numero_pagina, marco_fisico);
-        if (marco_fisico == -1) {
-            log_error(logger_global, "## PID: %d - Segmentation Fault - Cancelando ejecución.", pcb->pid);
-            
-            // 1. Mandamos el proceso a EXIT
-            pcb->estado_actual = EXIT;
-            pthread_mutex_lock(&(contexto_global->m_cola_exit));
-            queue_push(contexto_global->cola_exit, pcb);
-            pthread_mutex_unlock(&(contexto_global->m_cola_exit));
 
-            // 2. Avisamos a Kernel Memory que libere la memoria ocupada
-            enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
-            send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
-            recibir_operacion(contexto_global->socket_km_operaciones); 
-
-            // 3. Destruimos la lista de accesos temporal y abortamos
-            list_destroy_and_destroy_elements(lista_accesos, free);
-            return NULL;
-        }
         // Compone la dirección de memoria final en hardware multiplicando el número 
         // de marco por el tamaño de la página, y sumándole el desplazamiento original.
         uint32_t direccion_fisica = (marco_fisico * contexto_global->tam_pagina) + offset;

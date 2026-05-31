@@ -13,56 +13,6 @@
 void* memoria_fisica;
 int retardo_memoria;
 
-void atender_lectura_cpu(int socket_cpu, t_log* logger) {
-    uint32_t direccion_fisica;
-    uint32_t tamanio_a_leer;
-    
-    // 1. Recibimos qué quiere leer la CPU
-    recv(socket_cpu, &direccion_fisica, sizeof(uint32_t), MSG_WAITALL);
-    recv(socket_cpu, &tamanio_a_leer, sizeof(uint32_t), MSG_WAITALL);
-    
-    // 2. Simulamos el tiempo de acceso al hardware 
-    usleep(retardo_memoria * 1000); // en microsegundos
-    
-    log_info(logger, "## Lectura de %u bytes", tamanio_a_leer); // Log obligatorio
-    
-    // 3. Copiamos la memoria fisica (malloc) hacia un buffer
-    void* buffer_lectura = malloc(tamanio_a_leer);
-    memcpy(buffer_lectura, memoria_fisica + direccion_fisica, tamanio_a_leer);
-    
-    // 4. Se lo mandamos a la CPU
-    enviar_codigo_operacion(socket_cpu, RESPUESTA_OK);
-    send(socket_cpu, buffer_lectura, tamanio_a_leer, 0);
-    
-    free(buffer_lectura);
-}
-
-void atender_escritura_cpu(int socket_cpu, t_log* logger) {
-    uint32_t direccion_fisica;
-    uint32_t tamanio_a_escribir;
-    
-    // 1. Recibimos donde quiere escribir la CPU
-    recv(socket_cpu, &direccion_fisica, sizeof(uint32_t), MSG_WAITALL);
-    recv(socket_cpu, &tamanio_a_escribir, sizeof(uint32_t), MSG_WAITALL);
-    
-    // 2. Recibimos los datos reales a escribir
-    void* buffer_escritura = malloc(tamanio_a_escribir);
-    recv(socket_cpu, buffer_escritura, tamanio_a_escribir, MSG_WAITALL);
-    
-    // 3. Simulamos el tiempo de acceso al hardware
-    usleep(retardo_memoria * 1000); // en microsegundos
-    
-    log_info(logger, "## Escritura de %u bytes", tamanio_a_escribir); // Log obligatorio
-    
-    // 4. Impactamos los datos en nuestra memoria física (malloc)
-    memcpy(memoria_fisica + direccion_fisica, buffer_escritura, tamanio_a_escribir);
-    
-    // 5. Avisamos que salio todo bien
-    enviar_codigo_operacion(socket_cpu, RESPUESTA_OK);
-    
-    free(buffer_escritura);
-}
-
 /**
  * @brief Lógica que ejecuta cada hilo cuando una CPU se conecta al Memory Stick
  */
@@ -70,33 +20,32 @@ void* manejar_cliente_cpu(void* void_args) {
     t_args_cliente* args = (t_args_cliente*) void_args;
     int socket_cliente = args->socket_cliente;
     t_log* logger = args->logger;
+
+    // Liberamos el struct porque ya copiamos los datos locales
     free(args); 
 
-    log_info(logger, "## CPU Conectada"); // Log obligatorio
-
-    // FIX: Agregamos el while(1) para mantener la conexión viva con la CPU
-    while (1) {
-        int codigo_operacion = recibir_operacion(socket_cliente);
-        
-        if (codigo_operacion == -1) {
-            log_warning(logger, "La CPU se desconectó.");
+    // La CPU debería mandar un HANDSHAKE inicial al conectarse
+    int codigo_operacion = recibir_operacion(socket_cliente);
+    
+    // todavía no se agregó LECTURA y ESCRITURA al enum en estructura.h, 
+    // hay que agregarlo para que este switch funcione completo)
+    switch (codigo_operacion) {
+        /*
+        case LECTURA_MEMORIA:
+            // Lógica de lectura con usleep(retardo_memoria * 1000);
             break;
-        }
-
-        switch (codigo_operacion) {
-            case LECTURA_MEMORIA:
-                atender_lectura_cpu(socket_cliente, logger);
-                break;
-            case ESCRITURA_MEMORIA:
-                atender_escritura_cpu(socket_cliente, logger);
-                break;
-            default:
-                log_warning(logger, "Operación desconocida de la CPU. Código: %d", codigo_operacion);
-                break;
-        }
+        case ESCRITURA_MEMORIA:
+            // Lógica de escritura con usleep(retardo_memoria * 1000);
+            break;
+        */
+        case -1:
+            log_error(logger, "La CPU se desconectó inesperadamente.");
+            break;
+        default:
+            log_warning(logger, "Operación desconocida de la CPU. Código: %d", codigo_operacion);
+            break;
     }
 
-    close(socket_cliente);
     return NULL;
 }
 

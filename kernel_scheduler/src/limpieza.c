@@ -10,18 +10,7 @@
  */
 void destruir_pcb(void* elemento) {
     t_pcb* pcb = (t_pcb*) elemento;
-    
-    // 1. Liberar el string del path
-    if (pcb->path_script != NULL) {
-        free(pcb->path_script);
-    }
-    
-    // 2. Liberar la tabla de segmentos y cada segmento adentro
-    if (pcb->tabla_segmentos != NULL) {
-        list_destroy_and_destroy_elements(pcb->tabla_segmentos, free);
-    }
-    
-    // 3. Matar la estructura principal
+    if (pcb->path_script != NULL) free(pcb->path_script);
     free(pcb);
 }
 
@@ -68,7 +57,13 @@ void destruir_pedido(void* elemento) {
     if (pedido->path != NULL) {
         free(pedido->path);
     }
-    free(pedido);
+    
+    if (recurso->cola_bloqueados != NULL) {
+        queue_destroy_and_destroy_elements(recurso->cola_bloqueados, destruir_pcb);
+    }
+    
+    // 3. Liberamos el contenedor del recurso
+    free(recurso);
 }
 /*
  * Rutina central de "Apagado Seguro" (Graceful Shutdown).
@@ -77,7 +72,7 @@ void destruir_pedido(void* elemento) {
  * paso a paso, garantizando que Valgrind no reporte fugas de memoria al finalizar la ejecución.
  */
 void terminar_programa(int señal) {
-    log_warning(logger_global, "¡Apagando el Scheduler de forma segura!");
+    log_warning(logger_global, "¡Ctrl+C detectado! Apagando el Scheduler de forma segura...");
 
     if (contexto_global != NULL) {
         
@@ -91,9 +86,8 @@ void terminar_programa(int señal) {
         if (contexto_global->cola_ready != NULL)
             list_destroy_and_destroy_elements(contexto_global->cola_ready, destruir_pcb);
             
-        // (¡NUEVO!) Limpiamos la cola de pedidos que usa el Largo Plazo
-        if (contexto_global->cola_pedidos != NULL)
-            queue_destroy_and_destroy_elements(contexto_global->cola_pedidos, destruir_pedido);
+        if (contexto_global->cola_new != NULL)
+            queue_destroy_and_destroy_elements(contexto_global->cola_new, destruir_pcb);
             
         if (contexto_global->cola_exit != NULL)
             queue_destroy_and_destroy_elements(contexto_global->cola_exit, destruir_pcb);
@@ -101,7 +95,7 @@ void terminar_programa(int señal) {
         if (contexto_global->buzon_procesos_finalizados_espera != NULL)
             queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
-        // 3. Hardware (CPU e IO)
+        // 2. Destruye los registros de hardware y recursos
         if (contexto_global->diccionario_io != NULL)
             dictionary_destroy_and_destroy_elements(contexto_global->diccionario_io, destruir_io);
         
@@ -124,13 +118,15 @@ void terminar_programa(int señal) {
 
         // 4. Sincronización (Mutex y Semáforos)
         pthread_mutex_destroy(&(contexto_global->m_cola_ready));
-        pthread_mutex_destroy(&(contexto_global->m_pedidos)); // ¡NUEVO!
-        pthread_mutex_destroy(&(contexto_global->m_pid));     // ¡NUEVO!
+        pthread_mutex_destroy(&(contexto_global->m_cola_new));
+        pthread_mutex_destroy(&(contexto_global->m_cola_exit));
         pthread_mutex_destroy(&(contexto_global->m_cpus));
-        
+ 
+        pthread_mutex_destroy(&(contexto_global->m_mutexes));
+        // --------------------
+
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
-        sem_destroy(&(contexto_global->sem_procesos_new));
 
         // Finalmente, libera el bloque contenedor principal
         // 5. Liberar el contenedor principal

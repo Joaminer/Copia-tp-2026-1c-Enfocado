@@ -1,14 +1,5 @@
 #!/bin/bash
 
-# --- 0. VALIDACIÓN DEL SCRIPT A EJECUTAR ---
-SCRIPT_A_EJECUTAR=$1
-
-if [ -z "$SCRIPT_A_EJECUTAR" ]; then
-    echo "❌ Error: Te olvidaste de indicar qué script probar."
-    echo "💡 Uso correcto: ./testear_todo.sh padre.txt"
-    exit 1
-fi
-
 # 1. Aseguramos que la carpeta de logs exista para que 'tee' no falle
 mkdir -p /media/sf_Logs/
 
@@ -30,13 +21,11 @@ done
 
 echo "✅ ¡Todo compilado con éxito!"
 echo "========================================"
-echo "🚀 LEVANTANDO EL SISTEMA PARA EJECUTAR: $SCRIPT_A_EJECUTAR"
+echo "🚀 LEVANTANDO EL SISTEMA..."
 echo "========================================"
 
 gnome-terminal --title="Kernel Memory" -- bash -c "cd kernel_memory && ./bin/kernel_memory config/kernel_memory.config 2>&1 | tee /media/sf_Logs/kernel_memory.txt; exec bash"
-
-# --- CORRECCIÓN AQUÍ: Parámetro dinámico y comando tee agregados ---
-gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config $SCRIPT_A_EJECUTAR 2>&1 | tee /media/sf_Logs/kernel_scheduler.txt; exec bash"
+gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config ../scripts/proceso_1.txt 2>&1 | tee /media/sf_Logs/kernel_scheduler.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2

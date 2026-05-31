@@ -85,81 +85,49 @@ void enviar_handshake_memory_stick(int socket_cliente, int tamaño_memoria) {
     free(stream);
 }
 
-// SERIALIZACIÓN DEL PCB
-t_buffer* pcb_serializar(t_pcb* pcb) {
-    // 1. Calculamos el tamaño fijo (Base + Registros)
-    uint32_t size_base = sizeof(uint32_t) * 2 + sizeof(t_estado) + (sizeof(uint8_t) * 4) + (sizeof(uint32_t) * 6);
-    
-    // 2. Calculamos el tamaño dinámico de la tabla de segmentos
-    uint32_t cant_segmentos = (pcb->tabla_segmentos != NULL) ? list_size(pcb->tabla_segmentos) : 0;
-    // Cada segmento pesa: int (id) + uint32_t (base) + uint32_t (tamaño)
-    uint32_t size_segmentos = sizeof(uint32_t) + (cant_segmentos * (sizeof(int) + sizeof(uint32_t) * 2));
-    
-    // 3. Creamos el buffer
-    t_buffer* buffer = buffer_create(size_base + size_segmentos);
 
-    // 4. Agregamos los datos fijos
+// SERIALIZACIÓN DEL PCB
+
+
+t_buffer* pcb_serializar(t_pcb* pcb) {
+    // 1. Calculamos el tamaño exacto
+    uint32_t size = sizeof(uint32_t) * 2 + sizeof(t_estado) + sizeof(uint32_t) * 4;
+    
+    // 2. Creamos el buffer con nuestra función
+    t_buffer* buffer = buffer_create(size);
+
+    // 3. Agregamos los datos limpiamente
     buffer_add_uint32(buffer, pcb->pid);
     buffer_add_uint32(buffer, pcb->program_counter);
-    buffer_add(buffer, &(pcb->estado_actual), sizeof(t_estado));
-    buffer_add(buffer, &(pcb->registros_cpu.AX), sizeof(uint8_t));
-    buffer_add(buffer, &(pcb->registros_cpu.BX), sizeof(uint8_t));
-    buffer_add(buffer, &(pcb->registros_cpu.CX), sizeof(uint8_t));
-    buffer_add(buffer, &(pcb->registros_cpu.DX), sizeof(uint8_t));
-    buffer_add_uint32(buffer, pcb->registros_cpu.EAX);
-    buffer_add_uint32(buffer, pcb->registros_cpu.EBX);
-    buffer_add_uint32(buffer, pcb->registros_cpu.ECX);
-    buffer_add_uint32(buffer, pcb->registros_cpu.EDX);
-    buffer_add_uint32(buffer, pcb->registros_cpu.SI);
-    buffer_add_uint32(buffer, pcb->registros_cpu.DI);
-
-    // 5. Agregamos la tabla de segmentos
-    buffer_add_uint32(buffer, cant_segmentos);
-    for (uint32_t i = 0; i < cant_segmentos; i++) {
-        t_segmento* seg = list_get(pcb->tabla_segmentos, i);
-        buffer_add(buffer, &(seg->id_segmento), sizeof(int));
-        buffer_add_uint32(buffer, seg->base_fisica);
-        buffer_add_uint32(buffer, seg->tamanio);
-    }
+    buffer_add(buffer, &(pcb->estado_actual), sizeof(t_estado)); // estado es un enum, usamos el genérico
+    buffer_add_uint32(buffer, pcb->registros_cpu.AX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.BX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.CX);
+    buffer_add_uint32(buffer, pcb->registros_cpu.DX);
 
     return buffer;
 }
 
 t_pcb* pcb_deserializar(t_buffer* buffer) {
     t_pcb* pcb = malloc(sizeof(t_pcb));
-    buffer->offset = 0; 
+    buffer->offset = 0; // Reiniciamos el offset para leer desde el principio
 
-    // 1. Extraemos los fijos
     pcb->pid = buffer_read_uint32(buffer);
     pcb->program_counter = buffer_read_uint32(buffer);
     buffer_read(buffer, &(pcb->estado_actual), sizeof(t_estado));
-    buffer_read(buffer, &(pcb->registros_cpu.AX), sizeof(uint8_t));
-    buffer_read(buffer, &(pcb->registros_cpu.BX), sizeof(uint8_t));
-    buffer_read(buffer, &(pcb->registros_cpu.CX), sizeof(uint8_t));
-    buffer_read(buffer, &(pcb->registros_cpu.DX), sizeof(uint8_t));
-    pcb->registros_cpu.EAX = buffer_read_uint32(buffer);
-    pcb->registros_cpu.EBX = buffer_read_uint32(buffer);
-    pcb->registros_cpu.ECX = buffer_read_uint32(buffer);
-    pcb->registros_cpu.EDX = buffer_read_uint32(buffer);
-    pcb->registros_cpu.SI = buffer_read_uint32(buffer);
-    pcb->registros_cpu.DI = buffer_read_uint32(buffer);
-
-    // 2. Extraemos la tabla de segmentos dinámica
-    uint32_t cant_segmentos = buffer_read_uint32(buffer);
-    pcb->tabla_segmentos = list_create(); // Instanciamos la lista vacía
-    
-    for (uint32_t i = 0; i < cant_segmentos; i++) {
-        t_segmento* seg = malloc(sizeof(t_segmento));
-        buffer_read(buffer, &(seg->id_segmento), sizeof(int));
-        seg->base_fisica = buffer_read_uint32(buffer);
-        seg->tamanio = buffer_read_uint32(buffer);
-        list_add(pcb->tabla_segmentos, seg);
-    }
+    pcb->registros_cpu.AX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.BX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.CX = buffer_read_uint32(buffer);
+    pcb->registros_cpu.DX = buffer_read_uint32(buffer);
 
     return pcb;
 }
 
+
+
 //  FUNCIONES DE ABSTRACCIÓN DE BUFFER (Caja de Herramientas)
+
+
 t_buffer* buffer_create(uint32_t size) {
     t_buffer* buffer = malloc(sizeof(t_buffer));
     buffer->size = size;

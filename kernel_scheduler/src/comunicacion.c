@@ -5,10 +5,6 @@
 #include <string.h>
 #include <unistd.h>
 #include "../../utils/src/utils/sockets.h"
-#include "../include/syscalls_cpu.h"
-#include "../../utils/src/utils/protocolo.h"
-#include "../include/syscalls_cpu.h"
-#include "../../utils/src/utils/estructuras.h"
 
 /*
  * Actúa como un enrutador inicial para cada cliente que se conecta.
@@ -37,7 +33,6 @@ void *router_de_clientes(void *arg) {
     return NULL;
 }
 
-
 void manejar_cpu_dispatch(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -51,56 +46,16 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     
     while(1) {
         int cod = recibir_operacion(args->socket_cliente);
-        log_info(args->logger, "DEBUG: Recibí código de operación: %d", cod); 
-
-
         if (cod == -1) {
             log_warning(args->logger, "%s desconectada", id_cpu);
             break; 
         }
         switch(cod) {
-          
-            case INIT_PROC:
-                atender_init_proc(args); //OK
-                break;
-            case EXIT:
-                atender_exit(args);//OK
-                break;
-
-            // --- SINCRONIZACIÓN (MUTEX) ---
-            case MUTEX_CREATE:
-                atender_mutex_create(args);//OK
-                break;
-            case MUTEX_LOCK:
-                atender_mutex_lock(args);//OK
-                break;
-            case MUTEX_UNLOCK:
-                atender_mutex_unlock(args);//ok
-                break;
-
-
-
-
-            // --- MEMORIA ---
-            case MEM_ALLOC:
-                atender_mem_alloc(args);//ok
-                break;
-            case MEM_FREE:
-                atender_mem_free(args);//ok
-                break;
-
-            // --- ENTRADA / SALIDA ---
-            case IO_SYSCALL:   
-                atender_io_syscall(args);
-                break;
-
-            // --- CONTROL DE PLANIFICACIÓN ---
-            case PCB_DISPATCH: 
-               logica_proceso_devuelto(args); 
-               break;
-            default:
-                log_error(args->logger, "Código de operación desconocido desde CPU: %d", cod);
-                break;
+            case IO_SYSCALL:   logica_io_syscall(args);   break;
+            case PCB_DISPATCH: logica_proceso_devuelto(args); break;
+            case MUTEX_CREATE: logica_mutex_create(args); break;
+            case MUTEX_LOCK:   logica_mutex_lock(args);   break;
+            case MUTEX_UNLOCK: logica_mutex_unlock(args); break;
         }
     }
     
@@ -110,9 +65,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     free(args);
 }
 
-
-
-//AHORA TENGO QUE REPENSAR LA FUNCION DE ABAJOOOOO
 void manejar_cpu_interrupt(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -186,7 +138,7 @@ void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informa
     nueva_io->socket = socket;
     nueva_io->cola_bloqueados = list_create(); 
     pthread_mutex_init(&(nueva_io->m_cola), NULL);
-    // pthread_mutex_init(&(nueva_io->m_uso_interfaz), NULL); // Cerrojo de uso
+    pthread_mutex_init(&(nueva_io->m_uso_interfaz), NULL); // Cerrojo de uso
 
     pthread_mutex_lock(&(contexto_global->m_diccionario_io)); 
     dictionary_put(contexto_global->diccionario_io, nombre, nueva_io);
@@ -214,33 +166,100 @@ void manejar_io(t_args_cliente* args) {
     free(args);
 }
 
-void liberar_mutexes_proceso(uint32_t pid) {
-    pthread_mutex_lock(&(contexto_global->m_mutexes));
+void* handle_io_sleep(void* args) {
+    t_io_sleep_args* sleep_args = (t_io_sleep_args*)args;
+
+    pthread_mutex_lock(&(sleep_args->io->m_uso_interfaz));
+
+    enviar_codigo_operacion(sleep_args->io->socket, IO_SYSCALL);
+    send(sleep_args->io->socket, &(sleep_args->pcb->pid), sizeof(uint32_t), 0);
+    send(sleep_args->io->socket, &(sleep_args->sleep_time_ms), sizeof(uint32_t), 0);
+
+    if (recibir_operacion(sleep_args->io->socket) == IO_FIN_OK) {
+        uint32_t pid_terminado;
+        recv(sleep_args->io->socket, &pid_terminado, sizeof(uint32_t), MSG_WAITALL);
+
+        log_info(logger_global, "## (%d) finalizó espera (SLEEP) y pasa a READY", sleep_args->pcb->pid);
+
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        sleep_args->pcb->estado_actual = READY;
+        list_add(contexto_global->cola_ready, sleep_args->pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        sem_post(&(contexto_global->sem_procesos_ready));
+    }
+
+    pthread_mutex_unlock(&(sleep_args->io->m_uso_interfaz));
+    free(sleep_args);
+    return NULL;
+}
+
+void logica_io_syscall(t_args_cliente* args) {
+    t_log* logger_global = args->logger;
+    int socket_cpu = args->socket_cliente;
+    t_informacion_planificador* ctx = contexto_global;
+
+    char* interface_name = recv_string(socket_cpu);
     
-    t_list* lista_mutexes = dictionary_elements(contexto_global->diccionario_mutexes);
-    
-    for(int i = 0; i < list_size(lista_mutexes); i++) {
-        t_mutex_simulado* m = list_get(lista_mutexes, i);
-        if(m->pid_duenio == pid) {
-            // Liberamos el mutex (similar a la lógica de UNLOCK)
-            if(!queue_is_empty(m->cola_bloqueados)) {
-                t_pcb* pcb_despierto = queue_pop(m->cola_bloqueados);
-                m->pid_duenio = pcb_despierto->pid;
-                
-                // Poner el despertado en READY
-                pthread_mutex_lock(&(contexto_global->m_cola_ready));
-                pcb_despierto->estado_actual = READY;
-                list_add(contexto_global->cola_ready, pcb_despierto);
-                pthread_mutex_unlock(&(contexto_global->m_cola_ready));
-                sem_post(&(contexto_global->sem_procesos_ready));
-            } else {
-                m->valor = 1;
-                m->pid_duenio = -1;
-            }
+    pthread_mutex_lock(&(ctx->m_diccionario_io));
+    t_io_informacion* io = dictionary_get(ctx->diccionario_io, interface_name);
+    pthread_mutex_unlock(&(ctx->m_diccionario_io));
+
+    if (io == NULL) {
+        log_error(logger_global, "Syscall fallida: Interfaz %s no conectada", interface_name);
+        free(interface_name);
+        return;
+    }
+
+    if (strcmp(interface_name, "SLEEP") == 0) {
+        uint32_t time = recv_uint32(socket_cpu);
+        
+        recibir_operacion(socket_cpu); 
+        t_pcb* pcb = recibir_pcb(socket_cpu);
+        pcb->estado_actual = BLOCK;
+
+        t_io_sleep_args* args_sleep = malloc(sizeof(t_io_sleep_args));
+        args_sleep->pcb = pcb;
+        args_sleep->sleep_time_ms = time;
+        args_sleep->io = io; 
+
+        pthread_t thread;
+        pthread_create(&thread, NULL, handle_io_sleep, (void*)args_sleep);
+        pthread_detach(thread);
+    } 
+    else if (strcmp(interface_name, "STDIN") == 0 || strcmp(interface_name, "STDOUT") == 0) {
+        uint32_t addr = recv_uint32(socket_cpu);
+        uint32_t size = recv_uint32(socket_cpu);
+
+        recibir_operacion(socket_cpu); 
+        t_pcb* pcb = recibir_pcb(socket_cpu);
+        pcb->estado_actual = BLOCK;
+
+        t_io_std_args* args_std = malloc(sizeof(t_io_std_args));
+        args_std->pcb = pcb;
+        args_std->size = size;
+        args_std->memory_accesses = translate_logical_to_list(pcb, addr, size);
+        args_std->io = io; 
+
+        pthread_t thread;
+        void* (*handler)(void*) = (strcmp(interface_name, "STDIN") == 0) ? handle_io_stdin : handle_io_stdout;
+        pthread_create(&thread, NULL, handler, (void*)args_std);
+        pthread_detach(thread);
+    }
+
+    free(interface_name);
+
+    pthread_mutex_lock(&(ctx->m_cpus));
+    for(int i = 0; i < list_size(ctx->cpus_conectadas); i++) {
+        t_cpu_informacion* cpu = list_get(ctx->cpus_conectadas, i);
+        if(cpu->socket_dispatch == socket_cpu) {
+            cpu->esta_libre = true; 
+            cpu->pid_ejecutando = -1;
+            break;
         }
     }
-    list_destroy(lista_mutexes);
-    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+    pthread_mutex_unlock(&(ctx->m_cpus));
+
+    sem_post(&(ctx->sem_cpu_libre)); 
 }
 
 void logica_proceso_devuelto(t_args_cliente* args) {
@@ -250,17 +269,6 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     switch(pcb_recibido->estado_actual) {
         case EXIT:
             log_info(args->logger, "Finaliza el proceso %d - Motivo: SUCCESS", pcb_recibido->pid);
-            
-            // --- NUEVO: Avisar a la Memoria para que limpie ---
-            enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
-            send(contexto_global->socket_km_operaciones, &(pcb_recibido->pid), sizeof(uint32_t), 0);
-            recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
-            
-            // --- NUEVO: Liberar Mutexes (si el proceso tenía alguno tomado) ---
-            // IMPORTANTE: Esto evita que otros procesos queden bloqueados forever.
-            liberar_mutexes_proceso(pcb_recibido->pid); 
-
-            // Mover el PCB a la cola de EXIT
             pthread_mutex_lock(&(contexto_global->m_cola_exit));
             queue_push(contexto_global->cola_exit, pcb_recibido);
             pthread_mutex_unlock(&(contexto_global->m_cola_exit));
