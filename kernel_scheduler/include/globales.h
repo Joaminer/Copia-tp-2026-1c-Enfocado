@@ -22,8 +22,11 @@ typedef struct {
     int quantum;
     char *algoritmo;              
     char *path_inicial;           
-    int suspension_timeout;       
-    int socket_kernel_memory;     
+    int suspension_timeout;       // <--- SE QUEDA (estaba duplicado abajo)
+    int socket_km_operaciones; 
+
+    t_queue* cola_pedidos; 
+    pthread_mutex_t m_pedidos;
 
     t_list* cpus_conectadas; 
     pthread_mutex_t m_cpus;
@@ -37,7 +40,7 @@ typedef struct {
     t_queue* cola_new;
     t_list* cola_ready;          
     t_queue* cola_exit;
-    t_list* lista_susp_ready;    
+    t_list* lista_susp_ready;    // <--- SE QUEDA (estaba duplicado abajo)
 
     pthread_mutex_t m_cola_new;
     pthread_mutex_t m_cola_ready;
@@ -53,26 +56,51 @@ typedef struct {
     sem_t sem_evento_en_buzon;    
     sem_t sem_memoria_disponible; 
 
+    int socket_km_alertas;     // Solo para BSOD
     int tam_pagina;
+
+    uint32_t proximo_pid;
+    pthread_mutex_t m_pid;
+    bool preemption_enabled;
+
+    // --- LO QUE AGREGASTE PARA MEDIANO PLAZO (SIN DUPLICADOS) ---
+    pthread_mutex_t m_susp_ready;   
+    sem_t sem_recursos_liberados;  
 } t_informacion_planificador;
 
+
 typedef struct {
-    char* identificador;   
-    int socket_dispatch;   
-    int socket_interrupt;  
-    bool esta_libre;       
-    uint32_t pid_ejecutando; 
+    char* identificador;
+    int socket_dispatch;
+    int socket_interrupt;
+    bool esta_libre;
+    uint32_t pid_ejecutando;
+    uint32_t prioridad_ejecutando; 
 } t_cpu_informacion;
 
+
 typedef struct {
-    char* nombre;
+    char* nombre;      // "SLEEP", "STDIN", "STDOUT"
     int socket;
-    char* tipo;
-    t_list* cola_bloqueados;  
-    pthread_mutex_t m_cola;   
-    pthread_mutex_t m_uso_interfaz; // <--- NUEVO: Cerrojo para hacer fila
+    char* tipo;        // SLEEP, STDIN, STDOUT
+    t_list* cola_bloqueados;    // Lista de PCBs esperando esta interfaz
+    pthread_mutex_t m_cola;     // Mutex para proteger la lista
+    uint32_t pid_usando;        // PID que tiene el recurso ahora (0 si está libre)
 } t_io_informacion;
 
+
+typedef struct {
+    t_pcb* pcb;                 // El proceso que está esperando
+    uint32_t p1;                // Parámetro 1: Puede ser Tiempo (ms) o Dirección Lógica
+    uint32_t p2;                // Parámetro 2: Puede ser el Tamaño (bytes)
+    t_list* direcciones_fisicas; // (Opcional) Lista de t_acceso_memoria ya traducidos
+} t_io_generico_args;
+
+
+typedef struct {
+    t_io_informacion* io;       // Para saber con qué socket hablar
+    t_io_generico_args* task;    // Los datos del proceso
+} t_io_thread_args;
 typedef struct {
     t_log *logger;
     t_config *config;

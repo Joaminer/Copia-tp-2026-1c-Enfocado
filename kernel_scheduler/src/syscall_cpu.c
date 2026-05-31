@@ -1,0 +1,608 @@
+#include "../include/syscalls_cpu.h"
+#include "../../utils/src/utils/protocolo.h"
+#include <string.h>
+
+
+#include "../include/limpieza.h"         
+#include "../include/planificadores.h"  
+#include "../include/memoria.h"        
+
+void* hilo_io_sleep(void* args);
+void* hilo_io_stdin(void* args);
+void* hilo_io_stdout(void* args);
+
+void marcar_cpu_libre(int socket_dispatch) {
+    pthread_mutex_lock(&(contexto_global->m_cpus));
+    for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+        t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
+        if(cpu->socket_dispatch == socket_dispatch) {
+            cpu->esta_libre = true; 
+            cpu->pid_ejecutando = -1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&(contexto_global->m_cpus));
+}
+
+void atender_init_proc(t_args_cliente* args) {
+    // 1. Recibir los parámetros 
+    char* path_nuevo = recv_string(args->socket_cliente);
+    uint32_t prioridad_nueva = recv_uint32(args->socket_cliente);
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    // 2. Recibir el PCB del solicitante (Desalojo)
+    t_pcb* pcb_solicitante = recibir_pcb(args->socket_cliente);
+
+    log_info(args->logger, "## PID: %d - Syscall: INIT_PROC - Creando: %s (Prio: %u)", 
+             pcb_solicitante->pid, path_nuevo, prioridad_nueva);
+
+    // 3. Crear el "Pedido" 
+    t_pedido* pedido = malloc(sizeof(t_pedido));
+    pedido->path = strdup(path_nuevo);
+    pedido->prioridad = prioridad_nueva;
+
+    // 4. Meter en cola y avisar al Largo Plazo (Igual)
+    pthread_mutex_lock(&(contexto_global->m_pedidos));
+    queue_push(contexto_global->cola_pedidos, pedido);
+    pthread_mutex_unlock(&(contexto_global->m_pedidos));
+
+    sem_post(&(contexto_global->sem_procesos_new));
+
+    // 5. CORRECCIÓN: El proceso solicitante vuelve a READY
+    // No se lo mandamos a la CPU nosotros, dejamos que el Corto Plazo lo haga.
+    pthread_mutex_lock(&(contexto_global->m_cola_ready));
+    pcb_solicitante->estado_actual = READY;
+    list_add(contexto_global->cola_ready, pcb_solicitante);
+    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+    marcar_cpu_libre(args->socket_cliente);
+
+    // 6. AVISAR A LOS PLANIFICADORES
+    sem_post(&(contexto_global->sem_procesos_ready)); // Hay alguien listo (el padre)
+    sem_post(&(contexto_global->sem_cpu_libre));      // La CPU quedó libre
+
+    // Limpieza
+    free(path_nuevo);
+    // IMPORTANTE: NO llamar a destruir_pcb(pcb_solicitante) acá 
+    // porque el proceso sigue vivo en la cola de READY.
+}
+//-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+void atender_exit(t_args_cliente* args) {
+    // 1. Recibimos el PCB que mandó la CPU 
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+    if (pcb == NULL) return;
+
+    // 2. Cambio de estado oficial
+    pcb->estado_actual = EXIT;
+
+    // 3. LOG OBLIGATORIO 
+    log_info(args->logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
+
+    // 4. Avisar a Kernel Memory que el proceso ya no existe
+    enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
+    send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+    
+    // Esperamos que la memoria nos confirme que ya limpió todo
+    recibir_operacion(contexto_global->socket_km_operaciones); 
+
+    // 5. Mover el PCB a la cola de EXIT global
+    pthread_mutex_lock(&(contexto_global->m_cola_exit));
+    queue_push(contexto_global->cola_exit, pcb);
+    pthread_mutex_unlock(&(contexto_global->m_cola_exit));
+    marcar_cpu_libre(args->socket_cliente);
+    // 6. LIBERAR LA CPU
+    sem_post(&(contexto_global->sem_cpu_libre));
+}
+
+
+
+
+
+// --- SINCRONIZACIÓN (MUTEX) ---
+
+void atender_mutex_create(t_args_cliente* args) {
+    // 1. Recibimos el nombre
+    char* nombre_mutex = recv_string(args->socket_cliente);
+    
+    // 2. DRENAMOS EL OPCODE 'PCB_DISPATCH' QUE ENVÍA LA CPU AL SALIR DEL CICLO
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    
+    // 3. Ahora sí, el socket está limpio para recibir el PCB
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    if (pcb == NULL) {
+        log_error(args->logger, "Error al recibir PCB en MUTEX_CREATE");
+        free(nombre_mutex);
+        return;
+    }
+
+    log_info(args->logger, "## PID: %d - Solicitó crear Mutex: %s", pcb->pid, nombre_mutex);
+
+    // 4. Gestión del Diccionario
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+
+    if (dictionary_has_key(contexto_global->diccionario_mutexes, nombre_mutex)) {
+        log_warning(args->logger, "El mutex %s ya existía.", nombre_mutex);
+    } else {
+        t_mutex_simulado* nuevo_mutex = malloc(sizeof(t_mutex_simulado));
+        nuevo_mutex->nombre = strdup(nombre_mutex);
+        nuevo_mutex->valor = 1;
+        nuevo_mutex->pid_duenio = -1;
+        nuevo_mutex->cola_bloqueados = queue_create();
+        dictionary_put(contexto_global->diccionario_mutexes, nombre_mutex, nuevo_mutex);
+        
+        log_info(args->logger, "Mutex %s registrado en el sistema.", nombre_mutex);
+    }
+
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    // 5. Ponemos el proceso en READY
+    pthread_mutex_lock(&(contexto_global->m_cola_ready));
+    pcb->estado_actual = READY;
+    list_add(contexto_global->cola_ready, pcb);
+    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    
+    marcar_cpu_libre(args->socket_cliente);
+
+    // 6. AVISAMOS A LOS PLANIFICADORES
+    sem_post(&(contexto_global->sem_procesos_ready));
+    sem_post(&(contexto_global->sem_cpu_libre)); // Liberamos la CPU
+
+    free(nombre_mutex);
+}
+void atender_mutex_lock(t_args_cliente* args) {
+    // 1. Recibimos datos (Igual)
+    char* nombre_mutex = recv_string(args->socket_cliente);
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    log_info(args->logger, "## PID: %d - Solicitó MUTEX_LOCK: %s", pcb->pid, nombre_mutex);
+
+    // 2. Buscamos el Mutex (Igual)
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    // Caso de error: Mutex no existe -> Lo mandamos a READY para que no se trabe (o EXIT si preferís)
+    if (mutex == NULL) {
+        log_error(args->logger, "Error: El mutex %s no existe.", nombre_mutex);
+        
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        pcb->estado_actual = READY;
+        list_add(contexto_global->cola_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        
+        sem_post(&(contexto_global->sem_procesos_ready));
+        sem_post(&(contexto_global->sem_cpu_libre));
+        
+        free(nombre_mutex);
+        return; 
+    }
+
+    // 3. DECISIÓN DE ESTADO
+    
+    // --- CASO A: EL MUTEX ESTÁ LIBRE (Transición EXEC -> READY) ---
+    if (mutex->valor == 1) {
+        mutex->valor = 0;          
+        mutex->pid_duenio = pcb->pid; 
+        
+        log_info(args->logger, "Mutex %s asignado al PID %d", nombre_mutex, pcb->pid);
+
+        // CORRECCIÓN: No se lo mandamos a la CPU, lo mandamos a READY
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        pcb->estado_actual = READY;
+        list_add(contexto_global->cola_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+        // Avisamos que hay alguien nuevo en READY
+        sem_post(&(contexto_global->sem_procesos_ready));
+    } 
+    
+    // --- CASO B: EL MUTEX ESTÁ OCUPADO (Transición EXEC -> BLOCK) ---
+    else {
+        log_info(args->logger, "## (%d) - Bloqueado por: %s", pcb->pid, nombre_mutex);
+        
+        pcb->estado_actual = BLOCK;
+        // Lo metemos en la fila de espera de ese mutex específico
+        queue_push(mutex->cola_bloqueados, pcb);
+
+        // NO hacemos post de procesos_ready porque el proceso no está listo
+    }
+
+
+    marcar_cpu_libre(args->socket_cliente);
+    // --- 4. FINALIZACIÓN UNIVERSAL DE SYSCALL ---
+    // Siempre liberamos la CPU para que el Planificador de Corto Plazo trabaje
+    sem_post(&(contexto_global->sem_cpu_libre));
+
+    free(nombre_mutex);
+    // IMPORTANTE: NO llamar a destruir_pcb porque el PCB vive 
+    // o en la cola_ready o en la cola del mutex.
+}
+
+
+void atender_mutex_unlock(t_args_cliente* args) {
+    // 1. Recibimos datos (Igual)
+    char* nombre_mutex = recv_string(args->socket_cliente);
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    t_pcb* pcb_llamador = recibir_pcb(args->socket_cliente); // El dueño de la CPU sale (Desalojo)
+
+    log_info(args->logger, "## PID: %d - Solicitó MUTEX_UNLOCK: %s", pcb_llamador->pid, nombre_mutex);
+
+    // 2. Buscamos el Mutex (Igual)
+    pthread_mutex_lock(&(contexto_global->m_mutexes));
+    t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    // Seguridad: Si falla, el llamador vuelve a READY para no trabarse
+    if (mutex == NULL || mutex->pid_duenio != pcb_llamador->pid) {
+        log_error(args->logger, "Error: PID %d no es dueño de %s o no existe.", pcb_llamador->pid, nombre_mutex);
+        
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        pcb_llamador->estado_actual = READY;
+        list_add(contexto_global->cola_ready, pcb_llamador);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        
+        sem_post(&(contexto_global->sem_procesos_ready));
+        sem_post(&(contexto_global->sem_cpu_libre));
+        free(nombre_mutex);
+        return;
+    }
+
+    // 3. LOG OBLIGATORIO
+    log_info(args->logger, "## (%d) Libera el Mutex %s", pcb_llamador->pid, nombre_mutex);
+
+    // 4. ¿HAY PROCESOS ESPERANDO?
+    if (!queue_is_empty(mutex->cola_bloqueados)) {
+        t_pcb* pcb_despierto = queue_pop(mutex->cola_bloqueados);
+        mutex->pid_duenio = pcb_despierto->pid;
+        
+        log_info(args->logger, "Mutex %s asignado al PID %d (estaba bloqueado)", nombre_mutex, pcb_despierto->pid);
+
+        // --- PROCESO DESPIERTO VA A READY ---
+        pcb_despierto->estado_actual = READY;
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        list_add(contexto_global->cola_ready, pcb_despierto);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+        sem_post(&(contexto_global->sem_procesos_ready));
+        
+        // (Opcional) Si usás CMN, podés chequear si el que despertó desaloja al que va a entrar
+        // chequear_desalojo_por_prioridad(pcb_despierto); 
+    } 
+    else {
+        mutex->valor = 1;
+        mutex->pid_duenio = -1;
+        log_info(args->logger, "Mutex %s queda libre.", nombre_mutex);
+    }
+
+    // --- 5. EL LLAMADOR TAMBIÉN VUELVE A READY ---
+    // El proceso que hizo el unlock ya terminó su tarea, vuelve a la cola de listos.
+    pthread_mutex_lock(&(contexto_global->m_cola_ready));
+    pcb_llamador->estado_actual = READY;
+    list_add(contexto_global->cola_ready, pcb_llamador);
+    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+    marcar_cpu_libre(args->socket_cliente);
+
+    sem_post(&(contexto_global->sem_procesos_ready));
+
+    // --- 6. LIBERACIÓN UNIVERSAL DE CPU ---
+    // Avisamos que la CPU está vacía. El Planificador de Corto Plazo 
+    // elegirá entre pcb_llamador, pcb_despierto o cualquier otro en READY.
+    sem_post(&(contexto_global->sem_cpu_libre));
+
+    free(nombre_mutex);
+    // IMPORTANTE: No destruimos a pcb_llamador porque sigue vivo en READY.
+}
+
+
+//--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+void atender_mem_alloc(t_args_cliente* args) {
+    // 1. Recibimos los datos que mandó la CPU
+    uint32_t id_segmento = recv_uint32(args->socket_cliente);
+    uint32_t tamanio = recv_uint32(args->socket_cliente); 
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    // Recibimos el PCB para no perder el hilo de ejecución
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    log_info(args->logger, "## PID: %d - Syscall: MEM_ALLOC - ID: %d - Tamaño: %d", 
+             pcb->pid, id_segmento, tamanio);
+
+    // 2. Le pedimos a Memoria que cree el segmento
+    enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
+    send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+    send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(uint32_t), 0);
+    send(contexto_global->socket_km_operaciones, &tamanio, sizeof(uint32_t), 0);
+
+    // 3. ESPERAR RESPUESTA DE MEMORIA
+    op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+
+    if (respuesta == RESPUESTA_OK) {
+        log_info(args->logger, "Segmento %d creado exitosamente para PID %d", id_segmento, pcb->pid);
+        
+        // --- FIX: Mandar el proceso a READY y despertar al Planificador ---
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        pcb->estado_actual = READY;
+        list_add(contexto_global->cola_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+        marcar_cpu_libre(args->socket_cliente);
+
+        sem_post(&(contexto_global->sem_procesos_ready)); // Avisamos que hay alguien en READY
+        sem_post(&(contexto_global->sem_cpu_libre));      // Liberamos la CPU
+
+    } 
+    else if (respuesta == ERROR_OUT_OF_MEMORY) {
+        log_error(args->logger, "Out of Memory para PID %d. Finalizando proceso...", pcb->pid);
+        
+        // Finalizamos el proceso
+        pcb->estado_actual = EXIT;
+        pthread_mutex_lock(&(contexto_global->m_cola_exit));
+        queue_push(contexto_global->cola_exit, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_exit));
+
+        marcar_cpu_libre(args->socket_cliente);
+
+        sem_post(&(contexto_global->sem_cpu_libre)); // Liberamos la CPU
+        
+        // Si hay una función interna para limpiar en memoria, hay que llamar aca
+    }
+    
+}
+void atender_mem_free(t_args_cliente* args) {
+    // 1. Recibimos el ID del segmento que la CPU mandó
+    uint32_t id_segmento = recv_uint32(args->socket_cliente);
+    int opcode_desalojo = recibir_operacion(args->socket_cliente);
+    // 2. Recibimos el PCB del solicitante (Desalojo)
+    // Esto vacía el socket de la CPU y nos da el contexto actual del proceso
+    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+
+    log_info(args->logger, "## PID: %d - Syscall: MEM_FREE - ID Segmento: %d", pcb->pid, id_segmento);
+
+    // 3. Trámite con Kernel Memory
+    // Le pedimos a la memoria que elimine ese segmento para este PID
+    enviar_codigo_operacion(contexto_global->socket_km_operaciones, ELIMINACION_SEGMENTO);
+    send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+    send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(int), 0);
+
+    // 4. ESPERAR RESPUESTA DE MEMORIA
+    recibir_operacion(contexto_global->socket_km_operaciones); 
+
+    log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
+
+
+    pthread_mutex_lock(&(contexto_global->m_cola_ready));
+    pcb->estado_actual = READY;
+    list_add(contexto_global->cola_ready, pcb);
+    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    
+    marcar_cpu_libre(args->socket_cliente);
+    
+    sem_post(&(contexto_global->sem_procesos_ready)); // Hay un nuevo proceso en READY
+    sem_post(&(contexto_global->sem_cpu_libre));      // La CPU quedó vacía y disponible
+}
+
+//------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+void atender_io_syscall(t_args_cliente* args) {
+    int socket_cpu = args->socket_cliente;
+
+    char* nombre_interfaz = recv_string(socket_cpu);
+    
+    uint32_t param1 = 0, param2 = 0;
+    if (strcmp(nombre_interfaz, "SLEEP") == 0) {
+        param1 = recv_uint32(socket_cpu);
+    } else {
+        param1 = recv_uint32(socket_cpu);
+        param2 = recv_uint32(socket_cpu);
+    }
+    int opcode_desalojo = recibir_operacion(socket_cpu);
+    t_pcb* pcb = recibir_pcb(socket_cpu);
+    log_info(logger_global, "## (%d) Pasa del estado EXEC al estado BLOCK", pcb->pid);
+    pcb->estado_actual = BLOCK; // <--- USANDO TU NOMBRE: estado_actual
+
+    pthread_mutex_lock(&(contexto_global->m_diccionario_io));
+    t_io_informacion* io = dictionary_get(contexto_global->diccionario_io, nombre_interfaz);
+    pthread_mutex_unlock(&(contexto_global->m_diccionario_io));
+
+    if (io == NULL) {
+        log_error(logger_global, "Interfaz %s no encontrada", nombre_interfaz);
+        destruir_pcb(pcb);
+        free(nombre_interfaz);
+        return;
+    }
+
+    log_info(logger_global, "## (%d) - Bloqueado por interfaz: %s", pcb->pid, nombre_interfaz);
+
+    pthread_mutex_lock(&(io->m_cola));
+    t_io_generico_args* task = malloc(sizeof(t_io_generico_args));
+    task->pcb = pcb;
+    task->p1 = param1;
+    task->p2 = param2;
+    list_add(io->cola_bloqueados, task);
+
+    // --- LANZAMOS EL TIMER DE SUSPENSIÓN ---
+    pthread_t thread_timer;
+    pthread_create(&thread_timer, NULL, hilo_timer_suspension, (void*)task);
+    pthread_detach(thread_timer);
+
+    if (list_size(io->cola_bloqueados) == 1) {
+        lanzar_hilo_io(io, task);
+    }
+    pthread_mutex_unlock(&(io->m_cola));
+    marcar_cpu_libre(socket_cpu);
+    sem_post(&(contexto_global->sem_cpu_libre));
+    free(nombre_interfaz);
+}
+
+
+void lanzar_hilo_io(void* io_void, void* task_void) {
+    // 1. Casteamos a los tipos reales según tus estructuras
+    t_io_informacion* io = (t_io_informacion*) io_void;
+    t_io_generico_args* task = (t_io_generico_args*) task_void;
+
+    // 2. Preparamos los argumentos para el hilo
+    t_io_thread_args* thread_args = malloc(sizeof(t_io_thread_args));
+    thread_args->io = io;
+    thread_args->task = task;
+
+    pthread_t thread;
+    void* (*handler)(void*);
+
+    // 3. Seleccionamos el manejador según el nombre de la interfaz
+    if (strcmp(io->nombre, "SLEEP") == 0) handler = hilo_io_sleep;
+    else if (strcmp(io->nombre, "STDIN") == 0) handler = hilo_io_stdin;
+    else if (strcmp(io->nombre, "STDOUT") == 0) handler = hilo_io_stdout;
+    else {
+        free(thread_args);
+        return;
+    }
+
+    pthread_create(&thread, NULL, handler, (void*)thread_args);
+    pthread_detach(thread);
+}
+
+void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
+    t_io_informacion* io = (t_io_informacion*) io_void;
+    t_pcb* pcb = (t_pcb*) pcb_void;
+
+    pthread_mutex_lock(&(io->m_cola));
+    list_remove(io->cola_bloqueados, 0); 
+    if (!list_is_empty(io->cola_bloqueados)) {
+        t_io_generico_args* next_task = list_get(io->cola_bloqueados, 0);
+        lanzar_hilo_io(io, next_task);
+    }
+    pthread_mutex_unlock(&(io->m_cola));
+
+    if (pcb->estado_actual == BLOCK) {
+        log_info(logger_global, "## (%d) finalizó IO y pasa a READY", pcb->pid);
+        log_info(logger_global, "## (%d) Pasa del estado BLOCK al estado READY", pcb->pid);
+        pcb->estado_actual = READY;
+
+        pthread_mutex_lock(&(contexto_global->m_cola_ready));
+        list_add(contexto_global->cola_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+
+        sem_post(&(contexto_global->sem_procesos_ready));
+    } 
+    else if (pcb->estado_actual == SUSP_BLOCK) {
+        // --- USANDO TUS NOMBRES: buzon_procesos_finalizados_espera y m_buzon_eventos ---
+        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP_READY", pcb->pid); 
+        log_info(logger_global, "## (%d) Pasa del estado SUSP_BLOCK al estado SUSP_READY", pcb->pid);
+        pcb->estado_actual = SUSP_READY;
+
+        pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
+        queue_push(contexto_global->buzon_procesos_finalizados_espera, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_buzon_eventos));
+
+        sem_post(&(contexto_global->sem_evento_en_buzon));
+    }
+}
+
+void* hilo_io_sleep(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+    t_io_informacion* io = thread_data->io;
+    t_io_generico_args* task = thread_data->task;
+
+    // 1. Mandamos la orden al proceso externo de IO
+    enviar_codigo_operacion(io->socket, IO_SYSCALL);
+    send(io->socket, &(task->pcb->pid), sizeof(uint32_t), 0);
+    send(io->socket, &(task->p1), sizeof(uint32_t), 0); // ms
+
+    // 2. Esperamos que el módulo externo termine su usleep()
+    recibir_operacion(io->socket); // Espera el IO_FIN_OK
+
+    // 3. Finalizar y pasar al siguiente en la fila
+    finalizar_y_replanificar_io(io, task->pcb);
+    
+    free(task); free(thread_data);
+    return NULL;
+}
+
+void* hilo_io_stdin(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+    
+    // 1. Traducir Dir. Lógica a lista de Dir. Físicas (MMU)
+    t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
+    // --- PROTECCIÓN CONTRA SEGFAULT ---
+    if (accesos == NULL) {
+        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        free(thread_data->task); free(thread_data);
+        return NULL;
+    }
+    // 2. Pedir al módulo STDIN que lea del teclado
+    enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
+    send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
+    send(thread_data->io->socket, &(thread_data->task->p2), sizeof(uint32_t), 0); 
+
+    // 3. Vaciamos el OpCode 
+    int respuesta_io = recibir_operacion(thread_data->io->socket); 
+    
+    if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
+        char* texto_leido = recv_string(thread_data->io->socket);
+
+        // 4. Mandar ese texto a KERNEL MEMORY
+        send_memory_write_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, texto_leido, thread_data->task->p2);
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+
+        // 5. Finalizar
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        
+        list_destroy_and_destroy_elements(accesos, free);
+        free(texto_leido);
+    } else {
+        log_error(logger_global, "Error STDIN: Llegó OpCode %d inesperado", respuesta_io);
+        list_destroy_and_destroy_elements(accesos, free);
+    }
+    return NULL;
+}
+
+void* hilo_io_stdout(void* args) {
+    t_io_thread_args* thread_data = (t_io_thread_args*) args;
+
+    // 1. Traducir (MMU)
+    t_list* accesos = translate_logical_to_list(thread_data->task->pcb, thread_data->task->p1, thread_data->task->p2);
+    if (accesos == NULL) {
+        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
+        finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+        free(thread_data->task); free(thread_data);
+        return NULL;
+    }
+    // 2. Pedir a KERNEL MEMORY los datos que hay en esas direcciones
+    send_memory_read_request(contexto_global->socket_km_operaciones, thread_data->task->pcb->pid, accesos, thread_data->task->p2);
+    void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, thread_data->task->p2);
+
+    // 3. Mandar esos datos al módulo STDOUT para que los imprima
+    enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
+    send(thread_data->io->socket, &(thread_data->task->pcb->pid), sizeof(uint32_t), 0);
+    send_message(thread_data->io->socket, (char*)datos_leidos);
+    recibir_operacion(thread_data->io->socket); // Esperar OK de la pantalla
+
+    // 4. Finalizar
+    finalizar_y_replanificar_io(thread_data->io, thread_data->task->pcb);
+
+    list_destroy_and_destroy_elements(accesos, free);
+    free(datos_leidos);
+    return NULL;
+}
+
+void* hilo_timer_suspension(void* arg) {
+    t_io_generico_args* task = (t_io_generico_args*) arg;
+    t_pcb* pcb = task->pcb;
+
+    usleep(contexto_global->suspension_timeout * 1000);
+
+    if (pcb->estado_actual == BLOCK) {
+        log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
+        pcb->estado_actual = SUSP_BLOCK;
+
+        // Avisamos a memoria para que libere espacio (CP3)
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO); 
+        send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+    }
+    return NULL;
+}
+//no entiendo esto ultimo

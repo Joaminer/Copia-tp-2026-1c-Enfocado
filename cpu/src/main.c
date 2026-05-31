@@ -8,6 +8,7 @@
 
 t_log* logger = NULL;
 t_config* config = NULL;
+uint32_t variable_global_tam_max_segmento = 0;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
@@ -44,8 +45,9 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo al conectar Dispatch con Scheduler");
         return EXIT_FAILURE;
     }
-    usleep(10000);
-    // --- 2. CONEXIÓN AL KERNEL SCHEDULER (INTERRUPT) ---
+    
+    usleep(10000); // Pequeña pausa para asegurar sincronización en el Scheduler
+    
     int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_interrupt != -1) {
         log_info(logger, "Conectado al Scheduler (Puerto Interrupt)");
@@ -56,11 +58,15 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     
-    // --- 3. CONEXIÓN AL KERNEL MEMORY ---
     int conexion_memoria = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_memoria != -1) {
         log_info(logger, "Conectado exitosamente al Kernel Memory");
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
+        
+        // Esperamos que la memoria nos mande el tamaño maximo de segmento
+        recv(conexion_memoria, &variable_global_tam_max_segmento, sizeof(uint32_t), MSG_WAITALL);
+        log_info(logger, "Tamaño maximo de segmento recibido: %u", variable_global_tam_max_segmento);
+        
     } else {
         log_error(logger, "Fallo al conectar con Kernel Memory...");
         return EXIT_FAILURE;

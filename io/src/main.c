@@ -86,11 +86,8 @@ void process_stdin() {
     }
     input_buffer[size_to_read] = '\0';
 
-    
-   
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
     
-   
     uint32_t length = strlen(input_buffer) + 1; // +1 para el \0
     send(kernel_socket, &length, sizeof(uint32_t), 0);
     send(kernel_socket, input_buffer, length, 0);
@@ -102,7 +99,6 @@ void process_stdin() {
 void process_stdout() {
     uint32_t pid = recv_uint32(kernel_socket);
     
-    
     recibir_operacion(kernel_socket); 
 
     char* content = recv_string(kernel_socket);
@@ -111,7 +107,6 @@ void process_stdout() {
     log_info(logger, "## PID: %u %s", pid, content);
     log_info(logger, "## PID: %u Fin de IO", pid);
 
-   
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
     
     free(content);

@@ -6,11 +6,13 @@
 typedef enum
 {
     MENSAJE,
-    HANDSHAKE_KERNEL_MEMORIA,
+    //HANDSHAKE_KERNEL_MEMORIA,
     HANDSHAKE_CPU_MEMORIA,
     HANDSHAKE_IO_KERNEL,
     HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
+    HANDSHAKE_KM_OPERACIONES, //para pedir memoria 
+    HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
     //Dsp hay que agregarle mas para el resto de checkpoints
 
      //Operaciones de Kernel Memory (Checkpoint 2) ---
@@ -41,13 +43,28 @@ typedef enum
     IO_SYSCALL,
     IO_FIN_OK,
 
+    // --- SINCRONIZACIÓN (MUTEX) ---
+    MUTEX_CREATE, // ¡FALTABA!
     MUTEX_LOCK,
-    MUTEX_CREATE,
-    MUTEX_UNLOCK,
+    MUTEX_UNLOCK, // ¡FALTABA!
     PEDIDO_TAM_PAGINA,
-
+// --- NUEVAS SYSCALLS DE MEMORIA ---
+    MEM_ALLOC, // ¡FALTABA!
+    MEM_FREE,  // ¡FALTABA!
+    
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
-    RESPUESTA_MARCO    // La memoria le contesta al Scheduler
+    RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
+
+
+
+    MEMORIA_CORRUPTA,
+
+
+    // --- NUEVOS CÓDIGOS PARA EL CHECKPOINT 3 ---
+    CREACION_SEGMENTO,
+    ELIMINACION_SEGMENTO,
+    FINALIZAR_PROCESO,
+    ERROR_OUT_OF_MEMORY
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -65,13 +82,16 @@ typedef enum
 // 2. Definimos los registros de la CPU
 typedef struct
 {
-    uint32_t AX;
-    uint32_t BX;
-    uint32_t CX;
-    uint32_t DX;
-
-    //tabla segmentos
-    //pc
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
 } t_registros;
 
 // 3.bloque de control (PCB)
@@ -80,6 +100,8 @@ typedef struct {
     uint32_t program_counter;
     t_estado estado_actual;
     t_registros registros_cpu;
+
+    t_list* tabla_segmentos; // MMU
     
     // --- AGREGADOS PARA EL SCHEDULER ---
     uint32_t prioridad; 
@@ -88,6 +110,7 @@ typedef struct {
     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
     int socket_cpu;            // (No se manda a la CPU, solo se usa local)
 } t_pcb;
+
 typedef struct
 {
     uint32_t size;   // Tamaño del payload
@@ -119,4 +142,6 @@ typedef struct {
     t_registros registros_cpu; // Para guardar AX,BX,etc
     t_list* tabla_segmentos;   // Su propia tabla de segmentos
 } t_contexto_ejecucion;
+
+void* hilo_escucha_alertas_memoria(void* arg);//OJOOOOOO
 #endif
