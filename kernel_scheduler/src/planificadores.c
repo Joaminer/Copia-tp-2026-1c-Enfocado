@@ -462,3 +462,4 @@ void *planificador_corto_plazo(void *arg) {
         }
     }
 }
+

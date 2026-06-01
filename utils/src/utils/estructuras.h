@@ -15,12 +15,14 @@ typedef enum
     HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
     //Dsp hay que agregarle mas para el resto de checkpoints
 
-     //Operaciones de Kernel Memory (Checkpoint 2) ---
+     //Operaciones de Kernel Memory y CPU
     PEDIDO_INSTRUCCION,   
     CREAR_PROCESO,        
     PEDIDO_ESPACIO_LIBRE, 
-    LECTURA_MEMORIA,      
-    ESCRITURA_MEMORIA,    
+    LECTURA_MEMORIA,    //CPU - MOV_OUT
+    ESCRITURA_MEMORIA,  //CPU - MOV_IN
+    LECTURA_IO,         //KS - STDOUT
+    ESCRITURA_IO,       //KS - STDIN
 
     // -- Generales
     RESPUESTA_OK,

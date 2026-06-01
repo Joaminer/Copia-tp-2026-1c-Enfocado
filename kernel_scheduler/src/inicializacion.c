@@ -96,10 +96,31 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     recv(info->socket_km_operaciones, &(info->tam_pagina), sizeof(int), MSG_WAITALL);
 
     // 3. ESTRUCTURAS DE PLANIFICACIÓN
+    // 1. Obtenemos el array de strings del config (ej: ["FIFO", "RR", "RR"])
+    char** algoritmos_colas = config_get_array_value(ctx->config, "QUEUES_ALGORITHMS");
+    
+    // 2. Contamos cuántas colas configuró el usuario
+    int cant = 0;
+    while(algoritmos_colas[cant] != NULL) {
+        cant++;
+    }
+    
+    info->cantidad_prioridades = cant;
+    info->algoritmos_por_cola = algoritmos_colas; // Guardamos para saber qué algoritmo usa cada cola
+    
+    // Leemos si hay desalojo
+    char* preempt = config_get_string_value(ctx->config, "QUEUE_PREEMPTION");
+    info->preemption_enabled = (strcmp(preempt, "TRUE") == 0);
+
+    // 3. Creamos el array de punteros y luego inicializamos cada lista
+    info->colas_ready = malloc(sizeof(t_list*) * cant);
+    for(int i = 0; i < cant; i++) {
+        info->colas_ready[i] = list_create();
+    }
+    
     info->cola_pedidos = queue_create();
     pthread_mutex_init(&(info->m_pedidos), NULL);
     
-    info->cola_ready = list_create();
     info->cola_exit = queue_create();
     pthread_mutex_init(&(info->m_cola_ready), NULL);
     pthread_mutex_init(&(info->m_cola_exit), NULL);
@@ -108,9 +129,9 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     pthread_mutex_init(&(info->m_mutexes), NULL);
     // --- NUEVO: Estructuras de Mediano Plazo ---
     info->lista_susp_ready = list_create();
-    pthread_mutex_init(&(info->m_susp_ready), NULL); // <--- AGREGADO
+    pthread_mutex_init(&(info->m_susp_ready), NULL); 
 
-    info->buzon_procesos_finalizados_espera = queue_create(); // <--- AGREGADO
+    info->buzon_procesos_finalizados_espera = queue_create(); 
     pthread_mutex_init(&(info->m_buzon_eventos), NULL);
 
     // Para el PID autoincremental seguro
@@ -130,7 +151,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     
     // Semáforos para el Mediano Plazo
     sem_init(&(info->sem_evento_en_buzon), 0, 0);
-    sem_init(&(info->sem_recursos_liberados), 0, 0); // <--- AGREGADO
+    sem_init(&(info->sem_recursos_liberados), 0, 0); 
 
     contexto_global = info;
     return info;

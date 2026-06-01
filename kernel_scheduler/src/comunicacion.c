@@ -1,5 +1,4 @@
 #include "../include/comunicacion.h"
-#include "../include/memoria.h" 
 #include "../include/limpieza.h" 
 #include <stdlib.h>
 #include <string.h>
