@@ -47,10 +47,8 @@ void atender_init_proc(t_args_cliente* args) {
 
     // 5. CORRECCIÓN: El proceso solicitante vuelve a READY
     // No se lo mandamos a la CPU nosotros, dejamos que el Corto Plazo lo haga.
-    pthread_mutex_lock(&(contexto_global->m_cola_ready));
-    pcb_solicitante->estado_actual = READY;
-    list_add(contexto_global->cola_ready, pcb_solicitante);
-    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    agregar_proceso_a_ready(contexto_global, pcb_solicitante);
+
 
     marcar_cpu_libre(args->socket_cliente);
 
@@ -134,10 +132,7 @@ void atender_mutex_create(t_args_cliente* args) {
     pthread_mutex_unlock(&(contexto_global->m_mutexes));
 
     // 5. Ponemos el proceso en READY
-    pthread_mutex_lock(&(contexto_global->m_cola_ready));
-    pcb->estado_actual = READY;
-    list_add(contexto_global->cola_ready, pcb);
-    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    agregar_proceso_a_ready(contexto_global, pcb);
     
     marcar_cpu_libre(args->socket_cliente);
 
@@ -164,10 +159,7 @@ void atender_mutex_lock(t_args_cliente* args) {
     if (mutex == NULL) {
         log_error(args->logger, "Error: El mutex %s no existe.", nombre_mutex);
         
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        pcb->estado_actual = READY;
-        list_add(contexto_global->cola_ready, pcb);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+       agregar_proceso_a_ready(contexto_global, pcb);
         
         sem_post(&(contexto_global->sem_procesos_ready));
         sem_post(&(contexto_global->sem_cpu_libre));
@@ -186,10 +178,7 @@ void atender_mutex_lock(t_args_cliente* args) {
         log_info(args->logger, "Mutex %s asignado al PID %d", nombre_mutex, pcb->pid);
 
         // CORRECCIÓN: No se lo mandamos a la CPU, lo mandamos a READY
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        pcb->estado_actual = READY;
-        list_add(contexto_global->cola_ready, pcb);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        agregar_proceso_a_ready(contexto_global, pcb);
 
         // Avisamos que hay alguien nuevo en READY
         sem_post(&(contexto_global->sem_procesos_ready));
@@ -235,10 +224,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
     if (mutex == NULL || mutex->pid_duenio != pcb_llamador->pid) {
         log_error(args->logger, "Error: PID %d no es dueño de %s o no existe.", pcb_llamador->pid, nombre_mutex);
         
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        pcb_llamador->estado_actual = READY;
-        list_add(contexto_global->cola_ready, pcb_llamador);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+       agregar_proceso_a_ready(contexto_global, pcb_llamador);
         
         sem_post(&(contexto_global->sem_procesos_ready));
         sem_post(&(contexto_global->sem_cpu_libre));
@@ -257,10 +243,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
         log_info(args->logger, "Mutex %s asignado al PID %d (estaba bloqueado)", nombre_mutex, pcb_despierto->pid);
 
         // --- PROCESO DESPIERTO VA A READY ---
-        pcb_despierto->estado_actual = READY;
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        list_add(contexto_global->cola_ready, pcb_despierto);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        agregar_proceso_a_ready(contexto_global, pcb_despierto);
 
         sem_post(&(contexto_global->sem_procesos_ready));
         
@@ -275,10 +258,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
     // --- 5. EL LLAMADOR TAMBIÉN VUELVE A READY ---
     // El proceso que hizo el unlock ya terminó su tarea, vuelve a la cola de listos.
-    pthread_mutex_lock(&(contexto_global->m_cola_ready));
-    pcb_llamador->estado_actual = READY;
-    list_add(contexto_global->cola_ready, pcb_llamador);
-    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+    agregar_proceso_a_ready(contexto_global, pcb_llamador);
 
     marcar_cpu_libre(args->socket_cliente);
 
@@ -321,10 +301,7 @@ void atender_mem_alloc(t_args_cliente* args) {
         log_info(args->logger, "Segmento %d creado exitosamente para PID %d", id_segmento, pcb->pid);
         
         // --- FIX: Mandar el proceso a READY y despertar al Planificador ---
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        pcb->estado_actual = READY;
-        list_add(contexto_global->cola_ready, pcb);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+        agregar_proceso_a_ready(contexto_global, pcb);
 
         marcar_cpu_libre(args->socket_cliente);
 
@@ -371,11 +348,7 @@ void atender_mem_free(t_args_cliente* args) {
     log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
 
 
-    pthread_mutex_lock(&(contexto_global->m_cola_ready));
-    pcb->estado_actual = READY;
-    list_add(contexto_global->cola_ready, pcb);
-    pthread_mutex_unlock(&(contexto_global->m_cola_ready));
-    
+    agregar_proceso_a_ready(contexto_global, pcb);
     marcar_cpu_libre(args->socket_cliente);
     
     sem_post(&(contexto_global->sem_procesos_ready)); // Hay un nuevo proceso en READY
@@ -478,9 +451,7 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
         log_info(logger_global, "## (%d) Pasa del estado BLOCK al estado READY", pcb->pid);
         pcb->estado_actual = READY;
 
-        pthread_mutex_lock(&(contexto_global->m_cola_ready));
-        list_add(contexto_global->cola_ready, pcb);
-        pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+       agregar_proceso_a_ready(contexto_global, pcb);
 
         sem_post(&(contexto_global->sem_procesos_ready));
     } 

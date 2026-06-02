@@ -8,6 +8,7 @@
 #include "../../utils/src/utils/protocolo.h"
 #include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/estructuras.h"
+#include "../include/planificadores.h"
 
 /*
  * Actúa como un enrutador inicial para cada cliente que se conecta.
@@ -227,10 +228,8 @@ void liberar_mutexes_proceso(uint32_t pid) {
                 m->pid_duenio = pcb_despierto->pid;
                 
                 // Poner el despertado en READY
-                pthread_mutex_lock(&(contexto_global->m_cola_ready));
-                pcb_despierto->estado_actual = READY;
-                list_add(contexto_global->cola_ready, pcb_despierto);
-                pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+                agregar_proceso_a_ready(contexto_global, pcb_despierto);
+
                 sem_post(&(contexto_global->sem_procesos_ready));
             } else {
                 m->valor = 1;
@@ -267,9 +266,7 @@ void logica_proceso_devuelto(t_args_cliente* args) {
 
         case READY: 
             log_info(args->logger, "PID: %d - Desalojado por Fin de Quantum", pcb_recibido->pid);
-            pthread_mutex_lock(&(contexto_global->m_cola_ready));
-            list_add(contexto_global->cola_ready, pcb_recibido);
-            pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+           agregar_proceso_a_ready(contexto_global, pcb_recibido);
             sem_post(&(contexto_global->sem_procesos_ready));
             break;
             
