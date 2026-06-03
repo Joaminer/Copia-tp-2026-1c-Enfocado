@@ -66,7 +66,12 @@ typedef enum
     CREACION_SEGMENTO,
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
-    ERROR_OUT_OF_MEMORY
+    ERROR_OUT_OF_MEMORY,
+
+    //COMPACTACION
+    REQUIERE_COMPACTACION,
+    INTERRUPCION_COMPACTACION,
+    EJECUTAR_COMPACTACION,
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -111,6 +116,9 @@ typedef struct {
     char* path_script;         // (No se manda a la CPU, solo se usa local)
     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
     int socket_cpu;            // (No se manda a la CPU, solo se usa local)
+
+    //Herencia
+    uint32_t prioridad_original;
 } t_pcb;
 
 typedef struct
