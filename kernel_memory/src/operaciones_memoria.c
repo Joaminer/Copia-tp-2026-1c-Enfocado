@@ -5,10 +5,146 @@
 #include <string.h>
 #include <stdlib.h>
 
+// =====================================================================
+//                 LÓGICA DE ALGORITMOS (BEST / WORST FIT)
+// =====================================================================
+
 /*
- * Registra un nuevo módulo de hardware (Memory Stick) dentro de la arquitectura.
- * Le asigna dinámicamente un rango físico contiguo en base a la memoria total existente.
+ * Busca un bloque libre en el mapa de memoria según el algoritmo 
+ * configurado (BEST o WORST). Retorna el índice en la lista.
  */
+static int buscar_indice_bloque_libre(uint32_t tamanio_buscado) {
+    int indice_elegido = -1;
+    uint32_t diferencia_extrema; 
+    
+    // algoritmo_asignacion es un string global ("BEST" o "WORST")
+    bool es_best_fit = (strcmp(algoritmo_asignacion, "BEST") == 0);
+    diferencia_extrema = es_best_fit ? UINT32_MAX : 0;
+
+    for (int i = 0; i < list_size(mapa_memoria); i++) {
+        t_bloque* b = list_get(mapa_memoria, i);
+        
+        if (b->esta_libre && b->tamanio >= tamanio_buscado) {
+            uint32_t diferencia_actual = b->tamanio - tamanio_buscado;
+            
+            if (es_best_fit) {
+                if (diferencia_actual < diferencia_extrema) {
+                    diferencia_extrema = diferencia_actual;
+                    indice_elegido = i;
+                }
+            } else { // WORST FIT
+                if (diferencia_actual >= diferencia_extrema) {
+                    diferencia_extrema = diferencia_actual;
+                    indice_elegido = i;
+                }
+            }
+        }
+    }
+    return indice_elegido;
+}
+
+// =====================================================================
+//                 GESTIÓN DE SEGMENTOS (MEM_ALLOC / MEM_FREE)
+// =====================================================================
+
+void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
+    uint32_t pid, id_seg, tam_seg;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &id_seg, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &tam_seg, sizeof(uint32_t), MSG_WAITALL);
+
+    int indice = buscar_indice_bloque_libre(tam_seg);
+
+    if (indice == -1) {
+        log_error(logger, "## PID: %d - Out of Memory al intentar crear Segmento %d", pid, id_seg);
+        enviar_codigo_operacion(socket_cliente, ERROR_OUT_OF_MEMORY);
+        return;
+    }
+
+    t_bloque* bloque_libre = list_get(mapa_memoria, indice);
+
+    // SPLIT: Si sobra espacio, creamos un hueco nuevo
+    if (bloque_libre->tamanio > tam_seg) {
+        t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
+        nuevo_hueco->base = bloque_libre->base + tam_seg;
+        nuevo_hueco->tamanio = bloque_libre->tamanio - tam_seg;
+        nuevo_hueco->esta_libre = true;
+        nuevo_hueco->pid = 0;
+        nuevo_hueco->id_segmento = -1;
+        list_add_in_index(mapa_memoria, indice + 1, nuevo_hueco);
+    }
+
+    bloque_libre->tamanio = tam_seg;
+    bloque_libre->esta_libre = false;
+    bloque_libre->pid = pid;
+    bloque_libre->id_segmento = id_seg;
+
+    // Actualizamos la tabla de segmentos del proceso (PCB en KM)
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+    
+    t_segmento* nuevo_seg = malloc(sizeof(t_segmento));
+    nuevo_seg->id_segmento = id_seg;
+    nuevo_seg->base_fisica = bloque_libre->base;
+    nuevo_seg->tamanio = tam_seg;
+    list_add(ctx->tabla_segmentos, nuevo_seg);
+
+    log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d - Tamaño: %d", pid, id_seg, nuevo_seg->base_fisica, tam_seg);
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+}
+
+void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
+    uint32_t pid;
+    int id_seg;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &id_seg, sizeof(int), MSG_WAITALL);
+
+    // 1. Eliminar de la tabla de segmentos del PCB
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+    
+    for(int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
+        t_segmento* s = list_get(ctx->tabla_segmentos, i);
+        if(s->id_segmento == id_seg) {
+            free(list_remove(ctx->tabla_segmentos, i));
+            break;
+        }
+    }
+
+    // 2. Liberar en el mapa global y hacer MERGE (Coalescencia)
+    for (int i = 0; i < list_size(mapa_memoria); i++) {
+        t_bloque* b = list_get(mapa_memoria, i);
+        if (!b->esta_libre && b->pid == pid && b->id_segmento == id_seg) {
+            b->esta_libre = true;
+            b->pid = 0; b->id_segmento = -1;
+
+            // Unir con el siguiente si está libre
+            if (i + 1 < list_size(mapa_memoria)) {
+                t_bloque* sig = list_get(mapa_memoria, i + 1);
+                if (sig->esta_libre) {
+                    b->tamanio += sig->tamanio;
+                    free(list_remove(mapa_memoria, i + 1));
+                }
+            }
+            // Unir con el anterior si está libre
+            if (i - 1 >= 0) {
+                t_bloque* ant = list_get(mapa_memoria, i - 1);
+                if (ant->esta_libre) {
+                    ant->tamanio += b->tamanio;
+                    free(list_remove(mapa_memoria, i));
+                }
+            }
+            break;
+        }
+    }
+    log_info(logger, "## PID: %d - Segmento %d Eliminado", pid, id_seg);
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+}
+
+// =====================================================================
+//                 OPERACIONES DE RED Y HARDWARE
+// =====================================================================
+
 void registrar_memory_stick(int socket_cliente, t_log* logger) {
     int tam_memoria;
     recv(socket_cliente, &tam_memoria, sizeof(int), MSG_WAITALL);
@@ -21,172 +157,107 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
     ms->limite_fisico = memoria_total_disponible + tam_memoria - 1;
     
     list_add(memory_sticks_conectados, ms);
+
+    // Nuevo espacio físico entra como Hueco Libre al mapa
+    t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
+    nuevo_hueco->base = memoria_total_disponible;
+    nuevo_hueco->tamanio = tam_memoria;
+    nuevo_hueco->esta_libre = true;
+    nuevo_hueco->pid = 0;
+    nuevo_hueco->id_segmento = -1;
+    list_add(mapa_memoria, nuevo_hueco);
+
     memoria_total_disponible += tam_memoria;
-
-    log_info(logger, "## Memory Stick de %d bytes Conectada", tam_memoria);
-    log_info(logger, "--> Mapeado en rango físico: [%d al %d]. Memoria total: %d bytes", 
-             ms->base_fisica, ms->limite_fisico, memoria_total_disponible);
+    log_info(logger, "## Memory Stick Conectada. RAM Total: %d", memoria_total_disponible);
 }
 
-/*
- * Parsea el archivo de pseudocódigo buscando la instrucción correspondiente 
- * al Program Counter del proceso, y la remite de vuelta a la CPU.
- */
-void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path_archivo, uint32_t program_counter, t_log* logger) {
-    FILE* archivo = fopen(path_archivo, "r");
-    if (archivo == NULL) {
-        log_error(logger, "Error al intentar abrir el archivo de pseudocódigo: %s", path_archivo);
-        return;
-    }
-
-    char linea[100]; 
-    uint32_t linea_actual = 0;
-    bool instruccion_encontrada = false;
-
-    while (fgets(linea, sizeof(linea), archivo) != NULL) {
-        if (linea_actual == program_counter) {
-            instruccion_encontrada = true;
-            linea[strcspn(linea, "\n")] = '\0';
-            break;
-        }
-        linea_actual++;
-    }
-
-    fclose(archivo); 
-
-    if (instruccion_encontrada) {
-        log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, program_counter, linea);
-        enviar_instruccion(socket_cliente, linea);
-    } else {
-        log_error(logger, "No se encontró la instrucción para el PC: %d del PID: %d", program_counter, pid);
-    }
-}
-
-/*
- * Instancia y registra las estructuras administrativas iniciales 
- * (contexto y tabla de segmentos) para un nuevo proceso admitido en el sistema.
- */
 void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {
-    log_info(logger, "## PID: %d - Proceso Creado", pid);
-
     t_contexto_ejecucion* contexto = malloc(sizeof(t_contexto_ejecucion));
     contexto->pid = pid;
     contexto->tabla_segmentos = list_create();
-    
-    contexto->registros_cpu.AX = 0;
-    contexto->registros_cpu.BX = 0;
-    contexto->registros_cpu.CX = 0;
-    contexto->registros_cpu.DX = 0;
+    contexto->registros_cpu.AX = 0; contexto->registros_cpu.BX = 0;
+    contexto->registros_cpu.CX = 0; contexto->registros_cpu.DX = 0;
 
-    // TODO: Segmento ficticio utilizado para pruebas tempranas de la MMU.
-    t_segmento* segmento_falso = malloc(sizeof(t_segmento));
-    segmento_falso->id_segmento = 0;
-    segmento_falso->base_fisica = 0; 
-    segmento_falso->tamanio = 256;   
-    list_add(contexto->tabla_segmentos, segmento_falso);
-
-    char pid_key[20];
-    sprintf(pid_key, "%d", pid);
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
     dictionary_put(diccionario_contextos, pid_key, contexto);
 
+    log_info(logger, "## PID: %d - Estructuras creadas", pid);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
 
-/*
- * Resuelve la petición de traducción de memoria consultando la tabla 
- * de segmentos del proceso para determinar su ubicación base en hardware.
- */
 void procesar_pedido_marco(int socket_cliente, t_log* logger) {
-    uint32_t pid_pedido;
-    int id_segmento_pedido;
-                     
-    recv(socket_cliente, &pid_pedido, sizeof(uint32_t), MSG_WAITALL);
-    recv(socket_cliente, &id_segmento_pedido, sizeof(int), MSG_WAITALL);
+    uint32_t pid; int id_seg;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &id_seg, sizeof(int), MSG_WAITALL);
     
-    log_info(logger, "Acceso a Tabla de Segmentos: PID %d - Segmento: %d", pid_pedido, id_segmento_pedido);
-
-    char pid_key[20];
-    sprintf(pid_key, "%d", pid_pedido);
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
 
-    int base_fisica = -1; // -1 indica fallo de segmentación (Segmentation Fault)
-
+    int base_fisica = -1;
     if (ctx != NULL) {
         for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
             t_segmento* seg = list_get(ctx->tabla_segmentos, i);
-            if (seg->id_segmento == id_segmento_pedido) {
+            if (seg->id_segmento == id_seg) {
                 base_fisica = seg->base_fisica;
                 break;
             }
         }
     }
-
     enviar_codigo_operacion(socket_cliente, RESPUESTA_MARCO);
     send(socket_cliente, &base_fisica, sizeof(int), 0);
 }
 
-/*
- * Orquesta la extracción de datos solicitados por la CPU u otros periféricos,
- * fragmentados a través de múltiples accesos físicos en memoria.
- */
 void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
-    uint32_t pid_leer, total_size;
-    int cant_accesos;
-
-    recv(socket_cliente, &pid_leer, sizeof(uint32_t), MSG_WAITALL);
+    uint32_t pid, total_size; int cant_acc;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
-    recv(socket_cliente, &cant_accesos, sizeof(int), MSG_WAITALL);
+    recv(socket_cliente, &cant_acc, sizeof(int), MSG_WAITALL);
 
-    t_list* accesos = list_create();
-    for (int i = 0; i < cant_accesos; i++) {
-        t_acceso_memoria* acc = malloc(sizeof(t_acceso_memoria));
-        recv(socket_cliente, &(acc->direccion_fisica), sizeof(uint32_t), MSG_WAITALL);
-        recv(socket_cliente, &(acc->tamanio), sizeof(uint32_t), MSG_WAITALL);
-        list_add(accesos, acc);
+    // IMPORTANTE: Drenar los accesos del socket para no desincronizar
+    for (int i = 0; i < cant_acc; i++) {
+        uint32_t dir, tam;
+        recv(socket_cliente, &dir, sizeof(uint32_t), MSG_WAITALL);
+        recv(socket_cliente, &tam, sizeof(uint32_t), MSG_WAITALL);
     }
 
-    log_info(logger, "Pedido de Lectura - PID: %d - Fragmentos: %d", pid_leer, cant_accesos);
-
-    // TODO: Implementar el ruteo hacia la memoria física real (Memory Sticks)
-    char* buffer_datos = malloc(total_size);
-    memset(buffer_datos, 'A', total_size); 
-
+    void* buffer = malloc(total_size);
+    memset(buffer, 'A', total_size); // MOCK
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
-    send(socket_cliente, buffer_datos, total_size, 0);
-
-    list_destroy_and_destroy_elements(accesos, free);
-    free(buffer_datos);
+    send(socket_cliente, buffer, total_size, 0);
+    free(buffer);
 }
 
-/*
- * Coordina la escritura en hardware de un flujo continuo de datos 
- * repartido sobre diferentes segmentos físicos fragmentados.
- */
 void procesar_escritura_memoria(int socket_cliente, t_log* logger) {
-    uint32_t pid_escribir, total_size;
-    int cant_accesos;
-
-    recv(socket_cliente, &pid_escribir, sizeof(uint32_t), MSG_WAITALL);
+    uint32_t pid, total_size; int cant_acc;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
-    recv(socket_cliente, &cant_accesos, sizeof(int), MSG_WAITALL);
+    recv(socket_cliente, &cant_acc, sizeof(int), MSG_WAITALL);
 
-    t_list* accesos = list_create();
-    for (int i = 0; i < cant_accesos; i++) {
-        t_acceso_memoria* acc = malloc(sizeof(t_acceso_memoria));
-        recv(socket_cliente, &(acc->direccion_fisica), sizeof(uint32_t), MSG_WAITALL);
-        recv(socket_cliente, &(acc->tamanio), sizeof(uint32_t), MSG_WAITALL);
-        list_add(accesos, acc);
+    for (int i = 0; i < cant_acc; i++) {
+        uint32_t dir, tam;
+        recv(socket_cliente, &dir, sizeof(uint32_t), MSG_WAITALL);
+        recv(socket_cliente, &tam, sizeof(uint32_t), MSG_WAITALL);
     }
 
-    void* buffer_datos = malloc(total_size);
-    recv(socket_cliente, buffer_datos, total_size, MSG_WAITALL);
-
-    log_info(logger, "Pedido de Escritura - PID: %d - Fragmentos: %d", pid_escribir, cant_accesos);
-
-    // TODO: Implementar el ruteo matemático hacia los Memory Sticks
-
+    void* buffer = malloc(total_size);
+    recv(socket_cliente, buffer, total_size, MSG_WAITALL); // Recibimos la data real
+    
+    log_info(logger, "## PID: %d - Escritura de %d bytes procesada", pid, total_size);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+    free(buffer);
+}
 
-    list_destroy_and_destroy_elements(accesos, free);
-    free(buffer_datos);
+void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, uint32_t pc, t_log* logger) {
+    FILE* f = fopen(path, "r");
+    if (f == NULL) return;
+    char linea[128]; uint32_t actual = 0;
+    while (fgets(linea, sizeof(linea), f) != NULL) {
+        if (actual == pc) {
+            linea[strcspn(linea, "\n")] = '\0';
+            enviar_instruccion(socket_cliente, linea);
+            break;
+        }
+        actual++;
+    }
+    fclose(f);
 }
