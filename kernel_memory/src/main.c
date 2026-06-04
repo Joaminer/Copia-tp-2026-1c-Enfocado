@@ -16,8 +16,8 @@ char* basepath_scripts = NULL;
 t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
 
-int buscar_indice_bloque_libre(uint32_t tamanio_buscado);
 
+// Funcion temporal para testeo
 void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
     log_info(logger, "--- ESTADO ACTUAL DE LA MEMORIA ---");
     for(int i = 0; i < list_size(lista_bloques); i++) {
