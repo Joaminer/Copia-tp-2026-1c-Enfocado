@@ -16,6 +16,20 @@ char* basepath_scripts = NULL;
 t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
 
+int buscar_indice_bloque_libre(uint32_t tamanio_buscado);
+
+void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
+    log_info(logger, "--- ESTADO ACTUAL DE LA MEMORIA ---");
+    for(int i = 0; i < list_size(lista_bloques); i++) {
+        t_bloque* b = list_get(lista_bloques, i);
+        char* estado = b->esta_libre ? "LIBRE" : "OCUPADO";
+        log_info(logger, "[Bloque %d] Base: %d | Tamaño: %d | Estado: %s", 
+                 i, b->base, b->tamanio, estado);
+    }
+    log_info(logger, "-----------------------------------");
+}
+
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
@@ -39,6 +53,7 @@ int main(int argc, char* argv[]) {
     memory_sticks_conectados = list_create();
     diccionario_rutas = dictionary_create();
     mapa_memoria = list_create();
+
 
     int servidor = iniciar_servidor(NULL, puerto_escucha, logger);
     atender_clientes_multihilo(servidor, logger, NULL, manejar_cliente_memoria);
