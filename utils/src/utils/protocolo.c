@@ -496,3 +496,18 @@ void* recv_memory_buffer(int memory_socket, uint32_t size) {
 void send_message(int socket, char* mensaje) {
     enviar_mensaje(mensaje, socket);
 }
+
+void enviar_pedido_lectura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size) {
+    enviar_codigo_operacion(socket, LECTURA_IO);
+    send(socket, &pid, sizeof(uint32_t), 0);
+    send(socket, &dir_logica, sizeof(uint32_t), 0);
+    send(socket, &size, sizeof(uint32_t), 0);
+}
+
+void enviar_pedido_escritura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size, void* data) {
+    enviar_codigo_operacion(socket, ESCRITURA_IO);
+    send(socket, &pid, sizeof(uint32_t), 0);
+    send(socket, &dir_logica, sizeof(uint32_t), 0);
+    send(socket, &size, sizeof(uint32_t), 0);
+    send(socket, data, size, 0); // Mandamos el texto tipeado por el usuario
+}

@@ -1,5 +1,4 @@
 #include "../include/comunicacion.h"
-#include "../include/memoria.h" 
 #include "../include/limpieza.h" 
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +8,7 @@
 #include "../../utils/src/utils/protocolo.h"
 #include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/estructuras.h"
+#include "../include/planificadores.h"
 
 /*
  * Actúa como un enrutador inicial para cada cliente que se conecta.
@@ -228,10 +228,8 @@ void liberar_mutexes_proceso(uint32_t pid) {
                 m->pid_duenio = pcb_despierto->pid;
                 
                 // Poner el despertado en READY
-                pthread_mutex_lock(&(contexto_global->m_cola_ready));
-                pcb_despierto->estado_actual = READY;
-                list_add(contexto_global->cola_ready, pcb_despierto);
-                pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+                agregar_proceso_a_ready(contexto_global, pcb_despierto);
+
                 sem_post(&(contexto_global->sem_procesos_ready));
             } else {
                 m->valor = 1;
@@ -249,16 +247,21 @@ void logica_proceso_devuelto(t_args_cliente* args) {
 
     switch(pcb_recibido->estado_actual) {
         case EXIT:
-            log_info(args->logger, "Finaliza el proceso %d - Motivo: SUCCESS", pcb_recibido->pid);
+            log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb_recibido->pid, (pcb_recibido->program_counter == 0) ? "SEG_FAULT/ERROR" : "SUCCESS");
             
             // --- NUEVO: Avisar a la Memoria para que limpie ---
             enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
             send(contexto_global->socket_km_operaciones, &(pcb_recibido->pid), sizeof(uint32_t), 0);
             recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
             
-            // --- NUEVO: Liberar Mutexes (si el proceso tenía alguno tomado) ---
-            // IMPORTANTE: Esto evita que otros procesos queden bloqueados forever.
+            // Liberar Mutexes (si el proceso tenía alguno tomado)
+            // IMPORTANTE: Esto evita que otros procesos queden bloqueados para siempre
             liberar_mutexes_proceso(pcb_recibido->pid); 
+
+            // Herencia
+            char pid_str[15];
+            sprintf(pid_str, "%d", pcb_recibido->pid);
+            dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
 
             // Mover el PCB a la cola de EXIT
             pthread_mutex_lock(&(contexto_global->m_cola_exit));
@@ -267,10 +270,14 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             break;
 
         case READY: 
-            log_info(args->logger, "PID: %d - Desalojado por Fin de Quantum", pcb_recibido->pid);
-            pthread_mutex_lock(&(contexto_global->m_cola_ready));
-            list_add(contexto_global->cola_ready, pcb_recibido);
-            pthread_mutex_unlock(&(contexto_global->m_cola_ready));
+            log_info(args->logger, "PID: %d - Desalojado de la CPU", pcb_recibido->pid);
+            
+            // Si TODO se frena de golpe, asumimos que este desalojo es por compactacion
+            if (contexto_global->planificacion_pausada) {
+                agregar_proceso_a_ready_al_frente(contexto_global, pcb_recibido);
+            } else {
+                agregar_proceso_a_ready(contexto_global, pcb_recibido);
+            }
             sem_post(&(contexto_global->sem_procesos_ready));
             break;
             
@@ -292,7 +299,3 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     pthread_mutex_unlock(&(contexto_global->m_cpus));
     sem_post(&(contexto_global->sem_cpu_libre));
 }
-
-// void logica_mutex_lock(t_args_cliente* args) {
-//     log_warning(args->logger, "Lógica de Mutex aún no implementada");
-// }

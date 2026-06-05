@@ -15,12 +15,14 @@ typedef enum
     HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
     //Dsp hay que agregarle mas para el resto de checkpoints
 
-     //Operaciones de Kernel Memory (Checkpoint 2) ---
+     //Operaciones de Kernel Memory y CPU
     PEDIDO_INSTRUCCION,   
     CREAR_PROCESO,        
     PEDIDO_ESPACIO_LIBRE, 
-    LECTURA_MEMORIA,      
-    ESCRITURA_MEMORIA,    
+    LECTURA_MEMORIA,    //CPU - MOV_OUT
+    ESCRITURA_MEMORIA,  //CPU - MOV_IN
+    LECTURA_IO,         //KS - STDOUT
+    ESCRITURA_IO,       //KS - STDIN
 
     // -- Generales
     RESPUESTA_OK,
@@ -64,7 +66,12 @@ typedef enum
     CREACION_SEGMENTO,
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
-    ERROR_OUT_OF_MEMORY
+    ERROR_OUT_OF_MEMORY,
+
+    //COMPACTACION
+    REQUIERE_COMPACTACION,
+    INTERRUPCION_COMPACTACION,
+    EJECUTAR_COMPACTACION,
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -109,6 +116,9 @@ typedef struct {
     char* path_script;         // (No se manda a la CPU, solo se usa local)
     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
     int socket_cpu;            // (No se manda a la CPU, solo se usa local)
+
+    //Herencia
+    uint32_t prioridad_original;
 } t_pcb;
 
 typedef struct

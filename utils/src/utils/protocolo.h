@@ -51,4 +51,9 @@ void send_memory_read_request(int memory_socket, uint32_t pid, t_list* accesses,
 void send_memory_write_request(int memory_socket, uint32_t pid, t_list* accesses, void* data, uint32_t total_size);
 void* recv_memory_buffer(int memory_socket, uint32_t size);
 void send_message(int socket, char* mensaje);
+
+// 
+void enviar_pedido_lectura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size);
+void enviar_pedido_escritura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size, void* data);
+
 #endif /* PROTOCOLO_H_ */
