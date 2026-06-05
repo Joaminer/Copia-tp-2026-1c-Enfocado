@@ -97,6 +97,7 @@ log_info(logger, "DEBUG - Algoritmo %s eligió el hueco en Base %d (Tamaño disp
 
     log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d - Tamaño: %d", pid, id_seg, nuevo_seg->base_fisica, tam_seg);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+    send(socket_cliente, &(nuevo_seg->base_fisica), sizeof(uint32_t), 0);
 }
 
 void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
@@ -265,7 +266,7 @@ void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total,
         enviar_codigo_operacion(stick_destino->socket, LECTURA_MEMORIA);
         send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0);
         send(stick_destino->socket, &bytes_a_leer, sizeof(uint32_t), 0);
-
+        recibir_operacion(stick_destino->socket);
         // Recibimos los bytes del Memory Stick y los acomodamos directamente en nuestro buffer
         recv(stick_destino->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL);
 
@@ -310,10 +311,8 @@ void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_tota
         
         // Enviamos la porción de datos exacta
         send(stick_destino->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0);
-
-        // IMPORTANTE: Si tu Memory Stick está programado para contestar RESPUESTA_OK 
-        // después de escribir en el archivo, descomentá la siguiente línea para sincronizar.
-        // recibir_operacion(stick_destino->socket);
+        recibir_operacion(stick_destino->socket);
+        
 
         bytes_procesados += bytes_a_escribir;
         direccion_actual += bytes_a_escribir;

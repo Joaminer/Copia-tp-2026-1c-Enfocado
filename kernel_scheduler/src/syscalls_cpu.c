@@ -371,8 +371,26 @@ void atender_mem_alloc(t_args_cliente* args) {
     }
     // ------------------------------------
 
+  
+
     if (respuesta == RESPUESTA_OK) {
-        log_info(args->logger, "Segmento %d creado exitosamente para PID %d", id_segmento, pcb->pid);
+        // --- LA SOLUCIÓN AL SEGMENTATION FAULT ---
+        uint32_t base_fisica_recibida;
+        // 1. Recibimos la base física que nos acaba de mandar Kernel Memory
+        recv(contexto_global->socket_km_operaciones, &base_fisica_recibida, sizeof(uint32_t), MSG_WAITALL);
+
+        // 2. Creamos el segmento y lo guardamos en el PCB que tiene el Scheduler
+        t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
+        nuevo_segmento->id_segmento = id_segmento;
+        nuevo_segmento->tamanio = tamanio;
+        nuevo_segmento->base_fisica = base_fisica_recibida;
+        
+        list_add(pcb->tabla_segmentos, nuevo_segmento);
+        // -----------------------------------------
+
+        log_info(args->logger, "Segmento %d creado exitosamente para PID %d en Base Física %d", id_segmento, pcb->pid, base_fisica_recibida);
+        
+        // 3. Devolvemos el PCB (ahora sí actualizado) a la cola de READY
         agregar_proceso_a_ready(contexto_global, pcb);
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_procesos_ready));
@@ -387,7 +405,9 @@ void atender_mem_alloc(t_args_cliente* args) {
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_cpu_libre));
     }
+
 }
+
 
 void atender_mem_free(t_args_cliente* args) {
     // 1. Recibimos el ID del segmento que la CPU mandó

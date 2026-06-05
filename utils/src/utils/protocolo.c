@@ -84,7 +84,6 @@ void enviar_handshake_memory_stick(int socket_cliente, int tamaño_memoria) {
 
     free(stream);
 }
-
 // SERIALIZACIÓN DEL PCB
 t_buffer* pcb_serializar(t_pcb* pcb) {
     // 1. Calculamos el tamaño fijo (Base + Registros)
