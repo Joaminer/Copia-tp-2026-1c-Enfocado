@@ -26,6 +26,6 @@ int agregar_proceso_a_ready(t_informacion_planificador* ctx, t_pcb* pcb);
 t_pcb* extraer_proximo_de_ready(t_informacion_planificador* ctx);
 
 //COMPACTACION
-int agregar_proceso_a_ready_al_frente(t_informacion_planificador *ctx, t_pcb *pcb)
+int agregar_proceso_a_ready_al_frente(t_informacion_planificador *ctx, t_pcb *pcb);
 
 #endif
