@@ -133,9 +133,10 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     info->cola_pedidos = queue_create();
     pthread_mutex_init(&(info->m_pedidos), NULL);
 
-    info->cola_exit = queue_create();
-    pthread_mutex_init(&(info->m_cola_ready), NULL);
-    pthread_mutex_init(&(info->m_cola_exit), NULL);
+info->cola_exit = queue_create();
+info->cola_ready = list_create();
+pthread_mutex_init(&(info->m_cola_ready), NULL);
+pthread_mutex_init(&(info->m_cola_exit), NULL);
 
     info->diccionario_mutexes = dictionary_create();
     pthread_mutex_init(&(info->m_mutexes), NULL);

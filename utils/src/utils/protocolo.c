@@ -88,8 +88,8 @@ void enviar_handshake_memory_stick(int socket_cliente, int tamaño_memoria) {
 // SERIALIZACIÓN DEL PCB
 t_buffer* pcb_serializar(t_pcb* pcb) {
     // 1. Calculamos el tamaño fijo (Base + Registros)
-    uint32_t size_base = sizeof(uint32_t) * 2 + sizeof(t_estado) + (sizeof(uint8_t) * 4) + (sizeof(uint32_t) * 6);
-    
+   
+    uint32_t size_base = sizeof(uint32_t) * 4 + sizeof(t_estado) + (sizeof(uint8_t) * 4) + (sizeof(uint32_t) * 6);    
     // 2. Calculamos el tamaño dinámico de la tabla de segmentos
     uint32_t cant_segmentos = (pcb->tabla_segmentos != NULL) ? list_size(pcb->tabla_segmentos) : 0;
     // Cada segmento pesa: int (id) + uint32_t (base) + uint32_t (tamaño)
@@ -101,6 +101,8 @@ t_buffer* pcb_serializar(t_pcb* pcb) {
     // 4. Agregamos los datos fijos
     buffer_add_uint32(buffer, pcb->pid);
     buffer_add_uint32(buffer, pcb->program_counter);
+    buffer_add_uint32(buffer, pcb->prioridad);
+    buffer_add_uint32(buffer, pcb->prioridad_original);
     buffer_add(buffer, &(pcb->estado_actual), sizeof(t_estado));
     buffer_add(buffer, &(pcb->registros_cpu.AX), sizeof(uint8_t));
     buffer_add(buffer, &(pcb->registros_cpu.BX), sizeof(uint8_t));
@@ -132,6 +134,8 @@ t_pcb* pcb_deserializar(t_buffer* buffer) {
     // 1. Extraemos los fijos
     pcb->pid = buffer_read_uint32(buffer);
     pcb->program_counter = buffer_read_uint32(buffer);
+    pcb->prioridad = buffer_read_uint32(buffer);
+    pcb->prioridad_original = buffer_read_uint32(buffer);
     buffer_read(buffer, &(pcb->estado_actual), sizeof(t_estado));
     buffer_read(buffer, &(pcb->registros_cpu.AX), sizeof(uint8_t));
     buffer_read(buffer, &(pcb->registros_cpu.BX), sizeof(uint8_t));
