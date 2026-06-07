@@ -7,7 +7,7 @@
 #include <commons/collections/dictionary.h>
 #include <commons/collections/list.h>
 #include "../../utils/src/utils/protocolo.h"
-
+#include <commons/bitarray.h>
 // Representa un bloque de memoria (Hoyo o Segmento ocupado)
 typedef struct {
     uint32_t base;
@@ -37,5 +37,8 @@ extern char* basepath_scripts;
 // --- ADMINISTRACIÓN DINÁMICA ---
 extern t_list* mapa_memoria;       // La lista de t_bloque
 extern char* algoritmo_asignacion; // "BEST" o "WORST"
+
+extern t_bitarray* bitmap_swap;
+extern int tam_bloque_swap;
 
 #endif

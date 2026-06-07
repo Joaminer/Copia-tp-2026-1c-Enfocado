@@ -3,7 +3,10 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "../../utils/src/utils/sockets.h"
+#include "../include/globales_memoria.h"
 
+t_bitarray* bitmap_swap = NULL;
+int tam_bloque_swap = 0;
 // Instanciación de variables globales
 uint32_t segment_max_size = 0;
 t_dictionary* diccionario_contextos = NULL;
