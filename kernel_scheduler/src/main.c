@@ -75,6 +75,6 @@ int main(int argc, char *argv[]) {
     pthread_join(hilo_corto, NULL);
     pthread_join(hilo_mediano,NULL);
     pthread_join(hilo_largo, NULL);
-
+    terminar_programa(0); 
     return 0;
 }
