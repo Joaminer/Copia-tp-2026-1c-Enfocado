@@ -41,4 +41,5 @@ extern char* algoritmo_asignacion; // "BEST" o "WORST"
 extern t_bitarray* bitmap_swap;
 extern int tam_bloque_swap;
 
+extern int socket_swap;
 #endif

@@ -134,9 +134,9 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     pthread_mutex_init(&(info->m_pedidos), NULL);
 
     info->cola_exit = queue_create();
-info->cola_ready = list_create();
-pthread_mutex_init(&(info->m_cola_ready), NULL);
-pthread_mutex_init(&(info->m_cola_exit), NULL);
+    info->cola_ready = list_create();
+    pthread_mutex_init(&(info->m_cola_ready), NULL);
+    pthread_mutex_init(&(info->m_cola_exit), NULL);
 
     info->diccionario_mutexes = dictionary_create();
     pthread_mutex_init(&(info->m_mutexes), NULL);
@@ -171,6 +171,8 @@ pthread_mutex_init(&(info->m_cola_exit), NULL);
     sem_init(&(info->sem_evento_en_buzon), 0, 0);
     sem_init(&(info->sem_recursos_liberados), 0, 0);
 
+
+    
     contexto_global = info;
     return info;
 }

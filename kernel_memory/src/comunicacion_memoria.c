@@ -37,15 +37,19 @@ void* manejar_cliente_memoria(void* arg) {
 
             case HANDSHAKE_SWAP_MEMORIA:
                 log_info(logger, "¡Se conectó el módulo SWAP!");
+                
+                
+                socket_swap = socket_cliente; 
+
                 // 1. Recibir de tu SWAP el tamaño de bloque y tamaño total
                 recv(socket_cliente, &tam_bloque_swap, sizeof(int), MSG_WAITALL);
                 int tam_total_swap;
                 recv(socket_cliente, &tam_total_swap, sizeof(int), MSG_WAITALL);
-
-               
+            
                 int cant_bloques = tam_total_swap / tam_bloque_swap;
                 size_t bytes = cant_bloques / 8;
                 if (cant_bloques % 8 != 0) bytes++;
+                
                 void* puntero = malloc(bytes);
                 memset(puntero, 0, bytes);
                 bitmap_swap = bitarray_create_with_mode(puntero, bytes, LSB_FIRST);

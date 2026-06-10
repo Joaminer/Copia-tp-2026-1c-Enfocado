@@ -19,7 +19,7 @@ char* basepath_scripts = NULL;
 // Variables globales TUYAS (Equipo 1)
 t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
-
+int socket_swap = -1;
 // Funcion temporal para testeo
 void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
     log_info(logger, "--- ESTADO ACTUAL DE LA MEMORIA ---");

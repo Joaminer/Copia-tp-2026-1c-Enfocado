@@ -67,7 +67,9 @@ typedef enum
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
     ERROR_OUT_OF_MEMORY,
+    SUSPENDER_PROCESO,
 
+    
     //COMPACTACION
     REQUIERE_COMPACTACION,
     INTERRUPCION_COMPACTACION,
@@ -76,7 +78,10 @@ typedef enum
     RESERVAR_ESPACIO_SWAP, // KM te pide reservar X bloques para un proceso nuevo
     ESCRIBIR_BLOQUE_SWAP,  // KM te manda la info de la RAM para guardarla en tu archivo .bin
     LEER_BLOQUE_SWAP,      // KM te pide recuperar info de tu .bin para volver a meterla en la RAM
-    LIBERAR_ESPACIO_SWAP   // KM te avisa que un proceso murió y podés limpiar tu Bitmap
+    LIBERAR_ESPACIO_SWAP  // KM te avisa que un proceso murió y podés limpiar tu Bitmap
+
+
+    
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -148,7 +153,8 @@ typedef struct {
 typedef struct {
     int id_segmento;
     uint32_t base_fisica;
-    uint32_t tamanio; // Funciona como limite
+    uint32_t tamanio;
+    t_list* bloques_swap; // ¡NUEVO! Lista de enteros con los IDs de los bloques en el archivo .bin
 } t_segmento;
 
 // Representa todo lo que la Memoria sabe de un proceso

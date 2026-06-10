@@ -688,7 +688,7 @@ void* hilo_timer_suspension(void* arg) {
         pcb->estado_actual = SUSP_BLOCK;
 
         // Avisamos a memoria para que libere espacio (CP3)
-        enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO); 
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, SUSPENDER_PROCESO); 
         send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
         recibir_operacion(contexto_global->socket_km_operaciones); 
     }

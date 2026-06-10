@@ -25,4 +25,7 @@ void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_tota
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger);
 
 int buscar_indice_bloque_libre(uint32_t tamanio_buscado);
+
+void procesar_suspension_proceso(int socket_cliente, t_log* logger);
+void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger);
 #endif

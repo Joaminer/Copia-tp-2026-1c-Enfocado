@@ -93,6 +93,7 @@ log_info(logger, "DEBUG - Algoritmo %s eligió el hueco en Base %d (Tamaño disp
     nuevo_seg->id_segmento = id_seg;
     nuevo_seg->base_fisica = bloque_libre->base;
     nuevo_seg->tamanio = tam_seg;
+    nuevo_seg->bloques_swap=list_create();
     list_add(ctx->tabla_segmentos, nuevo_seg);
 
     log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d - Tamaño: %d", pid, id_seg, nuevo_seg->base_fisica, tam_seg);
@@ -398,4 +399,126 @@ void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, 
         actual++;
     }
     fclose(f);
+}
+
+/*
+ * Libera el espacio físico ocupado por un segmento en el mapa de memoria global
+ * y realiza la coalescencia (unión) con huecos libres adyacentes a la izquierda o derecha.
+ */
+void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger) {
+    for (int i = 0; i < list_size(mapa_memoria); i++) {
+        t_bloque* b = list_get(mapa_memoria, i);
+        
+        // Buscamos el bloque exacto en la RAM que le pertenece a este PID y Segmento
+        if (!b->esta_libre && b->pid == pid && b->id_segmento == id_seg) {
+            
+            // Lo desvinculamos del proceso y lo marcamos como libre
+            b->esta_libre = true;
+            b->pid = 0; 
+            b->id_segmento = -1;
+
+            log_info(logger, "DEBUG - Bloque en Base %d de %d bytes liberado de la RAM", b->base, b->tamanio);
+
+            // --- COALESCENCIA DERECHA ---
+            // Miramos si el bloque que le sigue en la memoria también está libre
+            if (i + 1 < list_size(mapa_memoria)) {
+                t_bloque* sig = list_get(mapa_memoria, i + 1);
+                if (sig->esta_libre) {
+                    b->tamanio += sig->tamanio; // Absorbemos su espacio
+                    free(list_remove(mapa_memoria, i + 1)); // Eliminamos el nodo duplicado
+                    log_info(logger, "-> Coalescencia DERECHA exitosa. Nuevo tamaño del hueco: %d", b->tamanio);
+                }
+            }
+
+            // --- COALESCENCIA IZQUIERDA ---
+            // Miramos si el bloque anterior de la memoria también está libre
+            if (i - 1 >= 0) {
+                t_bloque* ant = list_get(mapa_memoria, i - 1);
+                if (ant->esta_libre) {
+                    ant->tamanio += b->tamanio; // El anterior absorbe nuestro espacio
+                    free(list_remove(mapa_memoria, i)); // Nos eliminamos a nosotros mismos de la lista
+                    log_info(logger, "DEBUG - Coalescencia IZQUIERDA exitosa. Unido con base %d", ant->base);
+                }
+            }
+            
+            break; // Ya encontramos y consolidamos el bloque físico, salimos del bucle
+        }
+    }
+}
+
+// Función auxiliar para buscar bloques libres
+int buscar_bloque_libre_swap() {
+    for(int i = 0; i < bitarray_get_max_bit(bitmap_swap); i++) {
+        if(!bitarray_test_bit(bitmap_swap, i)) {
+            return i;
+        }
+    }
+    return -1; // Out of Swap
+}
+
+void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
+    uint32_t pid;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+
+    if (ctx == NULL) return;
+
+    log_info(logger, "Iniciando suspensión del PID: %d", pid);
+
+    // Recorremos todos los segmentos del proceso
+    for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos, i);
+
+        // 1. LEER DE LA RAM: Usamos la función de ruteo que ya existe
+        void* datos_segmento = malloc(seg->tamanio);
+        rutear_lectura_a_sticks(seg->base_fisica, seg->tamanio, datos_segmento, logger);
+
+        // 2. ENVIAR AL SWAP: Dividimos los datos en páginas/bloques
+        int bytes_enviados = 0;
+        while(bytes_enviados < seg->tamanio) {
+            int bloque_libre = buscar_bloque_libre_swap();
+            if (bloque_libre == -1) {
+                log_error(logger, "SWAP LLENO. No se puede suspender.");
+                // Acá habría que manejar el error
+            }
+            
+            bitarray_set_bit(bitmap_swap, bloque_libre);
+            list_add(seg->bloques_swap, (void*)(intptr_t)bloque_libre);
+
+            // Calculamos cuánto mandar (el tamaño del bloque o el remanente)
+            int bytes_a_enviar = tam_bloque_swap;
+            if (seg->tamanio - bytes_enviados < tam_bloque_swap) {
+                bytes_a_enviar = seg->tamanio - bytes_enviados;
+            }
+
+            // Protocolo hacia el SWAP
+            enviar_codigo_operacion(socket_swap, ESCRIBIR_BLOQUE_SWAP);
+            send(socket_swap, &bloque_libre, sizeof(uint32_t), 0);
+            
+            // Usamos calloc para rellenar con ceros si el remanente es menor al tamaño del bloque
+            void* buffer_bloque = calloc(1, tam_bloque_swap);
+            memcpy(buffer_bloque, datos_segmento + bytes_enviados, bytes_a_enviar);
+            send(socket_swap, buffer_bloque, tam_bloque_swap, 0);
+
+            recibir_operacion(socket_swap); // Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
+            free(buffer_bloque);
+            
+            bytes_enviados += bytes_a_enviar;
+        }
+        free(datos_segmento);
+
+        // 3. LIBERAR LA MEMORIA PRINCIPAL (RAM)
+        // Extrae la lógica de coalescencia que tenés en 'procesar_eliminacion_segmento'
+        // a una función auxiliar que se llame 'liberar_espacio_fisico_memoria(pid, seg->id_segmento, logger)'
+        // y llamala acá. ¡ATENCIÓN: No borres el segmento de 'ctx->tabla_segmentos'!
+        liberar_espacio_fisico_memoria(pid, seg->id_segmento, logger);
+        
+        // Marcamos que la base física ya no es válida en RAM
+        seg->base_fisica = -1; 
+    }
+
+    log_info(logger, "## PID: %d - Suspendido correctamente", pid);
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
