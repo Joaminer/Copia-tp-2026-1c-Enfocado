@@ -1,4 +1,4 @@
-[INFO] 18:22:26:020 STDIN/(5719:5719): ## Conectado a Kernel Scheduler
-[0m[INFO] 18:22:26:020 STDIN/(5719:5719): Módulo de IO (STDIN) listo y a la espera de peticiones.
-[0m[31m[ERROR] 18:22:43:115 STDIN/(5719:5719): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
+[INFO] 18:35:54:332 STDIN/(7377:7377): ## Conectado a Kernel Scheduler
+[0m[INFO] 18:35:54:332 STDIN/(7377:7377): Módulo de IO (STDIN) listo y a la espera de peticiones.
+[0m[31m[ERROR] 18:36:05:077 STDIN/(7377:7377): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
 [0m

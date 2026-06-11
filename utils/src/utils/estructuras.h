@@ -56,7 +56,7 @@ typedef enum
     
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
     RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
-
+DES_SUSPENDER_PROCESO,
 
 
     MEMORIA_CORRUPTA,

@@ -1,7 +1,7 @@
-[INFO] 18:22:23:783 MEMORY_STICK/(5692:5692): Memoria inicializada con 1024 bytes
-[0m[INFO] 18:22:23:783 MEMORY_STICK/(5692:5692): ## Conectado a Kernel Memory
-[0m[INFO] 18:22:23:784 MEMORY_STICK/(5692:5692): Servidor levantado correctamente en el puerto 8001
-[0m[INFO] 18:22:23:784 MEMORY_STICK/(5692:5692): Memory Stick listo escuchando a las CPUs en el puerto 8001
-[0m[INFO] 18:22:23:793 MEMORY_STICK/(5692:5695): ## CPU Conectada
-[0m[33m[WARNING] 18:22:43:114 MEMORY_STICK/(5692:5695): La CPU se desconectó.
+[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Memoria inicializada con 1024 bytes
+[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): ## Conectado a Kernel Memory
+[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7347): ## CPU Conectada
+[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Servidor levantado correctamente en el puerto 8001
+[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Memory Stick listo escuchando a las CPUs en el puerto 8001
+[0m[33m[WARNING] 18:36:05:076 MEMORY_STICK/(7345:7347): La CPU se desconectó.
 [0m

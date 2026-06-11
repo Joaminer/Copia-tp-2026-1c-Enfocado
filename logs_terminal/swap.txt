@@ -1,2 +1,2 @@
-[INFO] 18:22:23:896 SWAP/(5703:5703): ## Conectado a Kernel Memory
+[INFO] 18:35:52:186 SWAP/(7356:7356): ## Conectado a Kernel Memory
 [0m

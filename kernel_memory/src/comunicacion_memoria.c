@@ -112,6 +112,9 @@ void* manejar_cliente_memoria(void* arg) {
             case PEDIDO_TABLA_SEGMENTOS: 
                 enviar_tabla_segmentos(socket_cliente, logger);
                 break;
+            case DES_SUSPENDER_PROCESO:
+                procesar_des_suspension(socket_cliente, logger);
+                break;
 
             default:
                 log_warning(logger, "Operación desconocida: %d", codigo_operacion);

@@ -41,28 +41,92 @@ t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, u
  */
 void *planificador_mediano_plazo(void *arg)
 {
-
     while (1)
     {
-        // 1. Aguarda pasivamente a que alguna interfaz física (I/O) o recurso
-        // notifique que ha depositado un PCB en el buzón global de eventos.
+        // 1. Aguarda pasivamente a que alguna interfaz física (I/O) notifique un PCB en el buzón
         sem_wait(&(contexto_global->sem_evento_en_buzon));
 
-        // 2. Extrae el PCB del buzón utilizando exclusión mutua para evitar
-        // condiciones de carrera con los múltiples hilos de las interfaces I/O.
+        // 2. Extrae el PCB del buzón con exclusión mutua
         pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
         t_pcb *pcb_despierto = queue_pop(contexto_global->buzon_procesos_finalizados_espera);
         pthread_mutex_unlock(&(contexto_global->m_buzon_eventos));
 
         if (pcb_despierto != NULL)
         {
+            // --- LÓGICA DE DES-SUSPENSIÓN (FASE 2) ---
+            if (pcb_despierto->estado_actual == SUSP_READY) {
+                log_info(logger_global, "## PID: %d - Detectado en SUSP_READY. Solicitando carga desde SWAP", pcb_despierto->pid);
+
+                int reintentar_carga = 1;
+                while (reintentar_carga) {
+                    enviar_codigo_operacion(contexto_global->socket_km_operaciones, DES_SUSPENDER_PROCESO);
+                    send(contexto_global->socket_km_operaciones, &(pcb_despierto->pid), sizeof(uint32_t), 0);
+
+                    op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+
+                    if (respuesta == REQUIERE_COMPACTACION) {
+                        // --- BARRERA DE COMPACTACIÓN (Igual a la de MEM_ALLOC) ---
+                        log_info(logger_global, "## Inicio de compactación (disparada por des-suspensión de PID %d)", pcb_despierto->pid);
+                        
+                        pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
+                        contexto_global->planificacion_pausada = true;
+
+                        pthread_mutex_lock(&(contexto_global->m_cpus));
+                        int cpus_a_esperar = 0;
+                        for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+                            t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
+                            if(!cpu->esta_libre) {
+                                enviar_codigo_operacion(cpu->socket_interrupt, INTERRUPCION_COMPACTACION);
+                                cpus_a_esperar++;
+                            }
+                        }
+                        pthread_mutex_unlock(&(contexto_global->m_cpus));
+
+                        for (int i = 0; i < cpus_a_esperar; i++) sem_wait(&(contexto_global->sem_compactacion));
+
+                        enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
+                        recibir_operacion(contexto_global->socket_km_operaciones); 
+                        
+                        // Sincronización masiva de tablas para todos los procesos
+                        t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
+                        for (int i = 0; i < list_size(todos_los_pcbs); i++) {
+                            t_pcb* p = list_get(todos_los_pcbs, i);
+                            enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
+                            send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
+                            if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
+                                uint32_t cant;
+                                recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
+                                list_clean_and_destroy_elements(p->tabla_segmentos, free);
+                                for (uint32_t j = 0; j < cant; j++) {
+                                    t_segmento* s = malloc(sizeof(t_segmento));
+                                    recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);
+                                    recv(contexto_global->socket_km_operaciones, &(s->base_fisica), sizeof(uint32_t), MSG_WAITALL);
+                                    recv(contexto_global->socket_km_operaciones, &(s->tamanio), sizeof(uint32_t), MSG_WAITALL);
+                                    s->bloques_swap = list_create();
+                                    list_add(p->tabla_segmentos, s);
+                                }
+                            }
+                        }
+                        list_destroy(todos_los_pcbs);
+
+                        contexto_global->planificacion_pausada = false;
+                        pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
+                        log_info(logger_global, "## Fin de compactación. Reintentando des-suspensión de PID %d", pcb_despierto->pid);
+                        // El ciclo 'while' volverá a pedir DES_SUSPENDER_PROCESO
+                    } else {
+                        // Fue RESPUESTA_OK, salimos del reintento
+                        reintentar_carga = 0;
+                    }
+                }
+            }
+
             log_info(logger_global, "## (%d) finalizó espera (Mediano Plazo) y pasa a READY", pcb_despierto->pid);
+            pcb_despierto->estado_actual = READY;
 
             // 3. Reincorpora el proceso a la competencia por el uso del procesador.
             agregar_proceso_a_ready(contexto_global, pcb_despierto);
 
-            // 4. Incrementa el semáforo para notificar al planificador de
-            // corto plazo que hay un nuevo proceso disponible para ser despachado.
+            // 4. Incrementa el semáforo para notificar al planificador de corto plazo
             sem_post(&(contexto_global->sem_procesos_ready));
         }
     }

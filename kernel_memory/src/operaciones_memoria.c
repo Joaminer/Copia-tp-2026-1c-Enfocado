@@ -198,7 +198,81 @@ void enviar_tabla_segmentos(int socket_cliente, t_log* logger) {
     }
 }
 
+void procesar_des_suspension(int socket_cliente, t_log* logger) {
+    uint32_t pid;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
 
+    log_info(logger, "## PID: %d - Iniciando Des-suspensión", pid);
+
+    // 1. Primero verificamos si hay espacio para TODOS los segmentos
+    // Si uno no entra, hay que compactar.
+    for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos, i);
+        if (buscar_indice_bloque_libre(seg->tamanio) == -1) {
+            log_info(logger, "## PID: %d - No hay espacio contiguo para des-suspender. Requiere compactación.", pid);
+            enviar_codigo_operacion(socket_cliente, REQUIERE_COMPACTACION);
+            return;
+        }
+    }
+
+    // 2. Si llegamos acá, hay espacio para todos. Procedemos a cargar.
+    for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos, i);
+        
+        int indice_hoyo = buscar_indice_bloque_libre(seg->tamanio);
+        t_bloque* bloque_elegido = list_get(mapa_memoria, indice_hoyo);
+
+        // SPLIT (Igual que en MEM_ALLOC)
+        if (bloque_elegido->tamanio > seg->tamanio) {
+            t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
+            nuevo_hueco->base = bloque_elegido->base + seg->tamanio;
+            nuevo_hueco->tamanio = bloque_elegido->tamanio - seg->tamanio;
+            nuevo_hueco->esta_libre = true;
+            nuevo_hueco->pid = 0; nuevo_hueco->id_segmento = -1;
+            list_add_in_index(mapa_memoria, indice_hoyo + 1, nuevo_hueco);
+        }
+
+        bloque_elegido->tamanio = seg->tamanio;
+        bloque_elegido->esta_libre = false;
+        bloque_elegido->pid = pid;
+        bloque_elegido->id_segmento = seg->id_segmento;
+        seg->base_fisica = bloque_elegido->base;
+
+        // Recuperar datos de SWAP
+        void* buffer_segmento = malloc(seg->tamanio);
+        int bytes_leidos = 0;
+
+        for (int j = 0; j < list_size(seg->bloques_swap); j++) {
+            int nro_bloque = (intptr_t)list_get(seg->bloques_swap, j);
+            
+            enviar_codigo_operacion(socket_swap, LEER_BLOQUE_SWAP);
+            send(socket_swap, &nro_bloque, sizeof(uint32_t), 0);
+            
+            recibir_operacion(socket_swap); // OK del SWAP
+            void* bloque_data = malloc(tam_bloque_swap);
+            recv(socket_swap, bloque_data, tam_bloque_swap, MSG_WAITALL);
+
+            int a_copiar = (seg->tamanio - bytes_leidos < (uint32_t)tam_bloque_swap) ? (seg->tamanio - bytes_leidos) : tam_bloque_swap;
+            memcpy(buffer_segmento + bytes_leidos, bloque_data, a_copiar);
+            
+            bytes_leidos += a_copiar;
+            bitarray_clean_bit(bitmap_swap, nro_bloque); // Liberamos el bit en el bitmap
+            free(bloque_data);
+        }
+
+        // Escribir en Memory Sticks
+        rutear_escritura_a_sticks(seg->base_fisica, seg->tamanio, buffer_segmento, logger);
+        
+        free(buffer_segmento);
+        list_clean(seg->bloques_swap); // Limpiamos la lista de bloques ya usados
+    }
+
+    log_info(logger, "## PID: %d - Des-suspendido exitosamente", pid);
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+}
 
 
 

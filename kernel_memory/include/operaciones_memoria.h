@@ -11,7 +11,7 @@ typedef struct {
     uint32_t tam; 
 } t_acceso_temp;
 
-
+void procesar_des_suspension(int socket_cliente, t_log* logger);
 void registrar_memory_stick(int socket_cliente, t_log* logger);
 void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path_archivo, uint32_t program_counter, t_log* logger);
 void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger);
