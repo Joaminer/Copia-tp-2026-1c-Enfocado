@@ -1,9 +1,9 @@
-[INFO] 02:57:03:774 CPU/(31774:31774): Conectado al Scheduler (Puerto Dispatch)
-[0m[INFO] 02:57:03:789 CPU/(31774:31774): Conectado al Scheduler (Puerto Interrupt)
-[0m[INFO] 02:57:03:789 CPU/(31774:31774): Conectado exitosamente al Kernel Memory
-[0m[INFO] 02:57:03:791 CPU/(31774:31774): Tamaño maximo de segmento recibido: 256
-[0m[INFO] 02:57:03:791 CPU/(31774:31774): Esperando que el Scheduler me mande un PCB...
-[0m[INFO] 02:57:03:791 CPU/(31774:31774): ¡Llegó el PID 0! Iniciando ejecución...
-[0m[INFO] 02:57:03:791 CPU/(31774:31774): DEBUG: FETCHING PC: 0
-[0m[INFO] 02:57:03:791 CPU/(31774:31774): DEBUG CPU: Enviando OpCode 7
+[INFO] 18:22:28:407 CPU/(5766:5766): Conectado al Scheduler (Puerto Dispatch)
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): Conectado al Scheduler (Puerto Interrupt)
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): Conectado exitosamente al Kernel Memory
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): Tamaño maximo de segmento recibido: 256
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): Esperando que el Scheduler me mande un PCB...
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): ¡Llegó el PID 0! Iniciando ejecución...
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): DEBUG: FETCHING PC: 0
+[0m[INFO] 18:22:28:418 CPU/(5766:5766): DEBUG CPU: Enviando OpCode 7
 [0m

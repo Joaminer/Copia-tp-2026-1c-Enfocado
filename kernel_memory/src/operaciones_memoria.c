@@ -54,30 +54,41 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     recv(socket_cliente, &id_seg, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &tam_seg, sizeof(uint32_t), MSG_WAITALL);
 
+    // 1. Intentamos buscar un hueco contiguo con el algoritmo actual (Best/Worst)
     int indice = buscar_indice_bloque_libre(tam_seg);
 
     if (indice == -1) {
-        log_error(logger, "## PID: %d - Out of Memory al intentar crear Segmento %d", pid, id_seg);
-        enviar_codigo_operacion(socket_cliente, ERROR_OUT_OF_MEMORY);
-        return;
+        // No hay hueco contiguo. ¿Alcanza si compactamos?
+        uint32_t espacio_total_libre = 0;
+        for (int i = 0; i < list_size(mapa_memoria); i++) {
+            t_bloque* b = list_get(mapa_memoria, i);
+            if (b->esta_libre) {
+                espacio_total_libre += b->tamanio;
+            }
+        }
+
+        if (espacio_total_libre >= tam_seg) {
+            log_info(logger, "## PID: %d - Solicitud de %d bytes requiere Compactación", pid, tam_seg);
+            enviar_codigo_operacion(socket_cliente, REQUIERE_COMPACTACION);
+            return;
+        } else {
+            log_error(logger, "## PID: %d - Out of Memory", pid);
+            enviar_codigo_operacion(socket_cliente, ERROR_OUT_OF_MEMORY);
+            return;
+        }
     }
 
+    // Si encontró el hueco, lo asignamos normalmente
     t_bloque* bloque_libre = list_get(mapa_memoria, indice);
-log_info(logger, "DEBUG - Algoritmo %s eligió el hueco en Base %d (Tamaño disponible: %d) para el pedido de %d bytes", 
-         algoritmo_asignacion, bloque_libre->base, bloque_libre->tamanio, tam_seg);
-    // SPLIT: Si sobra espacio, creamos un hueco nuevo
+
     if (bloque_libre->tamanio > tam_seg) {
         t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
-        uint32_t remanente = bloque_libre->tamanio - tam_seg;
         nuevo_hueco->base = bloque_libre->base + tam_seg;
         nuevo_hueco->tamanio = bloque_libre->tamanio - tam_seg;
         nuevo_hueco->esta_libre = true;
         nuevo_hueco->pid = 0;
         nuevo_hueco->id_segmento = -1;
         list_add_in_index(mapa_memoria, indice + 1, nuevo_hueco);
-
-        log_info(logger, "DEBUG - Split (División): Se creó un nuevo hueco libre en Base %d con los %d bytes sobrantes", 
-             nuevo_hueco->base, remanente);
     }
 
     bloque_libre->tamanio = tam_seg;
@@ -85,7 +96,6 @@ log_info(logger, "DEBUG - Algoritmo %s eligió el hueco en Base %d (Tamaño disp
     bloque_libre->pid = pid;
     bloque_libre->id_segmento = id_seg;
 
-    // Actualizamos la tabla de segmentos del proceso (PCB en KM)
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
     
@@ -93,13 +103,104 @@ log_info(logger, "DEBUG - Algoritmo %s eligió el hueco en Base %d (Tamaño disp
     nuevo_seg->id_segmento = id_seg;
     nuevo_seg->base_fisica = bloque_libre->base;
     nuevo_seg->tamanio = tam_seg;
-    nuevo_seg->bloques_swap=list_create();
+    nuevo_seg->bloques_swap = list_create();
     list_add(ctx->tabla_segmentos, nuevo_seg);
 
-    log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d - Tamaño: %d", pid, id_seg, nuevo_seg->base_fisica, tam_seg);
+    log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d", pid, id_seg, nuevo_seg->base_fisica);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
     send(socket_cliente, &(nuevo_seg->base_fisica), sizeof(uint32_t), 0);
 }
+
+void ejecutar_compactacion(int socket_cliente, t_log* logger) {
+    log_info(logger, "## Compactación: Iniciando movimiento de segmentos");
+
+    t_list* nuevo_mapa = list_create();
+    uint32_t offset_libre = 0;
+
+    // 1. Recorremos el mapa actual y movemos los ocupados al principio
+    for (int i = 0; i < list_size(mapa_memoria); i++) {
+        t_bloque* b = list_get(mapa_memoria, i);
+
+        if (!b->esta_libre) {
+            // Solo movemos si la base cambió (si no, ya está "a la izquierda")
+            if (b->base != offset_libre) {
+                // A) Leer los datos de la posición vieja
+                void* buffer_temporal = malloc(b->tamanio);
+                rutear_lectura_a_sticks(b->base, b->tamanio, buffer_temporal, logger);
+
+                // B) Escribir en la posición nueva (compactada)
+                rutear_escritura_a_sticks(offset_libre, b->tamanio, buffer_temporal, logger);
+                free(buffer_temporal);
+
+                // C) Actualizar la base física del segmento en el PCB del proceso
+                char pid_key[20]; sprintf(pid_key, "%d", b->pid);
+                t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+                
+                for(int j=0; j < list_size(ctx->tabla_segmentos); j++) {
+                    t_segmento* s = list_get(ctx->tabla_segmentos, j);
+                    if(s->id_segmento == b->id_segmento) {
+                        s->base_fisica = offset_libre;
+                        break;
+                    }
+                }
+                b->base = offset_libre;
+            }
+            
+            // Agregamos al nuevo mapa
+            list_add(nuevo_mapa, b);
+            offset_libre += b->tamanio;
+        } else {
+            // Si es un bloque libre, lo tiramos (al final crearemos uno solo grande)
+            free(b);
+        }
+    }
+
+    // 2. Crear el gran bloque libre al final si sobró espacio
+    if (offset_libre < memoria_total_disponible) {
+        t_bloque* b_libre = malloc(sizeof(t_bloque));
+        b_libre->base = offset_libre;
+        b_libre->tamanio = memoria_total_disponible - offset_libre;
+        b_libre->esta_libre = true;
+        b_libre->pid = 0;
+        b_libre->id_segmento = -1;
+        list_add(nuevo_mapa, b_libre);
+    }
+
+    // 3. Reemplazar mapa viejo por el nuevo
+    list_destroy(mapa_memoria); // No destroy_elements porque los b ocupados los pasamos al nuevo
+    mapa_memoria = nuevo_mapa;
+
+    log_info(logger, "## Compactación: Finalizada. Nuevo hueco libre en base %d", offset_libre);
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK); // Avisar al Scheduler que terminó
+}
+
+void enviar_tabla_segmentos(int socket_cliente, t_log* logger) {
+    uint32_t pid;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+
+    if (ctx == NULL) {
+        enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+        return;
+    }
+
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+    uint32_t cant_segmentos = list_size(ctx->tabla_segmentos);
+    send(socket_cliente, &cant_segmentos, sizeof(uint32_t), 0);
+
+    for (int i = 0; i < cant_segmentos; i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos, i);
+        send(socket_cliente, &(seg->id_segmento), sizeof(int), 0);
+        send(socket_cliente, &(seg->base_fisica), sizeof(uint32_t), 0);
+        send(socket_cliente, &(seg->tamanio), sizeof(uint32_t), 0);
+    }
+}
+
+
+
+
 
 void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
     uint32_t pid;

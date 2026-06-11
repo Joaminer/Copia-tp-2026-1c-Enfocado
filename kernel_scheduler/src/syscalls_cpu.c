@@ -310,30 +310,28 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
 //--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+
 void atender_mem_alloc(t_args_cliente* args) {
     uint32_t id_segmento = recv_uint32(args->socket_cliente);
     uint32_t tamanio = recv_uint32(args->socket_cliente); 
-    int opcode_desalojo = recibir_operacion(args->socket_cliente);
-    t_pcb* pcb = recibir_pcb(args->socket_cliente);
+    recibir_operacion(args->socket_cliente); 
+    t_pcb* pcb_actual = recibir_pcb(args->socket_cliente);
 
-    log_info(args->logger, "## PID: %d - Syscall: MEM_ALLOC - ID: %d - Tamaño: %d", pcb->pid, id_segmento, tamanio);
+    log_info(args->logger, "## PID: %d - Solicitó MEM_ALLOC - ID: %d - Tamaño: %d", pcb_actual->pid, id_segmento, tamanio);
 
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
-    send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+    send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &tamanio, sizeof(uint32_t), 0);
 
     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
 
-    // COMPACTACION
     if (respuesta == REQUIERE_COMPACTACION) {
-        log_info(logger_global, "## Inicio de compactación");
+        log_info(logger_global, "## Inicio de compactación solicitado por Memoria");
         
-        // 1. Frenamos de golpe al Corto Plazo
         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
         contexto_global->planificacion_pausada = true;
 
-        // 2. Desalojamos todas las CPUs ocupadas
         pthread_mutex_lock(&(contexto_global->m_cpus));
         int cpus_a_esperar = 0;
         for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
@@ -345,69 +343,77 @@ void atender_mem_alloc(t_args_cliente* args) {
         }
         pthread_mutex_unlock(&(contexto_global->m_cpus));
 
-        // 3. Esperamos a que TODAS las CPUs devuelvan sus procesos
-        for (int i = 0; i < cpus_a_esperar; i++) {
-            sem_wait(&(contexto_global->sem_compactacion));
-        }
+        for (int i = 0; i < cpus_a_esperar; i++) sem_wait(&(contexto_global->sem_compactacion));
 
-        // 4. Todo frenado. Damos luz verde a Memoria
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
-        
-        // 5. Esperar que Memoria termine
-        recibir_operacion(contexto_global->socket_km_operaciones); // Esperaramos COMPACTACION_FINALIZADA
-        log_info(logger_global, "## Fin de compactación");
+        recibir_operacion(contexto_global->socket_km_operaciones); 
+        log_info(logger_global, "## Fin de compactación. Actualizando tablas de todos los procesos...");
 
-        // 6. Reintentar el MEM_ALLOC que empezo todo
+        // --- SINCRONIZACIÓN POST-COMPACTACIÓN ---
+        t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
+        for (int i = 0; i < list_size(todos_los_pcbs); i++) {
+            t_pcb* p = list_get(todos_los_pcbs, i);
+            
+            // Le pedimos a memoria la tabla nueva para cada proceso vivo
+            enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
+            send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
+            
+            if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
+                uint32_t cant;
+                recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
+                
+                // Limpiamos la tabla vieja y cargamos la nueva
+                list_clean_and_destroy_elements(p->tabla_segmentos, free);
+                for (uint32_t j = 0; j < cant; j++) {
+                    t_segmento* s = malloc(sizeof(t_segmento));
+                    recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);
+                    recv(contexto_global->socket_km_operaciones, &(s->base_fisica), sizeof(uint32_t), MSG_WAITALL);
+                    recv(contexto_global->socket_km_operaciones, &(s->tamanio), sizeof(uint32_t), MSG_WAITALL);
+                    s->bloques_swap = list_create(); // Mantenemos la estructura
+                    list_add(p->tabla_segmentos, s);
+                }
+            }
+        }
+        list_destroy(todos_los_pcbs);
+        // ----------------------------------------
+
+        // Reintento de la operación original
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
-        send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+        send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
         send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(uint32_t), 0);
         send(contexto_global->socket_km_operaciones, &tamanio, sizeof(uint32_t), 0);
-        
         respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
 
-        // 7. Soltar el freno
         contexto_global->planificacion_pausada = false;
         pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
     }
-    // ------------------------------------
-
-  
 
     if (respuesta == RESPUESTA_OK) {
-        // --- LA SOLUCIÓN AL SEGMENTATION FAULT ---
         uint32_t base_fisica_recibida;
-        // 1. Recibimos la base física que nos acaba de mandar Kernel Memory
         recv(contexto_global->socket_km_operaciones, &base_fisica_recibida, sizeof(uint32_t), MSG_WAITALL);
 
-        // 2. Creamos el segmento y lo guardamos en el PCB que tiene el Scheduler
         t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
         nuevo_segmento->id_segmento = id_segmento;
         nuevo_segmento->tamanio = tamanio;
         nuevo_segmento->base_fisica = base_fisica_recibida;
+        nuevo_segmento->bloques_swap = list_create();
         
-        list_add(pcb->tabla_segmentos, nuevo_segmento);
-        // -----------------------------------------
+        list_add(pcb_actual->tabla_segmentos, nuevo_segmento);
 
-        log_info(args->logger, "Segmento %d creado exitosamente para PID %d en Base Física %d", id_segmento, pcb->pid, base_fisica_recibida);
-        
-        // 3. Devolvemos el PCB (ahora sí actualizado) a la cola de READY
-        agregar_proceso_a_ready(contexto_global, pcb);
+        agregar_proceso_a_ready(contexto_global, pcb_actual);
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_procesos_ready));
         sem_post(&(contexto_global->sem_cpu_libre));
     } 
-    else if (respuesta == ERROR_OUT_OF_MEMORY) {
-        log_error(args->logger, "Out of Memory para PID %d. Finalizando proceso...", pcb->pid);
-        pcb->estado_actual = EXIT;
+    else {
+        pcb_actual->estado_actual = EXIT;
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
-        queue_push(contexto_global->cola_exit, pcb);
+        queue_push(contexto_global->cola_exit, pcb_actual);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_cpu_libre));
     }
-
 }
-
 
 void atender_mem_free(t_args_cliente* args) {
     // 1. Recibimos el ID del segmento que la CPU mandó

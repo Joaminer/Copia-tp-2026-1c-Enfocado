@@ -1,4 +1,4 @@
-[INFO] 02:57:01:526 STDOUT/(31743:31743): ## Conectado a Kernel Scheduler
-[0m[INFO] 02:57:01:526 STDOUT/(31743:31743): Módulo de IO (STDOUT) listo y a la espera de peticiones.
-[0m[31m[ERROR] 02:57:20:137 STDOUT/(31743:31743): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
+[INFO] 18:22:26:129 STDOUT/(5729:5729): ## Conectado a Kernel Scheduler
+[0m[INFO] 18:22:26:129 STDOUT/(5729:5729): Módulo de IO (STDOUT) listo y a la espera de peticiones.
+[0m[31m[ERROR] 18:22:43:115 STDOUT/(5729:5729): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
 [0m
