@@ -75,8 +75,15 @@ void atender_exit(t_args_cliente* args) {
     // 2. Cambio de estado oficial
     pcb->estado_actual = EXIT;
 
-    // 3. LOG OBLIGATORIO 
-    log_info(args->logger, "## (%d) finalizó su ejecución con motivo de SUCCESS", pcb->pid);
+    // 3. LOG OBLIGATORIO DINÁMICO
+    char* str_motivo = "SUCCESS";
+    if (pcb->motivo_exit == MOTIVO_SEG_FAULT) {
+        str_motivo = "SEG_FAULT";
+    } else if (pcb->motivo_exit == MOTIVO_OUT_OF_MEMORY) {
+        str_motivo = "OUT_OF_MEMORY";
+    }
+
+    log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb->pid, str_motivo);
 
     // 4. Avisar a Kernel Memory que el proceso ya no existe
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
@@ -336,7 +343,9 @@ void atender_mem_alloc(t_args_cliente* args) {
         int cpus_a_esperar = 0;
         for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
             t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
-            if(!cpu->esta_libre) {
+            
+            
+            if(!cpu->esta_libre && cpu->socket_dispatch != args->socket_cliente) {
                 enviar_codigo_operacion(cpu->socket_interrupt, INTERRUPCION_COMPACTACION);
                 cpus_a_esperar++;
             }
@@ -557,7 +566,6 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
         sem_post(&(contexto_global->sem_evento_en_buzon));
     }
 }
-
 void* hilo_io_sleep(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_io_informacion* io = thread_data->io;
@@ -570,6 +578,10 @@ void* hilo_io_sleep(void* args) {
 
     // 2. Esperamos que el módulo externo termine su usleep()
     recibir_operacion(io->socket); // Espera el IO_FIN_OK
+
+    uint32_t pid_basura;
+    recv(io->socket, &pid_basura, sizeof(uint32_t), MSG_WAITALL);
+    // -------------------------------------------------------
 
     // 3. Finalizar y pasar al siguiente en la fila
     finalizar_y_replanificar_io(io, task->pcb);
@@ -693,12 +705,12 @@ void* hilo_timer_suspension(void* arg) {
         log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
         pcb->estado_actual = SUSP_BLOCK;
 
-        // Avisamos a memoria para que libere espacio (CP3)
-        enviar_codigo_operacion(contexto_global->socket_km_operaciones, SUSPENDER_PROCESO); 
+        // Avisamos a memoria para que libere espacio (...
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, SUSPENDER_PROCESO);
+
+        // Avisamos a memoria para que libere espacio (CP3) 
         send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
         recibir_operacion(contexto_global->socket_km_operaciones); 
     }
     return NULL;
 }
-//no entiendo esto ultimo
-

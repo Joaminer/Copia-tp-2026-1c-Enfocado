@@ -54,7 +54,18 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     recv(socket_cliente, &id_seg, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &tam_seg, sizeof(uint32_t), MSG_WAITALL);
 
-    // 1. Intentamos buscar un hueco contiguo con el algoritmo actual (Best/Worst)
+    // ---> 1. VALIDACIÓN SALVAVIDAS AL PRINCIPIO <---
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+    
+    if (ctx == NULL) {
+        log_error(logger, "Intento de crear segmento para PID %d inexistente.", pid);
+        enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+        return; // Cortamos acá antes de modificar la memoria física
+    }
+    // -----------------------------------------------
+
+    // 2. Intentamos buscar un hueco contiguo con el algoritmo actual (Best/Worst)
     int indice = buscar_indice_bloque_libre(tam_seg);
 
     if (indice == -1) {
@@ -95,9 +106,6 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     bloque_libre->esta_libre = false;
     bloque_libre->pid = pid;
     bloque_libre->id_segmento = id_seg;
-
-    char pid_key[20]; sprintf(pid_key, "%d", pid);
-    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
     
     t_segmento* nuevo_seg = malloc(sizeof(t_segmento));
     nuevo_seg->id_segmento = id_seg;
@@ -324,15 +332,19 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
 
             
             // Miramos si el bloque anterior también está libre
-            if (i - 1 >= 0) {
-                t_bloque* ant = list_get(mapa_memoria, i - 1);
-                if (ant->esta_libre) {
-                    ant->tamanio += b->tamanio; // El anterior absorbe nuestro tamaño
-                    free(list_remove(mapa_memoria, i)); // Nos borramos a nosotros mismos
-                   log_info(logger, "DEBUG - Coalescencia IZQUIERDA: Uniendo base %d (%d bytes) con base %d (%d bytes)", 
-                         ant->base, ant->tamanio, b->base, b->tamanio);
-                }
+            // Miramos si el bloque anterior también está libre
+        if (i - 1 >= 0) {
+            t_bloque* ant = list_get(mapa_memoria, i - 1);
+            if (ant->esta_libre) {
+                // 1. PRIMERO IMPRIMIMOS (Mientras 'b' sigue vivo)
+                log_info(logger, "DEBUG - Coalescencia IZQUIERDA: Uniendo base %d (%d bytes) con base %d (%d bytes)", 
+                    ant->base, ant->tamanio, b->base, b->tamanio);
+                    
+                
+                ant->tamanio += b->tamanio;
+                free(list_remove(mapa_memoria, i)); 
             }
+        }
             
             break; // se encontro y liberamos el segmento,salimos del for
         }
@@ -677,7 +689,7 @@ void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
             memcpy(buffer_bloque, datos_segmento + bytes_enviados, bytes_a_enviar);
             send(socket_swap, buffer_bloque, tam_bloque_swap, 0);
 
-            recibir_operacion(socket_swap); // Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
+            //recibir_operacion(socket_swap); // Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
             free(buffer_bloque);
             
             bytes_enviados += bytes_a_enviar;

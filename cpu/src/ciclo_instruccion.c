@@ -139,6 +139,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         else if (strcmp(opcode, "EXIT") == 0) {
             log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
             pcb_actual->estado_actual = EXIT;
+            pcb_actual->motivo_exit = MOTIVO_SUCCESS; // <--- AGREGAR
             seguir_ejecutando = 0;
         }
         else if (strcmp(opcode, "SUM") == 0) {
@@ -268,6 +269,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 if (dir_fisica == -1) {
                     log_error(logger, "Segmentation Fault en MOV_OUT para PID %d", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT;
+                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;// <--- AGREGAR
                     seguir_ejecutando = 0;
                 } else {
                     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_a_escribir);
@@ -286,6 +288,8 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 }
             } else {
                 log_error(logger, "Error en MOV_OUT: Registros no válidos.");
+                pcb_actual->estado_actual = EXIT; 
+                seguir_ejecutando = 0;            
             }
         }
         else if (strcmp(opcode, "MOV_IN") == 0) {
@@ -308,6 +312,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 if (dir_fisica == -1) {
                     log_error(logger, "Segmentation Fault en MOV_IN para PID %d", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT; 
+                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
                     seguir_ejecutando = 0;
                 } else {
                     log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Tamaño: %d", pcb_actual->pid, dir_fisica, tamanio_a_leer);
@@ -346,6 +351,8 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 }
             } else {
                 log_error(logger, "Error en MOV_IN: Registros no válidos.");
+                pcb_actual->estado_actual = EXIT; 
+                seguir_ejecutando = 0;            
             }
         }
         else if (strcmp(opcode, "COPY_MEM") == 0) {

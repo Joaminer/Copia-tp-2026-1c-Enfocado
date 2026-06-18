@@ -111,6 +111,12 @@ typedef struct
     uint32_t DI;
 } t_registros;
 
+
+typedef enum {
+    MOTIVO_SUCCESS,
+    MOTIVO_SEG_FAULT,
+    MOTIVO_OUT_OF_MEMORY
+} t_motivo_exit;
 // 3.bloque de control (PCB)
 typedef struct {
     uint32_t pid;
@@ -129,6 +135,7 @@ typedef struct {
 
     //Herencia
     uint32_t prioridad_original;
+    t_motivo_exit motivo_exit;
 } t_pcb;
 
 typedef struct
