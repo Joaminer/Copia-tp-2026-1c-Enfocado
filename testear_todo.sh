@@ -21,7 +21,11 @@ echo "========================================"
 # El 'exec bash' final evita que la ventana se cierre de golpe si el programa tira un Segmentation Fault
 
 gnome-terminal --title="Kernel Memory" -- bash -c "cd kernel_memory && ./bin/kernel_memory config/kernel_memory.config; exec bash"
-gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config ../scripts/proceso_1.txt; exec bash"
+
+echo "⏳ Esperando 2 segundos para que Kernel Memory abra su puerto..."
+sleep 2 
+
+gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config padre.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2

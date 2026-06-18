@@ -142,11 +142,19 @@ int main(int argc, char* argv[]) {
     int conexion_km = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_km != -1) {
         log_info(logger, "## Conectado a Kernel Memory");
-        
-        // Usamos la función de protocolo para enviar el Handshake
         enviar_codigo_operacion(conexion_km, HANDSHAKE_MS_MEMORIA);
-        
         send(conexion_km, &tam_memoria, sizeof(int), 0);
+
+        // ---> NUEVO: Hilo para escuchar los pedidos de lectura/escritura del Kernel Memory
+        t_args_cliente* args_km = malloc(sizeof(t_args_cliente));
+        args_km->socket_cliente = conexion_km;
+        args_km->logger = logger;
+        
+        pthread_t hilo_km;
+        pthread_create(&hilo_km, NULL, manejar_cliente_cpu, (void*)args_km);
+        pthread_detach(hilo_km);
+        // --------------------------------------------------------------------------
+
     } else {
         log_error(logger, "Fallo la conexión con Kernel Memory en %s:%s", ip_kernel_memory, puerto_kernel_memory);
         free(memoria_fisica);

@@ -5,8 +5,6 @@
 /*
  * Función auxiliar utilizada por las colecciones de las commons (listas/colas) 
  * para liberar la memoria dinámica de un Bloque de Control de Proceso (PCB).
- * Evita la pérdida de memoria al liberar primero los atributos internos (como strings)
- * antes de destruir la estructura principal.
  */
 void destruir_pcb(void* elemento) {
     t_pcb* pcb = (t_pcb*) elemento;
@@ -37,12 +35,12 @@ void destruir_cpu(void* elemento) {
 
 /*
  * Elimina la estructura de una interfaz de entrada/salida (I/O).
- * Se encarga de vaciar y destruir la cola interna de procesos bloqueados
- * antes de liberar las cadenas de texto dinámicas y la estructura en sí.
  */
 void destruir_io(void* elemento) {
     t_io_informacion* io = (t_io_informacion*) elemento;
-    list_destroy_and_destroy_elements(io->cola_bloqueados, free);
+    if (io->cola_bloqueados != NULL) {
+        list_destroy_and_destroy_elements(io->cola_bloqueados, free);
+    }
     free(io->nombre);
     free(io->tipo);
     free(io);
@@ -55,83 +53,85 @@ void destruir_pedido(void* elemento) {
     }
     free(pedido);
 }
-void destruir_pedido(void* elemento) {
-    t_pedido* pedido = (t_pedido*) elemento;
-    if (pedido->path != NULL) {
-        free(pedido->path);
-    }
-    
-    if (recurso->cola_bloqueados != NULL) {
-        queue_destroy_and_destroy_elements(recurso->cola_bloqueados, destruir_pcb);
-    }
-    
-    // 3. Liberamos el contenedor del recurso
-    free(recurso);
-}
 /*
  * Rutina central de "Apagado Seguro" (Graceful Shutdown).
- * Se ejecuta automáticamente al interceptar una señal del sistema operativo (como SIGINT / Ctrl+C).
- * Su objetivo es recorrer todas las estructuras globales y desasignar la memoria 
- * paso a paso, garantizando que Valgrind no reporte fugas de memoria al finalizar la ejecución.
  */
 void terminar_programa(int señal) {
     log_warning(logger_global, "¡Apagando el Scheduler de forma segura!");
 
     if (contexto_global != NULL) {
         
-        // 1. Vacía las colas de estados
-        // 1. Limpieza de Sockets (¡NUEVO!)
-        // Cerramos los dos cables hacia la memoria
+        // 1. Limpieza de Sockets
         if(contexto_global->socket_km_operaciones != -1) close(contexto_global->socket_km_operaciones);
         if(contexto_global->socket_km_alertas != -1) close(contexto_global->socket_km_alertas);
 
-        // 2. Vaciar Colas de Procesos
+        // 2. Liberar Diccionarios (Sin destruir los elementos internos, ya que se destruyen en las colas)
+        if (contexto_global->diccionario_pcbs != NULL)
+            dictionary_destroy(contexto_global->diccionario_pcbs);
+            
+        if (contexto_global->diccionario_mutexes != NULL)
+            dictionary_destroy(contexto_global->diccionario_mutexes);
+
+        // 3. Vaciar Colas de Procesos Simples
         if (contexto_global->cola_ready != NULL)
             list_destroy_and_destroy_elements(contexto_global->cola_ready, destruir_pcb);
             
-        // (¡NUEVO!) Limpiamos la cola de pedidos que usa el Largo Plazo
+        if (contexto_global->cola_exit != NULL)
+            queue_destroy_and_destroy_elements(contexto_global->cola_exit, destruir_pcb);
+            
+        if (contexto_global->lista_susp_ready != NULL)
+            list_destroy_and_destroy_elements(contexto_global->lista_susp_ready, destruir_pcb);
+
         if (contexto_global->cola_pedidos != NULL)
             queue_destroy_and_destroy_elements(contexto_global->cola_pedidos, destruir_pedido);
             
         if (contexto_global->buzon_procesos_finalizados_espera != NULL)
             queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
-        // 3. Hardware (CPU e IO)
+        // 4. Limpieza Estructuras Multinivel (CMN)
+        if (contexto_global->colas_ready != NULL) {
+            for (int i = 0; i < contexto_global->cantidad_prioridades; i++) {
+                if (contexto_global->colas_ready[i] != NULL) {
+                    list_destroy_and_destroy_elements(contexto_global->colas_ready[i], destruir_pcb);
+                }
+                pthread_mutex_destroy(&(contexto_global->m_colas_ready[i]));
+            }
+            free(contexto_global->colas_ready);
+            free(contexto_global->m_colas_ready);
+        }
+
+        // 5. Hardware (CPU e IO)
         if (contexto_global->diccionario_io != NULL)
             dictionary_destroy_and_destroy_elements(contexto_global->diccionario_io, destruir_io);
             
         if (contexto_global->cpus_conectadas != NULL)
             list_destroy_and_destroy_elements(contexto_global->cpus_conectadas, destruir_cpu);
 
-        // 4. Sincronización (Mutex y Semáforos)
+        // 6. Sincronización (Mutex y Semáforos)
         pthread_mutex_destroy(&(contexto_global->m_cola_ready));
-        pthread_mutex_destroy(&(contexto_global->m_pedidos)); // ¡NUEVO!
-        pthread_mutex_destroy(&(contexto_global->m_pid));     // ¡NUEVO!
-        pthread_mutex_destroy(&(contexto_global->m_cpus));
- 
-        pthread_mutex_destroy(&(contexto_global->m_mutexes));
-        // --------------------
-
-        // 4. Sincronización (Mutex y Semáforos)
-        pthread_mutex_destroy(&(contexto_global->m_cola_ready));
-        pthread_mutex_destroy(&(contexto_global->m_cola_new));
         pthread_mutex_destroy(&(contexto_global->m_cola_exit));
+        pthread_mutex_destroy(&(contexto_global->m_pedidos)); 
+        pthread_mutex_destroy(&(contexto_global->m_pid));     
         pthread_mutex_destroy(&(contexto_global->m_cpus));
- 
-        pthread_mutex_destroy(&(contexto_global->m_mutexes));
-        // --------------------
-
+        pthread_mutex_destroy(&(contexto_global->m_diccionario_io));
+        pthread_mutex_destroy(&(contexto_global->m_susp_ready));
+        pthread_mutex_destroy(&(contexto_global->m_buzon_eventos));
+        pthread_mutex_destroy(&(contexto_global->m_pausa_planificacion));
+        
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
         sem_destroy(&(contexto_global->sem_procesos_new));
+        sem_destroy(&(contexto_global->sem_compactacion));
+        sem_destroy(&(contexto_global->sem_evento_en_buzon));
+        sem_destroy(&(contexto_global->sem_recursos_liberados));
 
-        // Finalmente, libera el bloque contenedor principal
-        // 5. Liberar el contenedor principal
+        // 7. Liberar el contenedor principal 
         free(contexto_global);
+        contexto_global = NULL;
     }
 
-    log_destroy(logger_global);
-    config_destroy(config_global);
+    if (logger_global != NULL) log_destroy(logger_global);
+    if (config_global != NULL) config_destroy(config_global);
     
     printf("Apagado completo. ¡Adiós!\n");
     exit(EXIT_SUCCESS); 

@@ -1,3 +1,3 @@
-[INFO] 21:47:38:889 SLEEP/(16663:16663): ## Conectado a Kernel Scheduler
-[0m[INFO] 21:47:38:889 SLEEP/(16663:16663): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[INFO] 18:35:54:566 SLEEP/(7402:7402): ## Conectado a Kernel Scheduler
+[0m[INFO] 18:35:54:566 SLEEP/(7402:7402): Módulo de IO (SLEEP) listo y a la espera de peticiones.
 [0m

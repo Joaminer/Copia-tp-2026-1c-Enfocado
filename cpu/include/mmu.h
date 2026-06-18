@@ -1,11 +1,10 @@
-#ifndef GLOBALES_CPU_H
-#define GLOBALES_CPU_H
+#ifndef MMU_H
+#define MMU_H
 
-#include <commons/log.h>
-#include <commons/config.h>
-#include <stdint.h>
-extern t_log* logger;
-extern t_config* config;
-extern uint32_t variable_global_tam_max_segmento; //MMU
+#include "../../utils/src/utils/estructuras.h"
+#include <stdint.h>                              
+#include "../../utils/src/utils/protocolo.h"
+#include "../include/globales_cpu.h"
+int mmu_traducir(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio_a_leer_escribir, uint32_t tam_max_segmento);
 
 #endif

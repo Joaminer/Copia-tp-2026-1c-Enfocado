@@ -15,12 +15,14 @@ typedef enum
     HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
     //Dsp hay que agregarle mas para el resto de checkpoints
 
-     //Operaciones de Kernel Memory (Checkpoint 2) ---
+     //Operaciones de Kernel Memory y CPU
     PEDIDO_INSTRUCCION,   
     CREAR_PROCESO,        
     PEDIDO_ESPACIO_LIBRE, 
-    LECTURA_MEMORIA,      
-    ESCRITURA_MEMORIA,    
+    LECTURA_MEMORIA,    //CPU - MOV_OUT
+    ESCRITURA_MEMORIA,  //CPU - MOV_IN
+    LECTURA_IO,         //KS - STDOUT
+    ESCRITURA_IO,       //KS - STDIN
 
     // -- Generales
     RESPUESTA_OK,
@@ -54,7 +56,7 @@ typedef enum
     
     PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
     RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
-
+DES_SUSPENDER_PROCESO,
 
 
     MEMORIA_CORRUPTA,
@@ -64,7 +66,22 @@ typedef enum
     CREACION_SEGMENTO,
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
-    ERROR_OUT_OF_MEMORY
+    ERROR_OUT_OF_MEMORY,
+    SUSPENDER_PROCESO,
+PEDIDO_TABLA_SEGMENTOS,
+    
+    //COMPACTACION
+    REQUIERE_COMPACTACION,
+    INTERRUPCION_COMPACTACION,
+    EJECUTAR_COMPACTACION,
+// --- NUEVOS CÓDIGOS PARA LA FASE 2: SWAP ---
+    RESERVAR_ESPACIO_SWAP, // KM te pide reservar X bloques para un proceso nuevo
+    ESCRIBIR_BLOQUE_SWAP,  // KM te manda la info de la RAM para guardarla en tu archivo .bin
+    LEER_BLOQUE_SWAP,      // KM te pide recuperar info de tu .bin para volver a meterla en la RAM
+    LIBERAR_ESPACIO_SWAP  // KM te avisa que un proceso murió y podés limpiar tu Bitmap
+
+
+    
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados
@@ -94,6 +111,12 @@ typedef struct
     uint32_t DI;
 } t_registros;
 
+
+typedef enum {
+    MOTIVO_SUCCESS,
+    MOTIVO_SEG_FAULT,
+    MOTIVO_OUT_OF_MEMORY
+} t_motivo_exit;
 // 3.bloque de control (PCB)
 typedef struct {
     uint32_t pid;
@@ -109,6 +132,10 @@ typedef struct {
     char* path_script;         // (No se manda a la CPU, solo se usa local)
     t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
     int socket_cpu;            // (No se manda a la CPU, solo se usa local)
+
+    //Herencia
+    uint32_t prioridad_original;
+    t_motivo_exit motivo_exit;
 } t_pcb;
 
 typedef struct
@@ -133,7 +160,8 @@ typedef struct {
 typedef struct {
     int id_segmento;
     uint32_t base_fisica;
-    uint32_t tamanio; // Funciona como limite
+    uint32_t tamanio;
+    t_list* bloques_swap; // ¡NUEVO! Lista de enteros con los IDs de los bloques en el archivo .bin
 } t_segmento;
 
 // Representa todo lo que la Memoria sabe de un proceso
