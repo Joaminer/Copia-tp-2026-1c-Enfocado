@@ -409,10 +409,7 @@ void atender_mem_alloc(t_args_cliente* args) {
         
         list_add(pcb_actual->tabla_segmentos, nuevo_segmento);
 
-        agregar_proceso_a_ready(contexto_global, pcb_actual);
-        marcar_cpu_libre(args->socket_cliente);
-        sem_post(&(contexto_global->sem_procesos_ready));
-        sem_post(&(contexto_global->sem_cpu_libre));
+        enviar_pcb(args->socket_cliente, pcb_actual, PCB_DISPATCH); 
     } 
     else {
         pcb_actual->estado_actual = EXIT;
@@ -446,11 +443,7 @@ void atender_mem_free(t_args_cliente* args) {
     log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
 
 
-    agregar_proceso_a_ready(contexto_global, pcb);
-    marcar_cpu_libre(args->socket_cliente);
-    
-    sem_post(&(contexto_global->sem_procesos_ready)); // Hay un nuevo proceso en READY
-    sem_post(&(contexto_global->sem_cpu_libre));      // La CPU quedó vacía y disponible
+    enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH);
 }
 
 //------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
