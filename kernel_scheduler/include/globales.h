@@ -29,8 +29,6 @@ typedef struct
     t_queue* cola_pedidos; 
     pthread_mutex_t m_pedidos;
 
-    t_queue *cola_pedidos;
-    pthread_mutex_t m_pedidos;
 
     t_list *cpus_conectadas;
     pthread_mutex_t m_cpus;
@@ -67,16 +65,6 @@ typedef struct
     pthread_mutex_t m_pid;
     bool preemption_enabled;
 
-<<<<<<< HEAD
-    // --- LO QUE AGREGASTE PARA MEDIANO PLAZO (SIN DUPLICADOS) ---
-    pthread_mutex_t m_susp_ready;   
-    sem_t sem_recursos_liberados;  
-} t_informacion_planificador;
-
-
-typedef struct {
-    char* identificador;
-=======
     t_list **colas_ready;
     int cantidad_prioridades;
     char **algoritmos_por_cola;
@@ -98,40 +86,10 @@ typedef struct {
 typedef struct
 {
     char *identificador;
->>>>>>> feature/fase2-swap
     int socket_dispatch;
     int socket_interrupt;
     bool esta_libre;
     uint32_t pid_ejecutando;
-<<<<<<< HEAD
-    uint32_t prioridad_ejecutando; 
-} t_cpu_informacion;
-
-
-typedef struct {
-    char* nombre;      // "SLEEP", "STDIN", "STDOUT"
-    int socket;
-    char* tipo;        // SLEEP, STDIN, STDOUT
-    t_list* cola_bloqueados;    // Lista de PCBs esperando esta interfaz
-    pthread_mutex_t m_cola;     // Mutex para proteger la lista
-    uint32_t pid_usando;        // PID que tiene el recurso ahora (0 si está libre)
-} t_io_informacion;
-
-
-typedef struct {
-    t_pcb* pcb;                 // El proceso que está esperando
-    uint32_t p1;                // Parámetro 1: Puede ser Tiempo (ms) o Dirección Lógica
-    uint32_t p2;                // Parámetro 2: Puede ser el Tamaño (bytes)
-    t_list* direcciones_fisicas; // (Opcional) Lista de t_acceso_memoria ya traducidos
-} t_io_generico_args;
-
-
-typedef struct {
-    t_io_informacion* io;       // Para saber con qué socket hablar
-    t_io_generico_args* task;    // Los datos del proceso
-} t_io_thread_args;
-typedef struct {
-=======
     uint32_t prioridad_ejecutando;
 } t_cpu_informacion;
 
@@ -160,7 +118,6 @@ typedef struct
 } t_io_thread_args;
 typedef struct
 {
->>>>>>> feature/fase2-swap
     t_log *logger;
     t_config *config;
     char *puerto_escucha;
@@ -184,27 +141,6 @@ typedef struct
     t_io_informacion *io;
 } t_io_std_args;
 
-<<<<<<< HEAD
-typedef struct {
-    char* nombre_recurso;
-    int pid_duenio; // PID del proceso que lo tiene. Si es -1, está libre.
-    t_queue* cola_bloqueados; // Cola de PCBs esperando por esta llave
-} t_recurso;
-struct{
-    char* path;
-    uint32_t prioridad;
-} t_pedido;                   // NUEVO
-
-
-typedef struct {
-    char* nombre;
-    int valor;           // 1: Libre, 0: Ocupado
-    uint32_t pid_duenio; // PID del proceso que lo tiene
-    t_queue* cola_bloqueados; // Procesos esperando este mutex
-} t_mutex_simulado;
-
-
-=======
 typedef struct
 {
     char *path;
@@ -218,7 +154,6 @@ typedef struct
     uint32_t pid_duenio;      // PID del proceso que lo tiene
     t_queue *cola_bloqueados; // Procesos esperando este mutex
 } t_mutex_simulado;
->>>>>>> feature/fase2-swap
 
 // ============================================================
 // 2. VARIABLES GLOBALES

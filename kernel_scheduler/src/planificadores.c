@@ -185,11 +185,6 @@ void *planificador_largo_plazo(void *arg)
             log_error(logger_global, "Error: Desconexión de Memoria al intentar crear PID %d", pcb->pid);
             destruir_pcb(pcb);
         }
-        else
-        {
-            log_error(logger_global, "Error: Desconexión de Memoria al intentar crear PID %d", pcb->pid);
-            destruir_pcb(pcb);
-        }
 
         // 6. Limpieza del pedido (el "ticket" de entrada)
         free(pedido->path);

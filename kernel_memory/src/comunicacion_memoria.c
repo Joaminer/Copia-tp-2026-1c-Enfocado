@@ -63,11 +63,13 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
                 
             case PEDIDO_INSTRUCCION: {
-
                 uint32_t pid, pc;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+                recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL); 
+                
                 char pid_str[15]; sprintf(pid_str, "%d", pid);
                 char* path_archivo = dictionary_get(diccionario_rutas, pid_str);
+                // ...
                 if (path_archivo == NULL) break;
                 char ruta_completa[512];
                 sprintf(ruta_completa, "%s/%s", basepath_scripts, path_archivo);
@@ -77,15 +79,23 @@ void* manejar_cliente_memoria(void* arg) {
 
             
             case CREAR_PROCESO: {
+                // ---> AGREGAR ESTA LÍNEA PARA DECLARAR LAS VARIABLES <---
+                uint32_t tam_buffer, pid, tam_path; 
+                
                 recv(socket_cliente, &tam_buffer, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &tam_path, sizeof(uint32_t), MSG_WAITALL);
+                
                 char* path_script = malloc(tam_path + 1);
                 recv(socket_cliente, path_script, tam_path, MSG_WAITALL);
                 path_script[tam_path] = '\0'; 
-                char pid_str[15]; sprintf(pid_str, "%d", pid);
+                
+                char pid_str[15]; 
+                sprintf(pid_str, "%d", pid);
                 dictionary_put(diccionario_rutas, pid_str, strdup(path_script));
+                
                 crear_proceso_en_memoria(socket_cliente, pid, logger);
+                
                 free(path_script);
                 break;
             }

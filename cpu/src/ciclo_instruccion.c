@@ -54,14 +54,7 @@ int obtener_tamanio_registro(char* nombre_reg) {
 }
 
 
-//Funcion auxiliar para determinar cuantos bytes hay que leer o escribir en la memoria dependiendo del registro que venga en la instruccion
-uint32_t obtener_tamanio_registro(char* registro) { 
-    if (strcmp(registro, "AX") == 0 || strcmp(registro, "BX") == 0 || 
-        strcmp(registro, "CX") == 0 || strcmp(registro, "DX") == 0) {
-        return 1; // Registros de 1 byte
-    }
-    return 4; // EAX, EBX, ECX, EDX, SI, DI son de 4 bytes
-}
+
 
 /*
  * Ejecuta el ciclo de vida completo de un proceso asignado a la CPU.
