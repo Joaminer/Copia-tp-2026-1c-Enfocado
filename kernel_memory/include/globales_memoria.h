@@ -26,19 +26,13 @@ typedef struct {
     uint32_t limite_fisico;
 } t_memory_stick_info;
 
-<<<<<<< HEAD
-extern uint32_t segment_max_size; //Antes era "extern int tamanio_pagina;" pero no estaba bien!
-=======
 extern uint32_t segment_max_size;
->>>>>>> feature/fase2-swap
 extern t_dictionary* diccionario_contextos;
 extern t_list* memory_sticks_conectados;
 extern uint32_t memoria_total_disponible;
 extern int contador_ms;
 extern t_dictionary* diccionario_rutas;
 extern char* basepath_scripts;
-<<<<<<< HEAD
-=======
 
 // --- ADMINISTRACIÓN DINÁMICA ---
 extern t_list* mapa_memoria;       // La lista de t_bloque
@@ -48,5 +42,4 @@ extern t_bitarray* bitmap_swap;
 extern int tam_bloque_swap;
 
 extern int socket_swap;
->>>>>>> feature/fase2-swap
 #endif
