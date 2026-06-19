@@ -32,6 +32,7 @@ t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, u
         }
     }
     pthread_mutex_unlock(&(ctx->m_cpus));
+
     return cpu_asignada;
 }
 /*
@@ -175,13 +176,15 @@ void *planificador_largo_plazo(void *arg)
 
                 // Despertamos al Corto Plazo
                 sem_post(&(contexto_global->sem_procesos_ready));
-                chequear_desalojo_por_prioridad(pcb); 
             }
-            else {
+            else
+            {
                 log_error(logger_global, "Error: Memoria rechazó la creación del PID %d", pcb->pid);
                 destruir_pcb(pcb); // Limpieza para evitar fugas
             }
-        } else {
+        }
+        else
+        {
             log_error(logger_global, "Error: Desconexión de Memoria al intentar crear PID %d", pcb->pid);
             destruir_pcb(pcb);
         }
@@ -247,7 +250,6 @@ void *hilo_contador_quantum(void *arg)
         t_cpu_informacion *cpu = list_get(contexto_global->cpus_conectadas, i);
         if (!cpu->esta_libre && cpu->pid_ejecutando == target_pid)
         {
-            //2
             cpu_del_proceso = cpu;
             break;
         }

@@ -66,9 +66,10 @@ int main(int argc, char* argv[]) {
     memory_sticks_conectados = list_create();
     diccionario_rutas = dictionary_create();
     
-    
+    // TUYO (Equipo 1)
     mapa_memoria = list_create(); 
 
+    // Inicia el servidor de escucha para atender a CPU y Scheduler (Mejora del Equipo 2)
     int servidor = iniciar_servidor(NULL, puerto_escucha, logger);
     if (servidor == -1) {
         log_error(logger, "Fallo al iniciar el servidor (¿Puerto ocupado?). Cerrando módulo.");

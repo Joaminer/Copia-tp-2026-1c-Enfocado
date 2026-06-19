@@ -1,0 +1,3 @@
+INIT_PROC p_alpha.txt 1
+INIT_PROC p_beta.txt 2
+EXIT

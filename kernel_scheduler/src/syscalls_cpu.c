@@ -2,10 +2,8 @@
 #include "../../utils/src/utils/protocolo.h"
 #include <string.h>
 
-
 #include "../include/limpieza.h"         
-#include "../include/planificadores.h"  
-#include "../include/memoria.h"        
+#include "../include/planificadores.h"        
 
 void* hilo_io_sleep(void* args);
 void* hilo_io_stdin(void* args);
@@ -591,24 +589,11 @@ void* hilo_io_stdin(void* args) {
     uint32_t dir_logica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
-    // 1. Traducir Dir. Lógica a lista de Dir. Físicas (MMU)
-    t_list* accesos = translate_logical_to_list(pcb, dir_logica, tamanio);
-    
-    // --- PROTECCIÓN CONTRA SEGFAULT ---
-    if (accesos == NULL) {
-        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
-        finalizar_y_replanificar_io(thread_data->io, pcb);
-        free(thread_data->task); 
-        free(thread_data);
-        return NULL;
-    }
-
-    // 2. Pedir al módulo STDIN que pida al usuario el texto por consola
+    // 1. Pedir al modulo STDIN que pida al usuario el texto por consola
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
     send(thread_data->io->socket, &tamanio, sizeof(uint32_t), 0); 
-    
-    // 3. Vaciamos el OpCode
+
     int respuesta_io = recibir_operacion(thread_data->io->socket); 
     
     if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
@@ -653,42 +638,31 @@ void* hilo_io_stdout(void* args) {
     uint32_t dir_logica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
-    // 1. Traducir Dir. Lógica a lista de Dir. Físicas (MMU)
-    t_list* accesos = translate_logical_to_list(pcb, dir_logica, tamanio);
-    
-    // --- PROTECCIÓN CONTRA SEGFAULT ---
-    if (accesos == NULL) {
-        // La MMU ya mató al proceso, pero debemos avanzar la cola de la interfaz IO
-        finalizar_y_replanificar_io(thread_data->io, pcb);
-        free(thread_data->task); 
-        free(thread_data);
-        return NULL;
-    }
+    // 1. Pedir a KERNEL MEMORY que lea los datos
+    enviar_pedido_lectura_io(contexto_global->socket_km_operaciones, pcb->pid, dir_logica, tamanio);
 
-    // 2. Pedir a KERNEL MEMORY los datos de esas direcciones físicas
-    send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
-
-    // 3. Esperar confirmación y datos de Kernel Memory
+    // 2. Esperamos la confirmacion y la carga de la memoria
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
     
     if (respuesta_km == RESPUESTA_OK) {
+        // Obtenemos los bytes que nos mandó la memoria
         void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, tamanio);
 
         // El modulo IO STDOUT espera imprimir un string, 
-        // lo convertimos al mismo formato y hacemos que termine en caracter nulo (\0)
+        // por lo que tenemos que convertir al mismo formato y que termine en el caracter nulo (\0)
         char* texto_a_imprimir = malloc(tamanio + 1);
         memcpy(texto_a_imprimir, datos_leidos, tamanio);
         texto_a_imprimir[tamanio] = '\0';
 
-        // 4. Mandar esos datos formateados al modulo STDOUT fisico
+        // 3. Mandar esos datos formateados al modulo STDOUT fisico
         enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
         send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
         send_message(thread_data->io->socket, texto_a_imprimir);
         
-        // Esperamos que la consola nos devuelva el OK de que ya imprimió
+        // Esperamos que la consola nos devuelva el OK de que ya imprimio
         recibir_operacion(thread_data->io->socket); 
 
-        // 5. Limpieza de buffers y replanificación del proceso
+        // 4. Limpieza de buffers y replanificación del proceso
         finalizar_y_replanificar_io(thread_data->io, pcb);
         
         free(datos_leidos);
@@ -696,21 +670,21 @@ void* hilo_io_stdout(void* args) {
     } else {
         log_error(logger_global, "Error: Kernel Memory rechazó la lectura de STDOUT para PID %d", pcb->pid);
         
-        // Si la memoria aborta, mandamos el proceso a EXIT 
+        // Si la memoria aborta (Segmentation Fault en KM)
+        // mandamos el proceso a EXIT y liberamos la cola de la interfaz
         pcb->estado_actual = EXIT;
         
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
         queue_push(contexto_global->cola_exit, pcb);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
 
+        // Avanzamos la IO pero el proceso actual muere
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
 
-    // Liberamos las estructuras
-    list_destroy_and_destroy_elements(accesos, free);
+    // Liberamos las estructuras del hilo
     free(thread_data->task); 
     free(thread_data);
-    
     return NULL;
 }
 

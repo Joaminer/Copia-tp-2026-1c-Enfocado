@@ -21,14 +21,13 @@
 typedef struct
 {
     int quantum;
-    char *algoritmo;              
-    char *path_inicial;           
-    int suspension_timeout;       // <--- SE QUEDA (estaba duplicado abajo)
-    int socket_km_operaciones; 
+    char *algoritmo;
+    char *path_inicial;
+    int suspension_timeout; // <--- SE QUEDA (estaba duplicado abajo)
+    int socket_km_operaciones;
 
-    t_queue* cola_pedidos; 
+    t_queue *cola_pedidos;
     pthread_mutex_t m_pedidos;
-
 
     t_list *cpus_conectadas;
     pthread_mutex_t m_cpus;

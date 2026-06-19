@@ -54,8 +54,6 @@ int obtener_tamanio_registro(char* nombre_reg) {
 }
 
 
-
-
 /*
  * Ejecuta el ciclo de vida completo de un proceso asignado a la CPU.
  * Consta de las etapas de Fetch (búsqueda), Decode (decodificación), 
@@ -215,19 +213,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t len_recurso = strlen(recurso) + 1;
             send(conexion_dispatch, &len_recurso, sizeof(uint32_t), 0);
             send(conexion_dispatch, recurso, len_recurso, 0);
-        }else if (strcmp(opcode, "MEM_FREE") == 0) {
-           uint32_t id_segmento = (uint32_t)atoi(tokens[1]);
-            log_info(logger, "## PID: %u - Ejecutando: MEM_FREE - ID: %u", pcb_actual->pid, id_segmento);
             
-            // --- ENVÍO DE LA SYSCALL ---
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_FREE);
-            enviar_codigo_operacion(conexion_dispatch, MEM_FREE); 
-            send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
-            
-            // IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
-            // solo estamos esperando que el Scheduler nos responda con el PCB actualizado.
-            pcb_actual->program_counter++; 
-            seguir_ejecutando = 0;
+            pcb_actual->program_counter++;
+            seguir_ejecutando = 0; // Desalojamos la CPU
         }
         else if (strcmp(opcode, "MEM_ALLOC") == 0) {
             uint32_t id_segmento = (uint32_t)atoi(tokens[1]);

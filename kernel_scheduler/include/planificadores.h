@@ -28,6 +28,4 @@ t_pcb* extraer_proximo_de_ready(t_informacion_planificador* ctx);
 //COMPACTACION
 int agregar_proceso_a_ready_al_frente(t_informacion_planificador *ctx, t_pcb *pcb);
 
-t_pcb* crear_pcb(uint32_t pid, uint32_t prioridad, char *path);
-t_cpu_informacion* obtener_y_ocupar_cpu_libre(t_informacion_planificador* ctx, uint32_t pid);
 #endif
