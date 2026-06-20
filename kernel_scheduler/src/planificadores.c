@@ -205,23 +205,20 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
     t_pcb *pcb = malloc(sizeof(t_pcb));
     pcb->pid = pid;
     pcb->prioridad = prioridad;
-    pcb->prioridad_original = prioridad; //Herencia
+    pcb->prioridad_original = prioridad; // Herencia
     pcb->estado_actual = NEW;
 
-    // Almacena una copia segura e independiente de la cadena de texto
-    // para prevenir corrupción de memoria si la variable de origen se destruye.
+    // Almacena una copia segura e independiente
     pcb->path_script = strdup(path);
 
-    // Establece el contador de programa y blanquea los registros internos simulados.
     pcb->program_counter = 0;
-    pcb->registros_cpu.AX = 0;
-    pcb->registros_cpu.BX = 0;
-    pcb->registros_cpu.CX = 0;
-    pcb->registros_cpu.DX = 0;
-
-    // <-- INICIALIZACIÓN DE LA TABLA DE SEGMENTOS -->
+    
+    // <-- INICIALIZACIÓN DE LA TABLA DE SEGMENTOS Y REGISTROS -->
     pcb->tabla_segmentos = list_create();
-
+    
+    // El memset ya blanquea todos los registros (AX, BX, EAX, SI, DI, etc.) a 0
+    memset(&(pcb->registros_cpu), 0, sizeof(t_registros));
+    
     return pcb;
 }
 

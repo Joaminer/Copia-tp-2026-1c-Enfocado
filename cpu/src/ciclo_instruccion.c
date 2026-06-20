@@ -38,19 +38,18 @@ void* obtener_puntero_registro(t_pcb* pcb, char* nombre_reg) {
 /**
  * @brief Devuelve la cantidad de bytes que ocupa un registro específico.
  */
-int obtener_tamanio_registro(char* nombre_reg) {
-    // Si tiene 2 letras y empieza con A, B, C o D, es de 8 bits (1 byte)
-    if (string_length(nombre_reg) == 2 && 
-       (nombre_reg[0] == 'A' || nombre_reg[0] == 'B' || nombre_reg[0] == 'C' || nombre_reg[0] == 'D')) {
-        return 1; 
+int obtener_tamanio_registro(char* registro) {
+    if (strcmp(registro, "AX") == 0 || strcmp(registro, "BX") == 0 ||
+        strcmp(registro, "CX") == 0 || strcmp(registro, "DX") == 0) {
+        return 1; // 8 bits
+    } 
+    else if (strcmp(registro, "EAX") == 0 || strcmp(registro, "EBX") == 0 ||
+             strcmp(registro, "ECX") == 0 || strcmp(registro, "EDX") == 0 ||
+             strcmp(registro, "SI") == 0 || strcmp(registro, "DI") == 0 || // ¡ACÁ ESTÁ LA CLAVE!
+             strcmp(registro, "PC") == 0) {
+        return 4; // 32 bits
     }
-    
-    // Si tiene 3 letras (EAX...) o es DI / SI, es de 32 bits (4 bytes)
-    if (string_length(nombre_reg) == 3 || string_equals_ignore_case(nombre_reg, "DI") || string_equals_ignore_case(nombre_reg, "SI")) {
-        return 4;
-    }
-    
-    return 0; // Registro inválido
+    return 0;
 }
 
 
@@ -71,13 +70,15 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
         send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
         
-        recibir_operacion(conexion_memoria); // Drena el OK
+        int opcode_respuesta=recibir_operacion(conexion_memoria); // Drena el OK
+        log_info(logger, "DEBUG: Recibí respuesta de Memoria OpCode: %d", opcode_respuesta);
         char* instruccion_completa = recibir_instruccion(conexion_memoria);
-        
+        string_trim(&instruccion_completa);
+        log_info(logger, "DEBUG: Instrucción leída de Memoria: '%s'", instruccion_completa);
         // --- 2. DECODE ---
         char** tokens = string_split(instruccion_completa, " ");
         char* opcode = tokens[0];
-
+        int cant_tokens = string_array_size(tokens);
         // --- 3. EXECUTE ---
        // Usamos tu variable 'opcode' en lugar de 'comando'
         if (strcmp(opcode, "SET") == 0) {
@@ -265,7 +266,14 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             seguir_ejecutando = 0; // Desalojamos la CPU
         }
         else if (strcmp(opcode, "MOV_OUT") == 0) {
-            // Ejemplo: MOV_OUT DI AX
+
+
+        if (cant_tokens < 3) {
+            log_error(logger, "Error de sintaxis en el script: faltan parámetros en MOV_OUT");
+            pcb_actual->estado_actual = EXIT;
+            seguir_ejecutando = 0; 
+        } else {
+        // Ejemplo: MOV_OUT DI AX
             char* reg_direccion = tokens[1];
             char* reg_datos = tokens[2]; 
             
@@ -309,8 +317,10 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 pcb_actual->estado_actual = EXIT; 
                 seguir_ejecutando = 0;            
             }
-        }
-        else if (strcmp(opcode, "MOV_IN") == 0) {
+            }
+            
+
+        }else if (strcmp(opcode, "MOV_IN") == 0) {
             // Ejemplo: MOV_IN CX DI
             char* reg_datos = tokens[1];
             char* reg_direccion = tokens[2]; 
@@ -417,6 +427,17 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 list_destroy_and_destroy_elements(accesos_origen, free);
                 pcb_actual->program_counter++;
             }
+        }else if (strcmp(opcode, "NOOP") == 0) {
+            log_info(logger, "## PID: %d - Ejecutando: NOOP", pcb_actual->pid);
+            // Simplemente no hace nada y avanza a la siguiente instrucción
+            pcb_actual->program_counter++;
+        } 
+        else {
+            // "Catch-all" para evitar loops infinitos si llega basura o typos
+            log_error(logger, "Instrucción desconocida o mal formateada: %s", opcode);
+            pcb_actual->estado_actual = EXIT;
+            
+            seguir_ejecutando = 0; 
         }
     
 

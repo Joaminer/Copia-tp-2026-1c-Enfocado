@@ -474,44 +474,45 @@ t_list *buffer_read_access_list(t_buffer *buffer)
     return list;
 }
 
-void send_memory_read_request(int socket, uint32_t pid, t_list *memory_accesses, uint32_t size)
-{
-    // 1. Avisamos que queremos LEER
-    enviar_codigo_operacion(socket, LECTURA_MEMORIA);
-
-    // 2. Mandamos la meta-data básica
-    send(socket, &pid, sizeof(uint32_t), 0);
-    send(socket, &size, sizeof(uint32_t), 0);
-
-    // 3. Mandamos la cantidad de fragmentos
-    uint32_t cant_accesos = list_size(memory_accesses);
-    send(socket, &cant_accesos, sizeof(uint32_t), 0);
-
-    // 4. Mandamos las direcciones y tamaños uno por uno
-    for (uint32_t i = 0; i < cant_accesos; i++)
-    {
-        t_acceso_memoria *acceso = list_get(memory_accesses, i);
-        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
-        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
-    }
-}
 void send_memory_write_request(int socket, uint32_t pid, t_list *memory_accesses, void *data, uint32_t size)
 {
     // 1. Avisamos qué vamos a hacer (Escribir)
     enviar_codigo_operacion(socket, ESCRITURA_MEMORIA);
 
-    // 2. Mandamos el PID
+    // 2. Mandamos PID, Tamaño Total y Cantidad de Accesos
     send(socket, &pid, sizeof(uint32_t), 0);
-
-    // 3. Extraemos la dirección física del único acceso contiguo
-    t_acceso_memoria *acceso = list_get(memory_accesses, 0);
-    send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
-
-    // 4. Mandamos el tamaño
     send(socket, &size, sizeof(uint32_t), 0);
+    int cant_acc = list_size(memory_accesses);
+    send(socket, &cant_acc, sizeof(int), 0);
 
-    // 5. Finalmente, mandamos la data cruda que el usuario tipeó en la consola
+    // 3. Iteramos y mandamos todos los accesos de la lista (Dir y Tam)
+    for(int i = 0; i < cant_acc; i++) {
+        t_acceso_memoria *acceso = list_get(memory_accesses, i);
+        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
+        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
+    }
+
+    // 4. Finalmente, mandamos la data cruda
     send(socket, data, size, 0);
+}
+
+void send_memory_read_request(int socket, uint32_t pid, t_list *memory_accesses, uint32_t size)
+{
+    // 1. Avisamos qué vamos a hacer (Leer)
+    enviar_codigo_operacion(socket, LECTURA_MEMORIA);
+
+    // 2. Mandamos PID, Tamaño Total y Cantidad de Accesos
+    send(socket, &pid, sizeof(uint32_t), 0);
+    send(socket, &size, sizeof(uint32_t), 0);
+    int cant_acc = list_size(memory_accesses);
+    send(socket, &cant_acc, sizeof(int), 0);
+
+    // 3. Iteramos y mandamos todos los accesos de la lista (Dir y Tam)
+    for(int i = 0; i < cant_acc; i++) {
+        t_acceso_memoria *acceso = list_get(memory_accesses, i);
+        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
+        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
+    }
 }
 void *recv_memory_buffer(int memory_socket, uint32_t size)
 {
