@@ -101,10 +101,12 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
                 
             case LECTURA_MEMORIA:
+            case LECTURA_IO:
                 procesar_lectura_memoria(socket_cliente, logger);
                 break;
                 
             case ESCRITURA_MEMORIA:
+            case ESCRITURA_IO:
                 procesar_escritura_memoria(socket_cliente, logger);
                 break;
                 

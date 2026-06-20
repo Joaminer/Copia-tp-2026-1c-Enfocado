@@ -119,22 +119,40 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             pcb_actual->program_counter++;
         }
         else if (strcmp(opcode, "STDIN") == 0 || strcmp(opcode, "STDOUT") == 0) {
-            uint32_t dir_logica = get_valor_registro(pcb_actual, tokens[1]);
-            uint32_t tamanio = get_valor_registro(pcb_actual, tokens[2]);
-            
-            log_info(logger, "## PID: %u - Ejecutando: %s - %u %u", pcb_actual->pid, opcode, dir_logica, tamanio);
-            
-            pcb_actual->estado_actual = BLOCK;
-            seguir_ejecutando = 0;
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", IO_SYSCALL);
-            enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
-            uint32_t len_opcode = strlen(opcode) + 1;
-            send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
-            send(conexion_dispatch, opcode, len_opcode, 0);
+            void* ptr_dir = obtener_puntero_registro(pcb_actual, tokens[1]);
+            void* ptr_tam = obtener_puntero_registro(pcb_actual, tokens[2]);
+            int tam_reg_dir = obtener_tamanio_registro(tokens[1]);
+            int tam_reg_tam = obtener_tamanio_registro(tokens[2]);
 
-            send(conexion_dispatch, &dir_logica, sizeof(uint32_t), 0);
-            send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
-            pcb_actual->program_counter++;
+            // Extraemos los valores correctos de los registros
+            uint32_t dir_logica = (tam_reg_dir == 1) ? *(uint8_t*)ptr_dir : *(uint32_t*)ptr_dir;
+            uint32_t tamanio = (tam_reg_tam == 1) ? *(uint8_t*)ptr_tam : *(uint32_t*)ptr_tam;
+            
+            log_info(logger, "## PID: %u - Ejecutando: %s - Logica: %u Tam: %u", pcb_actual->pid, opcode, dir_logica, tamanio);
+            
+            // --- 1. PASAMOS POR LA MMU OBLIGATORIAMENTE ---
+            int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tamanio, variable_global_tam_max_segmento);
+            
+            if (dir_fisica == -1) {
+                log_error(logger, "Segmentation Fault en %s para PID %d", opcode, pcb_actual->pid);
+                pcb_actual->estado_actual = EXIT;
+                pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
+                seguir_ejecutando = 0;
+            } else {
+                pcb_actual->estado_actual = BLOCK;
+                seguir_ejecutando = 0;
+                log_info(logger, "DEBUG CPU: Enviando OpCode %d con Dir Fisica: %d", IO_SYSCALL, dir_fisica);
+                enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
+                
+                uint32_t len_opcode = strlen(opcode) + 1;
+                send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
+                send(conexion_dispatch, opcode, len_opcode, 0);
+
+                // Mandamos la FÍSICA al Kernel Scheduler
+                send(conexion_dispatch, &dir_fisica, sizeof(uint32_t), 0);
+                send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
+                pcb_actual->program_counter++;
+            }
         }
         else if (strcmp(opcode, "EXIT") == 0) {
             log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);

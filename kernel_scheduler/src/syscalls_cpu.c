@@ -586,10 +586,9 @@ void* hilo_io_sleep(void* args) {
 void* hilo_io_stdin(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_logica = thread_data->task->p1;
+    uint32_t dir_fisica = thread_data->task->p1; // Llega física
     uint32_t tamanio = thread_data->task->p2;
 
-    // 1. Pedir al modulo STDIN que pida al usuario el texto por consola
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
     send(thread_data->io->socket, &tamanio, sizeof(uint32_t), 0); 
@@ -599,19 +598,22 @@ void* hilo_io_stdin(void* args) {
     if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
         char* texto_leido = recv_string(thread_data->io->socket);
 
-        // 2. Enviamos el paquete de escritura usando la función limpia de protocolo
-        enviar_pedido_escritura_io(contexto_global->socket_km_operaciones, pcb->pid, dir_logica, tamanio, texto_leido);
+        // 1. Armar la lista en lugar de usar enviar_pedido_escritura_io
+        t_list* accesos = list_create();
+        t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
+        acceso->direccion_fisica = dir_fisica;
+        acceso->tamanio = tamanio;
+        list_add(accesos, acceso);
+
+        send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, texto_leido, tamanio);
         
-        // 3. Esperar confirmación de Memoria
+        // 2. Esperar confirmación
         int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones); 
 
         if (respuesta_km == RESPUESTA_OK) {
-            // 4. Finalizar con exito y replanificar
             finalizar_y_replanificar_io(thread_data->io, pcb);
         } else {
             log_error(logger_global, "Error: Kernel Memory rechazó la escritura de STDIN para PID %d", pcb->pid);
-            
-            //Si la memoria devuelve SEG_FAULT, finalizamos el proceso
             pcb->estado_actual = EXIT;
             pthread_mutex_lock(&(contexto_global->m_cola_exit));
             queue_push(contexto_global->cola_exit, pcb);
@@ -620,13 +622,13 @@ void* hilo_io_stdin(void* args) {
             finalizar_y_replanificar_io(thread_data->io, pcb);
         }
         
+        list_destroy_and_destroy_elements(accesos, free);
         free(texto_leido);
     } else {
         log_error(logger_global, "Error STDIN: Llegó OpCode %d inesperado", respuesta_io);
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
     
-    // Liberar las estructuras del hilo
     free(thread_data->task); 
     free(thread_data);
     return NULL;
@@ -635,54 +637,51 @@ void* hilo_io_stdin(void* args) {
 void* hilo_io_stdout(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_logica = thread_data->task->p1;
+    uint32_t dir_fisica = thread_data->task->p1; // Ahora sabemos que llega física
     uint32_t tamanio = thread_data->task->p2;
 
-    // 1. Pedir a KERNEL MEMORY que lea los datos
-    enviar_pedido_lectura_io(contexto_global->socket_km_operaciones, pcb->pid, dir_logica, tamanio);
+    // 1. Armamos la lista para que no se desincronice el protocolo con Kernel Memory
+    t_list* accesos = list_create();
+    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
+    acceso->direccion_fisica = dir_fisica;
+    acceso->tamanio = tamanio;
+    list_add(accesos, acceso);
+
+    send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
 
     // 2. Esperamos la confirmacion y la carga de la memoria
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
     
     if (respuesta_km == RESPUESTA_OK) {
-        // Obtenemos los bytes que nos mandó la memoria
         void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, tamanio);
 
-        // El modulo IO STDOUT espera imprimir un string, 
-        // por lo que tenemos que convertir al mismo formato y que termine en el caracter nulo (\0)
         char* texto_a_imprimir = malloc(tamanio + 1);
         memcpy(texto_a_imprimir, datos_leidos, tamanio);
         texto_a_imprimir[tamanio] = '\0';
 
-        // 3. Mandar esos datos formateados al modulo STDOUT fisico
+        // 3. Mandar al modulo STDOUT fisico
         enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
         send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
         send_message(thread_data->io->socket, texto_a_imprimir);
         
-        // Esperamos que la consola nos devuelva el OK de que ya imprimio
         recibir_operacion(thread_data->io->socket); 
 
-        // 4. Limpieza de buffers y replanificación del proceso
+        // 4. Limpieza
         finalizar_y_replanificar_io(thread_data->io, pcb);
-        
         free(datos_leidos);
         free(texto_a_imprimir);
     } else {
         log_error(logger_global, "Error: Kernel Memory rechazó la lectura de STDOUT para PID %d", pcb->pid);
-        
-        // Si la memoria aborta (Segmentation Fault en KM)
-        // mandamos el proceso a EXIT y liberamos la cola de la interfaz
         pcb->estado_actual = EXIT;
         
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
         queue_push(contexto_global->cola_exit, pcb);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
 
-        // Avanzamos la IO pero el proceso actual muere
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
 
-    // Liberamos las estructuras del hilo
+    list_destroy_and_destroy_elements(accesos, free);
     free(thread_data->task); 
     free(thread_data);
     return NULL;

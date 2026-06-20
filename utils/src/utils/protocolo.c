@@ -484,11 +484,11 @@ void send_memory_read_request(int socket, uint32_t pid, t_list *memory_accesses,
     send(socket, &size, sizeof(uint32_t), 0);
 
     // 3. Mandamos la cantidad de fragmentos
-    int cant_accesos = list_size(memory_accesses);
-    send(socket, &cant_accesos, sizeof(int), 0);
+    uint32_t cant_accesos = list_size(memory_accesses);
+    send(socket, &cant_accesos, sizeof(uint32_t), 0);
 
     // 4. Mandamos las direcciones y tamaños uno por uno
-    for (int i = 0; i < cant_accesos; i++)
+    for (uint32_t i = 0; i < cant_accesos; i++)
     {
         t_acceso_memoria *acceso = list_get(memory_accesses, i);
         send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
@@ -497,24 +497,18 @@ void send_memory_read_request(int socket, uint32_t pid, t_list *memory_accesses,
 }
 void send_memory_write_request(int socket, uint32_t pid, t_list *memory_accesses, void *data, uint32_t size)
 {
-    // 1. Avisamos qué vamos a hacer
+    // 1. Avisamos qué vamos a hacer (Escribir)
     enviar_codigo_operacion(socket, ESCRITURA_MEMORIA);
 
-    // 2. Mandamos la meta-data básica
+    // 2. Mandamos el PID
     send(socket, &pid, sizeof(uint32_t), 0);
+
+    // 3. Extraemos la dirección física del único acceso contiguo
+    t_acceso_memoria *acceso = list_get(memory_accesses, 0);
+    send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
+
+    // 4. Mandamos el tamaño
     send(socket, &size, sizeof(uint32_t), 0);
-
-    // 3. Mandamos la cantidad de "fragmentos" en los que partimos la página
-    int cant_accesos = list_size(memory_accesses);
-    send(socket, &cant_accesos, sizeof(int), 0);
-
-    // 4. Mandamos cada fragmento uno por uno
-    for (int i = 0; i < cant_accesos; i++)
-    {
-        t_acceso_memoria *acceso = list_get(memory_accesses, i);
-        send(socket, &(acceso->direccion_fisica), sizeof(uint32_t), 0);
-        send(socket, &(acceso->tamanio), sizeof(uint32_t), 0);
-    }
 
     // 5. Finalmente, mandamos la data cruda que el usuario tipeó en la consola
     send(socket, data, size, 0);
