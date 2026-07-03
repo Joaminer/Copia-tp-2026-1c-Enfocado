@@ -1,24 +1,21 @@
-#include "../include/operaciones_memoria.h"
-#include "../include/globales_memoria.h"
-#include "../../utils/src/utils/sockets.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include "../include/operaciones_memoria.h"
+#include "../include/globales_memoria.h"
+#include "../../utils/src/utils/sockets.h"
 
-// =====================================================================
-//                 LÓGICA DE ALGORITMOS (BEST / WORST FIT)
-// =====================================================================
-
-/*
- * Busca un bloque libre en el mapa de memoria según el algoritmo 
- * configurado (BEST o WORST). Retorna el índice en la lista.
+//LOGICA DE ALGORITMOS (BEST / WORST FIT)
+/**
+ * @brief Busca un bloque libre en el mapa de memoria según el algoritmo configurado (BEST o WORST).
+ * @param tamanio_buscado El tamaño del bloque que se busca.
+ * @return El índice del bloque encontrado, o -1 si no se encuentra.
  */
-// Antes estaba así: static int buscar_indice_bloque_libre(uint32_t tamanio_buscado) {
 int buscar_indice_bloque_libre(uint32_t tamanio_buscado) {
     int indice_elegido = -1;
     uint32_t diferencia_extrema; 
     
-    // algoritmo_asignacion es un string global ("BEST" o "WORST")
+    //Algoritmo_asignacion es un string global ("BEST" o "WORST")
     bool es_best_fit = (strcmp(algoritmo_asignacion, "BEST") == 0);
     diferencia_extrema = es_best_fit ? UINT32_MAX : 0;
 
@@ -33,7 +30,7 @@ int buscar_indice_bloque_libre(uint32_t tamanio_buscado) {
                     diferencia_extrema = diferencia_actual;
                     indice_elegido = i;
                 }
-            } else { // WORST FIT
+            } else { //WORST FIT
                 if (diferencia_actual >= diferencia_extrema) {
                     diferencia_extrema = diferencia_actual;
                     indice_elegido = i;
@@ -44,17 +41,19 @@ int buscar_indice_bloque_libre(uint32_t tamanio_buscado) {
     return indice_elegido;
 }
 
-// =====================================================================
-//                 GESTIÓN DE SEGMENTOS (MEM_ALLOC / MEM_FREE)
-// =====================================================================
-
+//GESTIÓN DE SEGMENTOS (MEM_ALLOC / MEM_FREE)
+/**
+ * @brief Procesa la creación de un segmento en memoria para un proceso dado.
+ * @param socket_cliente El socket del cliente que solicita la creación.
+ * @param logger El logger para registrar información.
+ */
 void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     uint32_t pid, id_seg, tam_seg;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &id_seg, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &tam_seg, sizeof(uint32_t), MSG_WAITALL);
 
-    // ---> 1. VALIDACIÓN SALVAVIDAS AL PRINCIPIO <---
+    //Validamos que el proceso exista en el diccionario de contextos
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
     
@@ -63,13 +62,11 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
         enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
         return; // Cortamos acá antes de modificar la memoria física
     }
-    // -----------------------------------------------
 
-    // 2. Intentamos buscar un hueco contiguo con el algoritmo actual (Best/Worst)
+    //Intentamos buscar un hueco contiguo con el algoritmo actual (Best/Worst)
     int indice = buscar_indice_bloque_libre(tam_seg);
 
-    if (indice == -1) {
-        // No hay hueco contiguo. ¿Alcanza si compactamos?
+    if (indice == -1) { //Si no hay un hueco contiguo, compactamos!
         uint32_t espacio_total_libre = 0;
         for (int i = 0; i < list_size(mapa_memoria); i++) {
             t_bloque* b = list_get(mapa_memoria, i);
@@ -89,7 +86,7 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
         }
     }
 
-    // Si encontró el hueco, lo asignamos normalmente
+    //Si hay hueco, lo asignamos normalmente
     t_bloque* bloque_libre = list_get(mapa_memoria, indice);
 
     if (bloque_libre->tamanio > tam_seg) {
@@ -119,28 +116,31 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     send(socket_cliente, &(nuevo_seg->base_fisica), sizeof(uint32_t), 0);
 }
 
+/**
+ * @brief Procesa la compactación de la memoria.
+ */
 void ejecutar_compactacion(int socket_cliente, t_log* logger) {
     log_info(logger, "## Compactación: Iniciando movimiento de segmentos");
 
     t_list* nuevo_mapa = list_create();
     uint32_t offset_libre = 0;
 
-    // 1. Recorremos el mapa actual y movemos los ocupados al principio
+    //Recorremos el mapa actual y movemos los ocupados al principio
     for (int i = 0; i < list_size(mapa_memoria); i++) {
         t_bloque* b = list_get(mapa_memoria, i);
 
+        //Solo movemos si la base cambio (si no, ya está "a la izquierda")
         if (!b->esta_libre) {
-            // Solo movemos si la base cambió (si no, ya está "a la izquierda")
             if (b->base != offset_libre) {
-                // A) Leer los datos de la posición vieja
+                //Leemos los datos de la posición vieja
                 void* buffer_temporal = malloc(b->tamanio);
                 rutear_lectura_a_sticks(b->base, b->tamanio, buffer_temporal, logger);
 
-                // B) Escribir en la posición nueva (compactada)
+                //Escribimos en la posición nueva (compactada)
                 rutear_escritura_a_sticks(offset_libre, b->tamanio, buffer_temporal, logger);
                 free(buffer_temporal);
 
-                // C) Actualizar la base física del segmento en el PCB del proceso
+                //Actualizamos la base fisica del segmento en el PCB del proceso
                 char pid_key[20]; sprintf(pid_key, "%d", b->pid);
                 t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
                 
@@ -154,16 +154,15 @@ void ejecutar_compactacion(int socket_cliente, t_log* logger) {
                 b->base = offset_libre;
             }
             
-            // Agregamos al nuevo mapa
+            //Agregamos al nuevo mapa
             list_add(nuevo_mapa, b);
             offset_libre += b->tamanio;
         } else {
-            // Si es un bloque libre, lo tiramos (al final crearemos uno solo grande)
             free(b);
         }
     }
 
-    // 2. Crear el gran bloque libre al final si sobró espacio
+    //Creamos el gran bloque libre al final (si sobro espacio)
     if (offset_libre < memoria_total_disponible) {
         t_bloque* b_libre = malloc(sizeof(t_bloque));
         b_libre->base = offset_libre;
@@ -174,14 +173,17 @@ void ejecutar_compactacion(int socket_cliente, t_log* logger) {
         list_add(nuevo_mapa, b_libre);
     }
 
-    // 3. Reemplazar mapa viejo por el nuevo
-    list_destroy(mapa_memoria); // No destroy_elements porque los b ocupados los pasamos al nuevo
+    //Reemplazamos el mapa viejo por el nuevo
+    list_destroy(mapa_memoria); //No "destroy_elements" porque los bloques ocupados ya fueron movidos al nuevo mapa
     mapa_memoria = nuevo_mapa;
 
     log_info(logger, "## Compactación: Finalizada. Nuevo hueco libre en base %d", offset_libre);
-    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK); // Avisar al Scheduler que terminó
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK); //Avisar al Scheduler que terminamos la compactacion
 }
 
+/**
+ * @brief Envía la tabla de segmentos de un proceso al cliente que lo solicita.
+ */
 void enviar_tabla_segmentos(int socket_cliente, t_log* logger) {
     uint32_t pid;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -206,6 +208,9 @@ void enviar_tabla_segmentos(int socket_cliente, t_log* logger) {
     }
 }
 
+/**
+ * @brief Procesa la des-suspensión de un proceso, cargando sus segmentos desde SWAP a memoria.
+ */
 void procesar_des_suspension(int socket_cliente, t_log* logger) {
     uint32_t pid;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -215,8 +220,7 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
 
     log_info(logger, "## PID: %d - Iniciando Des-suspensión", pid);
 
-    // 1. Primero verificamos si hay espacio para TODOS los segmentos
-    // Si uno no entra, hay que compactar.
+    //Verificamos si hay espacio para TODOS los segmentos(si uno no entra, hay que compactar)
     for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
         t_segmento* seg = list_get(ctx->tabla_segmentos, i);
         if (buscar_indice_bloque_libre(seg->tamanio) == -1) {
@@ -226,14 +230,14 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
         }
     }
 
-    // 2. Si llegamos acá, hay espacio para todos. Procedemos a cargar.
+    //Si llegamos aca, hay espacio para todos. Cargamos!
     for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
         t_segmento* seg = list_get(ctx->tabla_segmentos, i);
         
         int indice_hoyo = buscar_indice_bloque_libre(seg->tamanio);
         t_bloque* bloque_elegido = list_get(mapa_memoria, indice_hoyo);
 
-        // SPLIT (Igual que en MEM_ALLOC)
+        //SPLIT (Igual que en MEM_ALLOC)
         if (bloque_elegido->tamanio > seg->tamanio) {
             t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
             nuevo_hueco->base = bloque_elegido->base + seg->tamanio;
@@ -249,7 +253,7 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
         bloque_elegido->id_segmento = seg->id_segmento;
         seg->base_fisica = bloque_elegido->base;
 
-        // Recuperar datos de SWAP
+        //Recuperamos los datos de SWAP
         void* buffer_segmento = malloc(seg->tamanio);
         int bytes_leidos = 0;
 
@@ -259,7 +263,7 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
             enviar_codigo_operacion(socket_swap, LEER_BLOQUE_SWAP);
             send(socket_swap, &nro_bloque, sizeof(uint32_t), 0);
             
-            recibir_operacion(socket_swap); // OK del SWAP
+            recibir_operacion(socket_swap); //OK del SWAP
             void* bloque_data = malloc(tam_bloque_swap);
             recv(socket_swap, bloque_data, tam_bloque_swap, MSG_WAITALL);
 
@@ -267,30 +271,32 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
             memcpy(buffer_segmento + bytes_leidos, bloque_data, a_copiar);
             
             bytes_leidos += a_copiar;
-            bitarray_clean_bit(bitmap_swap, nro_bloque); // Liberamos el bit en el bitmap
+            bitarray_clean_bit(bitmap_swap, nro_bloque); //Liberamos el bit en el bitmap
             free(bloque_data);
         }
 
-        // Escribir en Memory Sticks
+        //Escribimos en el Memory Stick
         rutear_escritura_a_sticks(seg->base_fisica, seg->tamanio, buffer_segmento, logger);
         
         free(buffer_segmento);
-        list_clean(seg->bloques_swap); // Limpiamos la lista de bloques ya usados
+        list_clean(seg->bloques_swap); //Limpiamos la lista de bloques ya usados
     }
 
     log_info(logger, "## PID: %d - Des-suspendido exitosamente", pid);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
 
-
-
+/**
+ * @brief Procesa la suspensión de un proceso, liberando sus segmentos de memoria y marcando su base física como inválida.
+ * @param socket_cliente El socket del cliente que solicita la suspensión.
+ */
 void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
     uint32_t pid;
     int id_seg;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &id_seg, sizeof(int), MSG_WAITALL);
 
-    // 1. Eliminar el segmento de la tabla del proceso (PCB)
+    //Eliminamos el segmento de la tabla del proceso (PCB)
     char pid_key[20]; 
     sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
@@ -305,59 +311,54 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
         }
     }
 
-    // 2. Liberar el espacio físico en el mapa global y hacer Coalescencia
+    //Liberaramos espacio fisico en el mapa global 
     for (int i = 0; i < list_size(mapa_memoria); i++) {
         t_bloque* b = list_get(mapa_memoria, i);
         
-        // Buscamos el bloque exacto que le pertenece a este PID y Segmento
+        //Buscamos el bloque exacto que le pertenecen el PID y Segmento
         if (!b->esta_libre && b->pid == pid && b->id_segmento == id_seg) {
             
-            // Lo desvinculamos y lo marcamos como libre
+            //Lo desvinculamos y lo marcamos como libre
             b->esta_libre = true;
             b->pid = 0; 
             b->id_segmento = -1;
 
             log_info(logger, "DEBUG - Bloque en Base %d de %d bytes marcado como LIBRE", b->base, b->tamanio);
 
-            
-            // Miramos si el bloque que le sigue también está libre
+            //Coalescencia derecha (si existe y esta libre)
             if (i + 1 < list_size(mapa_memoria)) {
                 t_bloque* sig = list_get(mapa_memoria, i + 1);
                 if (sig->esta_libre) {
-                    b->tamanio += sig->tamanio; // Absorbemos su tamaño
-                    free(list_remove(mapa_memoria, i + 1)); // Borramos el nodo redundante
+                    b->tamanio += sig->tamanio; //Tomamos su tamaño
+                    free(list_remove(mapa_memoria, i + 1)); //Borramos el nodo redundante
                     log_info(logger, "-> Coalescencia DERECHA exitosa. Nuevo tamaño del hueco: %d", b->tamanio);
                 }
             }
 
-            
-            // Miramos si el bloque anterior también está libre
-            // Miramos si el bloque anterior también está libre
+        //Coalescencia izquierda (si existe y esta libre)
         if (i - 1 >= 0) {
             t_bloque* ant = list_get(mapa_memoria, i - 1);
             if (ant->esta_libre) {
-                // 1. PRIMERO IMPRIMIMOS (Mientras 'b' sigue vivo)
+
                 log_info(logger, "DEBUG - Coalescencia IZQUIERDA: Uniendo base %d (%d bytes) con base %d (%d bytes)", 
                     ant->base, ant->tamanio, b->base, b->tamanio);
                     
-                
                 ant->tamanio += b->tamanio;
                 free(list_remove(mapa_memoria, i)); 
             }
         }
-            
-            break; // se encontro y liberamos el segmento,salimos del for
+            break; //Cortamos el bucle porque ya encontramos y liberamos el bloque correspondiente
         }
     }
 
-    
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
 
-// =====================================================================
-//                 OPERACIONES DE RED Y HARDWARE
-// =====================================================================
 
+//OPERACIONES DE RED Y HARDWARE
+/**
+ * @brief Registra un nuevo Memory Stick conectado, actualizando la lista de sticks y el mapa de memoria.
+ */
 void registrar_memory_stick(int socket_cliente, t_log* logger) {
     int tam_memoria;
     recv(socket_cliente, &tam_memoria, sizeof(int), MSG_WAITALL);
@@ -371,7 +372,7 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
     
     list_add(memory_sticks_conectados, ms);
 
-    // Nuevo espacio físico entra como Hueco Libre al mapa
+    //Nuevo espacio fisico entra como Hueco Libre al mapa
     t_bloque* nuevo_hueco = malloc(sizeof(t_bloque));
     nuevo_hueco->base = memoria_total_disponible;
     nuevo_hueco->tamanio = tam_memoria;
@@ -384,6 +385,9 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
     log_info(logger, "## Memory Stick Conectada. RAM Total: %d", memoria_total_disponible);
 }
 
+/**
+ * @brief Crea las estructuras de datos necesarias para un nuevo proceso en memoria, incluyendo su contexto de ejecución y tabla de segmentos.
+ */
 void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {
     t_contexto_ejecucion* contexto = malloc(sizeof(t_contexto_ejecucion));
     contexto->pid = pid;
@@ -398,6 +402,9 @@ void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
 
+/**
+ * @brief Procesa la solicitud de un cliente para obtener la base física de un segmento específico de un proceso.
+ */
 void procesar_pedido_marco(int socket_cliente, t_log* logger) {
     uint32_t pid; int id_seg;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -420,6 +427,9 @@ void procesar_pedido_marco(int socket_cliente, t_log* logger) {
     send(socket_cliente, &base_fisica, sizeof(int), 0);
 }
 
+/**
+ * @brief Rutea una operación de lectura de memoria a los Memory Sticks correspondientes, manejando la fragmentación y los offsets internos.
+ */
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger) {
     uint32_t bytes_procesados = 0;
     uint32_t direccion_actual = dir_fisica_global;
@@ -427,7 +437,7 @@ void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total,
     while (bytes_procesados < tamanio_total) {
         t_memory_stick_info* stick_destino = NULL;
 
-        // Buscamos el stick correspondiente
+        //Buscamos el stick correspondiente
         for (int i = 0; i < list_size(memory_sticks_conectados); i++) {
             t_memory_stick_info* ms = list_get(memory_sticks_conectados, i);
             if (direccion_actual >= ms->base_fisica && direccion_actual <= ms->limite_fisico) {
@@ -447,15 +457,15 @@ void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total,
         
         if (bytes_a_leer > espacio_disponible) bytes_a_leer = espacio_disponible;
 
-        log_info(logger, "-> Pidiendo %d bytes al MS ID %d (Socket %d) en offset interno %d", 
-                 bytes_a_leer, stick_destino->id, stick_destino->socket, offset_interno);
+        log_info(logger, "-> Pidiendo %d bytes al MS ID %d (Socket %d) en offset interno %d", bytes_a_leer, stick_destino->id, stick_destino->socket, offset_interno);
 
-        // Protocolo hacia el Memory Stick (Le pedimos que lea)
+        //Protocolo hacia el Memory Stick(Leer)
         enviar_codigo_operacion(stick_destino->socket, LECTURA_MEMORIA);
         send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0);
         send(stick_destino->socket, &bytes_a_leer, sizeof(uint32_t), 0);
         recibir_operacion(stick_destino->socket);
-        // Recibimos los bytes del Memory Stick y los acomodamos directamente en nuestro buffer
+
+        //Recibimos los bytes del Memory Stick y los acomodamos directamente en nuestro buffer
         recv(stick_destino->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL);
 
         bytes_procesados += bytes_a_leer;
@@ -463,6 +473,9 @@ void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total,
     }
 }
 
+/**
+ * @brief Rutea una operación de escritura de memoria a los Memory Sticks correspondientes, manejando la fragmentación y los offsets internos.
+ */
 void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_origen, t_log* logger) {
     uint32_t bytes_procesados = 0;
     uint32_t direccion_actual = dir_fisica_global;
@@ -489,24 +502,25 @@ void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_tota
         
         if (bytes_a_escribir > espacio_disponible) bytes_a_escribir = espacio_disponible;
 
-        log_info(logger, "-> Escribiendo %d bytes en el MS ID %d (Socket %d) en offset interno %d", 
-                 bytes_a_escribir, stick_destino->id, stick_destino->socket, offset_interno);
+        log_info(logger, "-> Escribiendo %d bytes en el MS ID %d (Socket %d) en offset interno %d", bytes_a_escribir, stick_destino->id, stick_destino->socket, offset_interno);
 
-        // Protocolo hacia el Memory Stick (Le mandamos a escribir)
+        //Protocolo hacia el Memory Stick (Le mandamos a escribir)
         enviar_codigo_operacion(stick_destino->socket, ESCRITURA_MEMORIA);
         send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0);
         send(stick_destino->socket, &bytes_a_escribir, sizeof(uint32_t), 0);
         
-        // Enviamos la porción de datos exacta
+        //Enviamos la porción de datos exacta
         send(stick_destino->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0);
         recibir_operacion(stick_destino->socket);
         
-
         bytes_procesados += bytes_a_escribir;
         direccion_actual += bytes_a_escribir;
     }
 }
 
+/**
+ * @brief Procesa una solicitud de escritura de memoria desde un cliente, recibiendo los accesos y la data, y ruteando la escritura a los Memory Sticks correspondientes.
+ */
 void procesar_escritura_memoria(int socket_cliente, t_log* logger) {
     uint32_t pid, total_size; 
     int cant_acc;
@@ -514,21 +528,22 @@ void procesar_escritura_memoria(int socket_cliente, t_log* logger) {
     recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &cant_acc, sizeof(int), MSG_WAITALL);
 
-    // 1. Guardamos todos los accesos en un arreglo temporal
+    //Guardamos todos los accesos en un array temporal
     t_acceso_temp* accesos = malloc(sizeof(t_acceso_temp) * cant_acc);
     for (int i = 0; i < cant_acc; i++) {
         recv(socket_cliente, &(accesos[i].dir), sizeof(uint32_t), MSG_WAITALL);
         recv(socket_cliente, &(accesos[i].tam), sizeof(uint32_t), MSG_WAITALL);
     }
 
-    // 2. Recibimos la data gigante que viene por red
+    //Recibimos la data gigante que viene por red
     void* buffer = malloc(total_size);
     recv(socket_cliente, buffer, total_size, MSG_WAITALL); 
 
-    // 3. Despachamos (ruteamos) cada pedacito a su Memory Stick correspondiente
+    //Ruteamos cada pedacito a su Memory Stick correspondiente
     uint32_t bytes_ya_despachados = 0;
     for(int i = 0; i < cant_acc; i++) {
-        // Le pasamos el buffer sumándole los bytes que ya procesamos para que avance
+
+        //Le pasamos el buffer sumándole los bytes que ya procesamos para que avance
         rutear_escritura_a_sticks(accesos[i].dir, accesos[i].tam, buffer + bytes_ya_despachados, logger);
         bytes_ya_despachados += accesos[i].tam;
     }
@@ -540,6 +555,9 @@ void procesar_escritura_memoria(int socket_cliente, t_log* logger) {
     free(accesos);
 }
 
+/**
+ * @brief Procesa una solicitud de lectura de memoria desde un cliente, recibiendo los accesos y ruteando la lectura a los Memory Sticks correspondientes, unificando la data en un solo buffer para enviarla de vuelta al cliente.
+ */
 void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
     uint32_t pid, total_size; 
     int cant_acc;
@@ -547,11 +565,11 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
     recv(socket_cliente, &total_size, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &cant_acc, sizeof(int), MSG_WAITALL);
 
-    // Creamos el buffer donde vamos a juntar toda la data de los Sticks
+    //Creamos el buffer donde vamos a juntar toda la data de los Sticks
     void* buffer_completo = malloc(total_size);
     uint32_t bytes_ya_leidos = 0;
 
-    // A medida que nos dicen qué leer, se lo pedimos a los Sticks y vamos llenando el buffer
+    //A medida que nos dicen qué leer, se lo pedimos a los Sticks y vamos llenando el buffer
     for (int i = 0; i < cant_acc; i++) {
         uint32_t dir, tam;
         recv(socket_cliente, &dir, sizeof(uint32_t), MSG_WAITALL);
@@ -563,16 +581,16 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
 
     log_info(logger, "## PID: %d - Lectura global de %d bytes lista para enviar", pid, total_size);
     
-    // Le contestamos al cliente y le enviamos la masa de datos unificada
+    //Le contestamos al cliente y le enviamos la masa de datos unificada
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
     send(socket_cliente, buffer_completo, total_size, 0);
     
     free(buffer_completo);
 }
 
-
-
-
+/**
+ * @brief Obtiene la instrucción correspondiente al PC de un proceso desde un archivo y la envía al cliente.
+ */
 void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, uint32_t pc, t_log* logger) {
     FILE* f = fopen(path, "r");
     if (f == NULL) return;
@@ -588,47 +606,43 @@ void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, 
     fclose(f);
 }
 
-/*
- * Libera el espacio físico ocupado por un segmento en el mapa de memoria global
- * y realiza la coalescencia (unión) con huecos libres adyacentes a la izquierda o derecha.
+/**
+ * @brief Libera el espacio físico en memoria correspondiente a un segmento de un proceso, realizando coalescencia con bloques libres adyacentes si es posible.
  */
 void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger) {
     for (int i = 0; i < list_size(mapa_memoria); i++) {
         t_bloque* b = list_get(mapa_memoria, i);
         
-        // Buscamos el bloque exacto en la RAM que le pertenece a este PID y Segmento
+        //Buscamos el bloque exacto en la RAM que le pertenece a este PID y Segmento
         if (!b->esta_libre && b->pid == pid && b->id_segmento == id_seg) {
             
-            // Lo desvinculamos del proceso y lo marcamos como libre
+            //Lo desvinculamos del proceso y lo marcamos como libre
             b->esta_libre = true;
             b->pid = 0; 
             b->id_segmento = -1;
 
             log_info(logger, "DEBUG - Bloque en Base %d de %d bytes liberado de la RAM", b->base, b->tamanio);
 
-            // --- COALESCENCIA DERECHA ---
-            // Miramos si el bloque que le sigue en la memoria también está libre
+            //Coalescencia derecha: Miramos si el bloque siguiente de la memoria también está libre
             if (i + 1 < list_size(mapa_memoria)) {
                 t_bloque* sig = list_get(mapa_memoria, i + 1);
                 if (sig->esta_libre) {
-                    b->tamanio += sig->tamanio; // Absorbemos su espacio
-                    free(list_remove(mapa_memoria, i + 1)); // Eliminamos el nodo duplicado
+                    b->tamanio += sig->tamanio; //Tomamos su espacio
+                    free(list_remove(mapa_memoria, i + 1)); //Eliminamos el nodo duplicado
                     log_info(logger, "-> Coalescencia DERECHA exitosa. Nuevo tamaño del hueco: %d", b->tamanio);
                 }
             }
 
-            // --- COALESCENCIA IZQUIERDA ---
-            // Miramos si el bloque anterior de la memoria también está libre
+            //Coalescencia izquierda: Miramos si el bloque anterior de la memoria también está libre
             if (i - 1 >= 0) {
                 t_bloque* ant = list_get(mapa_memoria, i - 1);
                 if (ant->esta_libre) {
-                    ant->tamanio += b->tamanio; // El anterior absorbe nuestro espacio
-                    free(list_remove(mapa_memoria, i)); // Nos eliminamos a nosotros mismos de la lista
+                    ant->tamanio += b->tamanio; //El anterior tomo nuestro espacio
+                    free(list_remove(mapa_memoria, i)); //Nos eliminamos a nosotros mismos de la lista
                     log_info(logger, "DEBUG - Coalescencia IZQUIERDA exitosa. Unido con base %d", ant->base);
                 }
             }
-            
-            break; // Ya encontramos y consolidamos el bloque físico, salimos del bucle
+            break; //Ya encontramos y consolidamos el bloque físico, salimos del bucle
         }
     }
 }
@@ -640,9 +654,12 @@ int buscar_bloque_libre_swap() {
             return i;
         }
     }
-    return -1; // Out of Swap
+    return -1; //Out of Swap
 }
 
+/**
+ * @brief Procesa la suspensión de un proceso, moviendo sus segmentos desde la RAM al SWAP y liberando el espacio físico en memoria.
+ */
 void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
     uint32_t pid;
     recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -654,58 +671,54 @@ void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
 
     log_info(logger, "Iniciando suspensión del PID: %d", pid);
 
-    // Recorremos todos los segmentos del proceso
+    //Recorremos todos los segmentos del proceso
     for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
         t_segmento* seg = list_get(ctx->tabla_segmentos, i);
 
-        // 1. LEER DE LA RAM: Usamos la función de ruteo que ya existe
+        //Leemos la RAM
         void* datos_segmento = malloc(seg->tamanio);
         rutear_lectura_a_sticks(seg->base_fisica, seg->tamanio, datos_segmento, logger);
 
-        // 2. ENVIAR AL SWAP: Dividimos los datos en páginas/bloques
+        //Enviamos al SWAP (dividiendo los datos en páginas/bloques)
         int bytes_enviados = 0;
         while(bytes_enviados < seg->tamanio) {
             int bloque_libre = buscar_bloque_libre_swap();
             if (bloque_libre == -1) {
                 log_error(logger, "SWAP LLENO. No se puede suspender.");
-                // Acá habría que manejar el error
+                //NOTA: NO estariamos manejando el error!
             }
             
             bitarray_set_bit(bitmap_swap, bloque_libre);
             list_add(seg->bloques_swap, (void*)(intptr_t)bloque_libre);
 
-            // Calculamos cuánto mandar (el tamaño del bloque o el remanente)
+            //Calculamos cuanto mandar (el tamaño del bloque o el remanente)
             int bytes_a_enviar = tam_bloque_swap;
             if (seg->tamanio - bytes_enviados < tam_bloque_swap) {
                 bytes_a_enviar = seg->tamanio - bytes_enviados;
             }
 
-            // Protocolo hacia el SWAP
+            //Protocolo hacia el SWAP
             enviar_codigo_operacion(socket_swap, ESCRIBIR_BLOQUE_SWAP);
             send(socket_swap, &bloque_libre, sizeof(uint32_t), 0);
             
-            // Usamos calloc para rellenar con ceros si el remanente es menor al tamaño del bloque
+            //Usamos calloc para rellenar con ceros si el remanente es menor al tamaño del bloque
             void* buffer_bloque = calloc(1, tam_bloque_swap);
             memcpy(buffer_bloque, datos_segmento + bytes_enviados, bytes_a_enviar);
             send(socket_swap, buffer_bloque, tam_bloque_swap, 0);
 
-            //recibir_operacion(socket_swap); // Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
+            //Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
             free(buffer_bloque);
             
             bytes_enviados += bytes_a_enviar;
         }
         free(datos_segmento);
 
-        // 3. LIBERAR LA MEMORIA PRINCIPAL (RAM)
-        // Extrae la lógica de coalescencia que tenés en 'procesar_eliminacion_segmento'
-        // a una función auxiliar que se llame 'liberar_espacio_fisico_memoria(pid, seg->id_segmento, logger)'
-        // y llamala acá. ¡ATENCIÓN: No borres el segmento de 'ctx->tabla_segmentos'!
+        //Liberamos la RAM ocupada por el segmento y realizamos coalescencia si es posible
         liberar_espacio_fisico_memoria(pid, seg->id_segmento, logger);
         
-        // Marcamos que la base física ya no es válida en RAM
+        //Marcamos que la base física ya no es válida en RAM
         seg->base_fisica = -1; 
     }
-
     log_info(logger, "## PID: %d - Suspendido correctamente", pid);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }

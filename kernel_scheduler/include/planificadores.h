@@ -2,6 +2,8 @@
 #define PLANIFICADORES_H
 
 #include "globales.h"
+
+//ALGORITMOS DE PLANIFICACION
 typedef enum {
     FIFO,
     RR,

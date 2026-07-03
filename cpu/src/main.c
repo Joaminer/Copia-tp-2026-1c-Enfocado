@@ -1,10 +1,10 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include "../include/globales_cpu.h"
 #include "../include/ciclo_instruccion.h"
 #include "../../utils/src/utils/sockets.h"
 #include "../../utils/src/utils/protocolo.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
 
 t_log* logger = NULL;
 t_config* config = NULL;
@@ -35,7 +35,7 @@ int main(int argc, char* argv[]) {
     char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
     char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
-    // --- CONEXIONES ---
+    //Conexión con el Scheduler (Dispatch e Interrupt)
     int conexion_dispatch = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_dispatch != -1) {
         log_info(logger, "Conectado al Scheduler (Puerto Dispatch)");
@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     
-    usleep(10000); // Pequeña pausa para asegurar sincronización en el Scheduler
+    usleep(10000); //Pausa para asegurar sincronización en el Scheduler
     
     int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_interrupt != -1) {
@@ -63,7 +63,7 @@ int main(int argc, char* argv[]) {
         log_info(logger, "Conectado exitosamente al Kernel Memory");
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
         
-        // Esperamos que la memoria nos mande el tamaño maximo de segmento
+        //Esperamos que la memoria nos mande el tamaño maximo de segmento
         recv(conexion_memoria, &variable_global_tam_max_segmento, sizeof(uint32_t), MSG_WAITALL);
         log_info(logger, "Tamaño maximo de segmento recibido: %u", variable_global_tam_max_segmento);
         
@@ -72,7 +72,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // --- BUCLE PRINCIPAL ---
+    //Bucle principal de la CPU: Espera PCBs del Scheduler y ejecuta instrucciones
     while (1) { 
         log_info(logger, "Esperando que el Scheduler me mande un PCB...");
         int operacion = recibir_operacion(conexion_dispatch);
@@ -81,7 +81,6 @@ int main(int argc, char* argv[]) {
             t_pcb* pcb_actual = recibir_pcb(conexion_dispatch);
             if(pcb_actual == NULL) break; 
 
-            // Delegamos toda la lógica al nuevo módulo modularizado
             iniciar_ciclo_instruccion(pcb_actual, conexion_dispatch, conexion_memoria, conexion_interrupt);
             
         } else if (operacion == -1) {
@@ -90,7 +89,7 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // --- LIMPIEZA ---
+    //Limpiamos
     if(conexion_dispatch != -1) liberar_conexion(conexion_dispatch);
     if(conexion_interrupt != -1) liberar_conexion(conexion_interrupt);
     if(conexion_memoria != -1) liberar_conexion(conexion_memoria);

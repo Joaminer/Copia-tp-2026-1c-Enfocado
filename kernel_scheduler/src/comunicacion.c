@@ -78,9 +78,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
                 atender_mutex_unlock(args);//ok
                 break;
 
-
-
-
             // --- MEMORIA ---
             case MEM_ALLOC:
                 atender_mem_alloc(args);//ok
@@ -109,8 +106,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     close(args->socket_cliente);
     free(args);
 }
-
-
 
 //AHORA TENGO QUE REPENSAR LA FUNCION DE ABAJOOOOO
 void manejar_cpu_interrupt(t_args_cliente* args) {

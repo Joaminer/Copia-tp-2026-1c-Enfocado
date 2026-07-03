@@ -1,9 +1,10 @@
+#include <stdlib.h>
+#include <string.h>
+
 #include "../include/comunicacion_memoria.h"
 #include "../include/globales_memoria.h"
 #include "../include/operaciones_memoria.h"
 #include "../../utils/src/utils/sockets.h"
-#include <stdlib.h>
-#include <string.h>
 
 void* manejar_cliente_memoria(void* arg) {
     t_args_cliente* args = (t_args_cliente*)arg;
@@ -15,11 +16,10 @@ void* manejar_cliente_memoria(void* arg) {
         int codigo_operacion = recibir_operacion(socket_cliente);
 
         if (codigo_operacion == -1) break; 
-
         switch (codigo_operacion) {
-            case RESPUESTA_OK:
-                // El hilo principal ataja la confirmación del SWAP y la descarta silenciosamente
+            case RESPUESTA_OK: //El hilo principal ataja la confirmación del SWAP y la descarta silenciosamente
                 break;
+
             case HANDSHAKE_CPU_MEMORIA:
                 log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
                 send(socket_cliente, &segment_max_size, sizeof(uint32_t), 0);
@@ -30,22 +30,19 @@ void* manejar_cliente_memoria(void* arg) {
                 return NULL;
                 break;
 
-            // --- ESTO ARREGLA LOS WARNINGS 5 Y 6 ---
             case HANDSHAKE_KM_OPERACIONES:
                 log_info(logger, "¡Scheduler conectado (Puerto Operaciones)!");
                 break;
+
             case HANDSHAKE_KM_ALERTAS:
                 log_info(logger, "¡Scheduler conectado (Puerto Alertas)!");
                 break;
-            // ---------------------------------------
 
             case HANDSHAKE_SWAP_MEMORIA:
                 log_info(logger, "¡Se conectó el módulo SWAP!");
-                
-                
                 socket_swap = socket_cliente; 
 
-                // 1. Recibir de tu SWAP el tamaño de bloque y tamaño total
+                //SWAP envia el tamaño de bloque y tamaño total
                 recv(socket_cliente, &tam_bloque_swap, sizeof(int), MSG_WAITALL);
                 int tam_total_swap;
                 recv(socket_cliente, &tam_total_swap, sizeof(int), MSG_WAITALL);
@@ -60,7 +57,7 @@ void* manejar_cliente_memoria(void* arg) {
                 return NULL;
                 break;
                 
-            case PEDIDO_INSTRUCCION: {
+            case PEDIDO_INSTRUCCION:
                 uint32_t pid, pc;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
@@ -71,9 +68,8 @@ void* manejar_cliente_memoria(void* arg) {
                 sprintf(ruta_completa, "%s/%s", basepath_scripts, path_archivo);
                 obtener_y_enviar_instruccion(socket_cliente, pid, ruta_completa, pc, logger);
                 break;
-            }
             
-            case CREAR_PROCESO: {
+            case CREAR_PROCESO:
                 uint32_t tam_buffer, pid, tam_path;
                 recv(socket_cliente, &tam_buffer, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -86,7 +82,6 @@ void* manejar_cliente_memoria(void* arg) {
                 crear_proceso_en_memoria(socket_cliente, pid, logger);
                 free(path_script);
                 break;
-            }
             
             case PEDIDO_TAM_PAGINA:
                 send(socket_cliente, &segment_max_size, sizeof(uint32_t), 0);
@@ -100,12 +95,12 @@ void* manejar_cliente_memoria(void* arg) {
                 procesar_eliminacion_segmento(socket_cliente, logger);
                 break;
                 
-            case LECTURA_MEMORIA:
+            case LECTURA_MEMORIA: //Lectura de memoria desde CPU o IO
             case LECTURA_IO:
                 procesar_lectura_memoria(socket_cliente, logger);
                 break;
                 
-            case ESCRITURA_MEMORIA:
+            case ESCRITURA_MEMORIA: //Escritura de memoria desde CPU o IO
             case ESCRITURA_IO:
                 procesar_escritura_memoria(socket_cliente, logger);
                 break;
@@ -113,14 +108,21 @@ void* manejar_cliente_memoria(void* arg) {
             case PEDIDO_MARCO: 
                 procesar_pedido_marco(socket_cliente, logger);
                 break;
+
             case EJECUTAR_COMPACTACION:
                 ejecutar_compactacion(socket_cliente, logger);
                 break;
+
             case PEDIDO_TABLA_SEGMENTOS: 
                 enviar_tabla_segmentos(socket_cliente, logger);
                 break;
+
             case DES_SUSPENDER_PROCESO:
                 procesar_des_suspension(socket_cliente, logger);
+                break;
+
+            case SUSPENDER_PROCESO:
+                procesar_suspension_proceso(socket_cliente, logger);
                 break;
             
             case FINALIZAR_PROCESO: {
@@ -131,24 +133,22 @@ void* manejar_cliente_memoria(void* arg) {
                 sprintf(pid_key, "%d", pid_a_finalizar);
                 t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
                 
-                // --- VALIDACIÓN CORREGIDA ---
                 if (ctx == NULL) {
                     log_error(logger, "Intento de finalizar PID %d inexistente.", pid_a_finalizar);
                     enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
-                    break; // Usamos break en lugar de return para no desconectar al Scheduler
+                    break; //Usamos break en lugar de return para no desconectar al Scheduler
                 }
-                // ----------------------------
 
                 if (ctx != NULL) {
                     for(int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
                         t_segmento* s = list_get(ctx->tabla_segmentos, i);
                         
-                        // 1. Limpieza de RAM (Usando la función unificada de Fase 1)
+                        //Limpiamos la RAM
                         if (s->base_fisica != -1) {
                             liberar_espacio_fisico_memoria(pid_a_finalizar, s->id_segmento, logger);
                         }
                         
-                        // 2. Limpieza de SWAP (Poner en 0 los bits del Bitmap administrativo)
+                        //Limpiamos el SWAP (Poner en "0" los bits del Bitmap administrativo)
                         if (s->bloques_swap != NULL) {
                             for(int j = 0; j < list_size(s->bloques_swap); j++) {
                                 int num_bloque = (int)(intptr_t)list_get(s->bloques_swap, j);
@@ -166,9 +166,6 @@ void* manejar_cliente_memoria(void* arg) {
                 enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
                 break;
             }
-            case SUSPENDER_PROCESO:
-                procesar_suspension_proceso(socket_cliente, logger);
-                break;
 
             default:
                 log_warning(logger, "Operación desconocida: %d", codigo_operacion);

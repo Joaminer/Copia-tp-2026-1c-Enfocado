@@ -1,90 +1,81 @@
 #ifndef ESTRUCTURAS_H_
 #define ESTRUCTURAS_H_
 
-#include <stdint.h> // Para usar uint32_t y tamaños exactos
+#include <stdint.h>     //Para poder usar "uint32_t" y tamaños exactos
 #include <commons/collections/list.h>
+
 typedef enum
-{
-    MENSAJE,
-    //HANDSHAKE_KERNEL_MEMORIA,
+{ 
+    //UTILS(Conexiones y Estructuras base) - SWAP y MEMORY STICK - KERNEL MEMORY - CPU - IO - KERNEL SCHEDULER
+
+    //HANDSHAKES entre modulos y Kernel Memory
+    MENSAJE, 
     HANDSHAKE_CPU_MEMORIA,
+    HANDSHAKE_CPU_DISPATCH,
+    HANDSHAKE_CPU_INTERRUPT,
     HANDSHAKE_IO_KERNEL,
     HANDSHAKE_MS_MEMORIA,
     HANDSHAKE_SWAP_MEMORIA,
-    HANDSHAKE_KM_OPERACIONES, //para pedir memoria 
-    HANDSHAKE_KM_ALERTAS, //para la notificaciones de km en caso de error extremo
-    //Dsp hay que agregarle mas para el resto de checkpoints
+    HANDSHAKE_KM_OPERACIONES, //Solicitar memoria al Kernel Memory
+    HANDSHAKE_KM_ALERTAS,     //Notificaciones de errores de memoria al Kernel Memory
 
-     //Operaciones de Kernel Memory y CPU
-    PEDIDO_INSTRUCCION,   
-    CREAR_PROCESO,        
+    //MENSAJES entre modulos y Kernel Memory
+    PCB_DISPATCH,  //Para mandar el PCB del Scheduler a la CPU
+    PCB_INTERRUPT, //Para devolver el PCB por interrupción
+    INSTRUCCION,   //Para pedir/recibir instrucciones de texto
+    INIT_PROC,     //Para inicializar un proceso en memoria
+
+    //RESPUESTAS de Kernel Memory
+    RESPUESTA_OK,
+    RESPUESTA_ERROR,
+
+    //SINCRONIZACION
+    MUTEX_CREATE,
+    MUTEX_LOCK,
+    MUTEX_UNLOCK,
+
+    //SWAP
+    RESERVAR_ESPACIO_SWAP, //Reservar "n" bloues para un proceso nuevo
+    ESCRIBIR_BLOQUE_SWAP,  //El Kernel Memory manda la info de la RAM para guardarla en un archivo ".bin"
+    LEER_BLOQUE_SWAP,      //Recuperar info del ".bin" para volver a meterla en la RAM
+    LIBERAR_ESPACIO_SWAP   //Aviso que un proceso murio y podemos limpiar el Bitmap
+
+    //OpCodes para CPU
+    PEDIDO_INSTRUCCION, 
+    CREAR_PROCESO, 
     PEDIDO_ESPACIO_LIBRE, 
+    INTERRUPCION_QUANTUM,
     LECTURA_MEMORIA,    //CPU - MOV_OUT
     ESCRITURA_MEMORIA,  //CPU - MOV_IN
     LECTURA_IO,         //KS - STDOUT
     ESCRITURA_IO,       //KS - STDIN
 
-    // -- Generales
-    RESPUESTA_OK,
-    RESPUESTA_ERROR,
-
-    // HANDSHAKE_CPU_KERNEL por estos dos:
-    HANDSHAKE_CPU_DISPATCH,
-    HANDSHAKE_CPU_INTERRUPT,
-    
-    //código que le vamos a mandar a cpu cuando se le acabe el tiempo
-    INTERRUPCION_QUANTUM,
-
-    // --- NUEVAS OPERACIONES CP2 ---
-    PCB_DISPATCH,  // Para mandar el PCB del Scheduler a la CPU
-    PCB_INTERRUPT, // Para devolver el PCB por interrupción
-    INSTRUCCION,    // Para pedir/recibir instrucciones de texto
-    INIT_PROC,
-
     //IO
     IO_SYSCALL,
     IO_FIN_OK,
 
-    // --- SINCRONIZACIÓN (MUTEX) ---
-    MUTEX_CREATE, // ¡FALTABA!
-    MUTEX_LOCK,
-    MUTEX_UNLOCK, // ¡FALTABA!
+    //MEMORY
     PEDIDO_TAM_PAGINA,
-// --- NUEVAS SYSCALLS DE MEMORIA ---
-    MEM_ALLOC, // ¡FALTABA!
-    MEM_FREE,  // ¡FALTABA!
-    
-    PEDIDO_MARCO,    // El Scheduler le pide un marco a la memoria
-    RESPUESTA_MARCO,    // La memoria le contesta al Scheduler  
-DES_SUSPENDER_PROCESO,
-
-
+    MEM_ALLOC,
+    MEM_FREE,
+    PEDIDO_MARCO,           //El Scheduler le pide un marco a la memoria
+    RESPUESTA_MARCO,        //La memoria le contesta al Scheduler  
+    DES_SUSPENDER_PROCESO,
     MEMORIA_CORRUPTA,
-
-
-    // --- NUEVOS CÓDIGOS PARA EL CHECKPOINT 3 ---
     CREACION_SEGMENTO,
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
     ERROR_OUT_OF_MEMORY,
     SUSPENDER_PROCESO,
-PEDIDO_TABLA_SEGMENTOS,
+    PEDIDO_TABLA_SEGMENTOS,
     
     //COMPACTACION
     REQUIERE_COMPACTACION,
     INTERRUPCION_COMPACTACION,
     EJECUTAR_COMPACTACION,
-// --- NUEVOS CÓDIGOS PARA LA FASE 2: SWAP ---
-    RESERVAR_ESPACIO_SWAP, // KM te pide reservar X bloques para un proceso nuevo
-    ESCRIBIR_BLOQUE_SWAP,  // KM te manda la info de la RAM para guardarla en tu archivo .bin
-    LEER_BLOQUE_SWAP,      // KM te pide recuperar info de tu .bin para volver a meterla en la RAM
-    LIBERAR_ESPACIO_SWAP  // KM te avisa que un proceso murió y podés limpiar tu Bitmap
-
-
-    
 } op_code;
 
-// 1. Definimos los estados del modelo de 7 estados
+//Estados del modelo "7 estados"
 typedef enum
 {
     NEW,
@@ -96,7 +87,7 @@ typedef enum
     EXIT
 } t_estado;
 
-// 2. Definimos los registros de la CPU
+//Registros de la CPU
 typedef struct
 {
     uint8_t AX;
@@ -111,38 +102,42 @@ typedef struct
     uint32_t DI;
 } t_registros;
 
-
-typedef enum {
+typedef enum 
+{
     MOTIVO_SUCCESS,
     MOTIVO_SEG_FAULT,
     MOTIVO_OUT_OF_MEMORY
 } t_motivo_exit;
-// 3.bloque de control (PCB)
-typedef struct {
+
+//Bloque de control (PCB)
+typedef struct 
+{
     uint32_t pid;
     uint32_t program_counter;
     t_estado estado_actual;
     t_registros registros_cpu;
-
-    t_list* tabla_segmentos; // MMU
+    t_list* tabla_segmentos;    //MMU
     
-    // --- AGREGADOS PARA EL SCHEDULER ---
+    //SCHEDULER
     uint32_t prioridad; 
     uint32_t quantum;
-    char* path_script;         // (No se manda a la CPU, solo se usa local)
-    t_list* recursos_asignados;// (No se manda a la CPU, solo se usa local)
-    int socket_cpu;            // (No se manda a la CPU, solo se usa local)
+
+    //Solo para uso LOCAL, no se manda a la CPU
+    char* path_script;
+    t_list* recursos_asignados;
+    int socket_cpu;
 
     //Herencia
     uint32_t prioridad_original;
     t_motivo_exit motivo_exit;
 } t_pcb;
 
+//Estructuras para serializar y deserializar
 typedef struct
 {
-    uint32_t size;   // Tamaño del payload
-    uint32_t offset; // Desplazamiento dentro del payload
-    void *stream;    // Payload
+    uint32_t size;   //Tamaño de la payload
+    uint32_t offset; //Desplazamiento dentro de la payload
+    void *stream;    //La payload
 } t_buffer;
 
 typedef struct
@@ -156,20 +151,20 @@ typedef struct {
     uint32_t tamanio;
 } t_acceso_memoria;
 
-// Representa una fila en la Tabla de Segmentos de un proceso
+//Fila en la Tabla de Segmentos de un proceso
 typedef struct {
     int id_segmento;
     uint32_t base_fisica;
     uint32_t tamanio;
-    t_list* bloques_swap; // ¡NUEVO! Lista de enteros con los IDs de los bloques en el archivo .bin
+    t_list* bloques_swap; //Lista de enteros con los IDs de los bloques en el archivo .bin
 } t_segmento;
 
-// Representa todo lo que la Memoria sabe de un proceso
+//Contexto de un Proceso(Para poder suspenderlo y reanudarlo)
 typedef struct {
     uint32_t pid;
-    t_registros registros_cpu; // Para guardar AX,BX,etc
-    t_list* tabla_segmentos;   // Su propia tabla de segmentos
+    t_registros registros_cpu; //Registros de la CPU(AX, BX, etc)
+    t_list* tabla_segmentos;   //Su tabla de segmentos
 } t_contexto_ejecucion;
 
-void* hilo_escucha_alertas_memoria(void* arg);//OJOOOOOO
+void* hilo_escucha_alertas_memoria(void* arg); //???
 #endif

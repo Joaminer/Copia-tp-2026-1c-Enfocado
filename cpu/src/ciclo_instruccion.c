@@ -1,29 +1,29 @@
-#include "../../utils/src/utils/sockets.h"
-#include "../../utils/src/utils/protocolo.h"
-#include "../../utils/src/utils/estructuras.h"
-#include "../include/ciclo_instruccion.h"
-#include "../include/globales_cpu.h"
-#include "../include/registros.h"
-#include "../include/mmu.h"
-
-#include <commons/string.h>
 #include <sys/socket.h>
 #include <stdlib.h>
 #include <string.h>
 #include <commons/string.h>
+#include <commons/string.h>
+
+#include "../include/mmu.h"
+#include "../include/registros.h"
+#include "../include/globales_cpu.h"
+#include "../include/ciclo_instruccion.h"
+#include "../../utils/src/utils/sockets.h"
+#include "../../utils/src/utils/protocolo.h"
+#include "../../utils/src/utils/estructuras.h"
 
 /**
  * @brief Devuelve un puntero directo a la dirección de memoria del registro dentro del PCB.
  * Retorna NULL si el registro no existe.
  */
 void* obtener_puntero_registro(t_pcb* pcb, char* nombre_reg) {
-    // Registros de 8 bits (1 byte)
+    //Registros de 8 bits (1 byte)
     if (string_equals_ignore_case(nombre_reg, "AX")) return &(pcb->registros_cpu.AX);
     if (string_equals_ignore_case(nombre_reg, "BX")) return &(pcb->registros_cpu.BX);
     if (string_equals_ignore_case(nombre_reg, "CX")) return &(pcb->registros_cpu.CX);
     if (string_equals_ignore_case(nombre_reg, "DX")) return &(pcb->registros_cpu.DX);
     
-    // Registros de 32 bits (4 bytes)
+    //Registros de 32 bits (4 bytes)
     if (string_equals_ignore_case(nombre_reg, "EAX")) return &(pcb->registros_cpu.EAX);
     if (string_equals_ignore_case(nombre_reg, "EBX")) return &(pcb->registros_cpu.EBX);
     if (string_equals_ignore_case(nombre_reg, "ECX")) return &(pcb->registros_cpu.ECX);
@@ -64,7 +64,8 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
 
     while (seguir_ejecutando) { 
         log_info(logger, "DEBUG: FETCHING PC: %d", pcb_actual->program_counter);
-        // --- 1. FETCH ---
+
+        //FETCH
         log_info(logger, "DEBUG CPU: Enviando OpCode %d", PEDIDO_INSTRUCCION);
         enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION); 
         send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
@@ -75,12 +76,13 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         char* instruccion_completa = recibir_instruccion(conexion_memoria);
         string_trim(&instruccion_completa);
         log_info(logger, "DEBUG: Instrucción leída de Memoria: '%s'", instruccion_completa);
-        // --- 2. DECODE ---
+
+        //DECODE
         char** tokens = string_split(instruccion_completa, " ");
         char* opcode = tokens[0];
         int cant_tokens = string_array_size(tokens);
-        // --- 3. EXECUTE ---
-       // Usamos tu variable 'opcode' en lugar de 'comando'
+
+        //EXECUTE
         if (strcmp(opcode, "SET") == 0) {
             char* registro = tokens[1];
             uint32_t valor_a_guardar = atoi(tokens[2]);
@@ -97,14 +99,12 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 }
                 
                 log_info(logger, "## PID: %d - Ejecutando: SET - Reg: %s - Valor: %d", pcb_actual->pid, registro, valor_a_guardar);
-                
-                // ---> ¡LA SOLUCIÓN AL BUCLE INFINITO! <---
+
                 pcb_actual->program_counter++; 
             } else {
                 log_error(logger, "Error: Se intentó hacer SET en un registro inexistente (%s)", registro);
             }
-        }
-        else if (strcmp(opcode, "SLEEP") == 0) {
+        }else if (strcmp(opcode, "SLEEP") == 0) {
             uint32_t tiempo = atoi(tokens[1]);
             log_info(logger, "## PID: %u - Ejecutando: SLEEP - %u", pcb_actual->pid, tiempo);
             
@@ -118,20 +118,20 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
 
             send(conexion_dispatch, &tiempo, sizeof(uint32_t), 0);
             pcb_actual->program_counter++;
-        }
-        else if (strcmp(opcode, "STDIN") == 0 || strcmp(opcode, "STDOUT") == 0) {
+
+        }else if (strcmp(opcode, "STDIN") == 0 || strcmp(opcode, "STDOUT") == 0) { 
             void* ptr_dir = obtener_puntero_registro(pcb_actual, tokens[1]);
             void* ptr_tam = obtener_puntero_registro(pcb_actual, tokens[2]);
             int tam_reg_dir = obtener_tamanio_registro(tokens[1]);
             int tam_reg_tam = obtener_tamanio_registro(tokens[2]);
 
-            // Extraemos los valores correctos de los registros
+            //Extraemos los valores de los registros
             uint32_t dir_logica = (tam_reg_dir == 1) ? *(uint8_t*)ptr_dir : *(uint32_t*)ptr_dir;
             uint32_t tamanio = (tam_reg_tam == 1) ? *(uint8_t*)ptr_tam : *(uint32_t*)ptr_tam;
             
             log_info(logger, "## PID: %u - Ejecutando: %s - Logica: %u Tam: %u", pcb_actual->pid, opcode, dir_logica, tamanio);
             
-            // --- 1. PASAMOS POR LA MMU OBLIGATORIAMENTE ---
+            //Traducimos la dirección lógica a física usando la MMU
             int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tamanio, variable_global_tam_max_segmento);
             
             if (dir_fisica == -1) {
@@ -149,19 +149,18 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
                 send(conexion_dispatch, opcode, len_opcode, 0);
 
-                // Mandamos la FÍSICA al Kernel Scheduler
+                //Enviamos la dirección física y el tamaño al Kernel Scheduler para que gestione la operación de E/S
                 send(conexion_dispatch, &dir_fisica, sizeof(uint32_t), 0);
                 send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
                 pcb_actual->program_counter++;
             }
-        }
-        else if (strcmp(opcode, "EXIT") == 0) {
+        }else if (strcmp(opcode, "EXIT") == 0) {
             log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
             pcb_actual->estado_actual = EXIT;
-            pcb_actual->motivo_exit = MOTIVO_SUCCESS; // <--- AGREGAR
+            pcb_actual->motivo_exit = MOTIVO_SUCCESS;
             seguir_ejecutando = 0;
-        }
-        else if (strcmp(opcode, "SUM") == 0) {
+
+        }else if (strcmp(opcode, "SUM") == 0) {
     char* reg_destino = tokens[1];
     char* reg_origen = tokens[2];
 
@@ -171,11 +170,12 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
     int tam_origen = obtener_tamanio_registro(reg_origen);
 
     if (ptr_destino != NULL && ptr_origen != NULL) {
-        // Extraemos los valores como uint32_t sin importar su tamaño original
+
+        //Extraemos los valores como "uint32_t" (sin importar su tamaño original)
         uint32_t val_destino = (tam_destino == 1) ? *(uint8_t*)ptr_destino : *(uint32_t*)ptr_destino;
         uint32_t val_origen = (tam_origen == 1) ? *(uint8_t*)ptr_origen : *(uint32_t*)ptr_origen;
         
-        // Sumamos
+        //Sumamos
         uint32_t suma = val_destino + val_origen;
 
         // Guardamos el resultado de vuelta en el registro destino
@@ -199,21 +199,21 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         else if (strcmp(opcode, "JNZ") == 0) {
             uint32_t valor = get_valor_registro(pcb_actual, tokens[1]);
             if (valor != 0) {
-                pcb_actual->program_counter = atoi(tokens[2]); // Modifica el PC dinámicamente
+                pcb_actual->program_counter = atoi(tokens[2]); //Modifica el ProgramCounter dinámicamente
             } else {
-                pcb_actual->program_counter++; // Continúa el flujo normal
+                pcb_actual->program_counter++; //Continúa el flujo normal
             }
         }else if (strcmp(opcode, "MEM_FREE") == 0) {
             uint32_t id_segmento = (uint32_t)atoi(tokens[1]);
             log_info(logger, "## PID: %u - Ejecutando: MEM_FREE - ID: %u", pcb_actual->pid, id_segmento);
             
-            // --- ENVÍO DE LA SYSCALL ---
+            //Enviamos la solicitud de liberación de memoria al Kernel Scheduler
             log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_FREE);
             enviar_codigo_operacion(conexion_dispatch, MEM_FREE); 
             send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
             
-            // IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
-            // solo estamos esperando que el Scheduler nos responda con el PCB actualizado.
+            //IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
+            //Solo estamos esperando que el Scheduler nos responda con el PCB actualizado.
             pcb_actual->program_counter++; 
             seguir_ejecutando = 0;
             
@@ -234,7 +234,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             send(conexion_dispatch, recurso, len_recurso, 0);
             
             pcb_actual->program_counter++;
-            seguir_ejecutando = 0; // Desalojamos la CPU
+            seguir_ejecutando = 0; //Desalojamos la CPU
         }
         else if (strcmp(opcode, "MEM_ALLOC") == 0) {
             uint32_t id_segmento = (uint32_t)atoi(tokens[1]);
@@ -247,7 +247,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
             
             pcb_actual->program_counter++;
-            seguir_ejecutando = 0; // Desalojamos la CPU
+            seguir_ejecutando = 0; //Desalojamos la CPU
         }
         else if (strcmp(opcode, "INIT_PROC") == 0) {
             char* path = tokens[1];
@@ -263,7 +263,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             send(conexion_dispatch, &prioridad, sizeof(uint32_t), 0);
             
             pcb_actual->program_counter++;
-            seguir_ejecutando = 0; // Desalojamos la CPU
+            seguir_ejecutando = 0; //Desalojamos la CPU
         }
         else if (strcmp(opcode, "MOV_OUT") == 0) {
 
@@ -272,8 +272,8 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             log_error(logger, "Error de sintaxis en el script: faltan parámetros en MOV_OUT");
             pcb_actual->estado_actual = EXIT;
             seguir_ejecutando = 0; 
-        } else {
-        // Ejemplo: MOV_OUT DI AX
+
+        } else { //Ejemplo: MOV_OUT DI AX
             char* reg_direccion = tokens[1];
             char* reg_datos = tokens[2]; 
             
@@ -282,10 +282,10 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             int tam_datos = obtener_tamanio_registro(reg_datos);
             
             if (ptr_direccion != NULL && ptr_datos != NULL) {
-                // 1. Extraemos la dirección lógica (Los registros de dirección siempre son uint32_t)
+                //Extraemos la dirección lógica (Los registros de dirección siempre son uint32_t)
                 uint32_t dir_logica = *(uint32_t*)ptr_direccion;
                 
-                // 2. Extraemos el valor a escribir (Depende de si el registro de datos es de 1 o 4 bytes)
+                //Extraemos el valor a escribir (Depende de si el registro de datos es de 1 o 4 bytes)
                 uint32_t valor_a_escribir = (tam_datos == 1) ? *(uint8_t*)ptr_datos : *(uint32_t*)ptr_datos;
                 
                 log_info(logger, "## PID: %d - Ejecutando: MOV_OUT - Reg_Dir: %s - Reg_Datos: %s", pcb_actual->pid, reg_direccion, reg_datos);
@@ -295,7 +295,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 if (dir_fisica == -1) {
                     log_error(logger, "Segmentation Fault en MOV_OUT para PID %d", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT;
-                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;// <--- AGREGAR
+                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
                     seguir_ejecutando = 0;
                 } else {
                     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_a_escribir);
@@ -307,7 +307,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     list_add(accesos, acceso);
 
                     send_memory_write_request(conexion_memoria, pcb_actual->pid, accesos, &valor_a_escribir, tam_datos);
-                    recibir_operacion(conexion_memoria); // Esperamos OK de Memoria
+                    recibir_operacion(conexion_memoria); //Esperamos OK de Memoria
                     
                     list_destroy_and_destroy_elements(accesos, free);
                     pcb_actual->program_counter++;
@@ -316,12 +316,10 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 log_error(logger, "Error en MOV_OUT: Registros no válidos.");
                 pcb_actual->estado_actual = EXIT; 
                 seguir_ejecutando = 0;            
+                }
             }
-            }
+        }else if (strcmp(opcode, "MOV_IN") == 0) { // Ejemplo: MOV_IN CX DI
             
-
-        }else if (strcmp(opcode, "MOV_IN") == 0) {
-            // Ejemplo: MOV_IN CX DI
             char* reg_datos = tokens[1];
             char* reg_direccion = tokens[2]; 
             
@@ -330,7 +328,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             int tamanio_a_leer = obtener_tamanio_registro(reg_datos);
             
             if (ptr_datos != NULL && ptr_direccion != NULL) {
-                // Extraemos la dirección lógica a consultar
+                //Extraemos la dirección lógica a consultar
                 uint32_t dir_logica = *(uint32_t*)ptr_direccion;
                 
                 log_info(logger, "## PID: %d - Ejecutando: MOV_IN - Reg_Datos: %s - Reg_Dir: %s", pcb_actual->pid, reg_datos, reg_direccion);
@@ -356,7 +354,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
                         void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_leer);
                         
-                        // Guardamos el valor dependiendo del tamaño
+                        //Guardamos el valor dependiendo del tamaño
                         if (tamanio_a_leer == 1) {
                             uint8_t valor_final_8bits = 0;
                             memcpy(&valor_final_8bits, buffer_leido, 1);
@@ -398,7 +396,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 pcb_actual->estado_actual = EXIT;
                 seguir_ejecutando = 0;
             } else {
-                // 1. Leer de origen
+                //Leemos desde la dirección de origen
                 t_list* accesos_origen = list_create();
                 t_acceso_memoria* acc_origen = malloc(sizeof(t_acceso_memoria));
                 acc_origen->direccion_fisica = dir_fisica_origen;
@@ -410,7 +408,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
                     void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_copiar);
                     
-                    // 2. Escribir en destino
+                    //Escribir en la dirección de destino
                     t_list* accesos_destino = list_create();
                     t_acceso_memoria* acc_destino = malloc(sizeof(t_acceso_memoria));
                     acc_destino->direccion_fisica = dir_fisica_destino;
@@ -418,7 +416,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     list_add(accesos_destino, acc_destino);
 
                     send_memory_write_request(conexion_memoria, pcb_actual->pid, accesos_destino, buffer_leido, tamanio_a_copiar);
-                    recibir_operacion(conexion_memoria); // Esperamos OK de escritura
+                    recibir_operacion(conexion_memoria); //Esperamos OK de escritura
                     
                     list_destroy_and_destroy_elements(accesos_destino, free);
                     free(buffer_leido);
@@ -429,22 +427,19 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             }
         }else if (strcmp(opcode, "NOOP") == 0) {
             log_info(logger, "## PID: %d - Ejecutando: NOOP", pcb_actual->pid);
-            // Simplemente no hace nada y avanza a la siguiente instrucción
-            pcb_actual->program_counter++;
-        } 
+            pcb_actual->program_counter++; // Simplemente no hace nada y avanza a la siguiente instrucción
+        }
         else {
-            // "Catch-all" para evitar loops infinitos si llega basura o typos
+            //"Catch-all" para evitar loops infinitos
             log_error(logger, "Instrucción desconocida o mal formateada: %s", opcode);
             pcb_actual->estado_actual = EXIT;
-            
             seguir_ejecutando = 0; 
         }
-    
 
-        // --- 4. CHECK INTERRUPT ---
+        //CHECK INTERRUPT
         if (seguir_ejecutando) {
             op_code codigo_interrupcion;
-            // Se utiliza MSG_DONTWAIT para verificar el socket sin bloquear el ciclo de ejecución
+            //Usamos "MSG_DONTWAIT" para verificar el socket sin bloquear el ciclo de ejecución
             if (recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT) > 0) {
                 if (codigo_interrupcion == INTERRUPCION_QUANTUM) {
                     log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
@@ -453,12 +448,10 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 }
             }
         }
-        
         string_array_destroy(tokens);
         free(instruccion_completa);
     }
-    
-    // Retorna el contexto actualizado al Kernel Scheduler
+    //Devolvemos el contexto actualizado al Kernel Scheduler
     log_info(logger, "Devolviendo el PCB %d al Scheduler...", pcb_actual->pid);
     enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH); 
     free(pcb_actual); 

@@ -1,11 +1,10 @@
 #ifndef OPERACIONES_MEMORIA_H_
 #define OPERACIONES_MEMORIA_H_
 
-#include <commons/log.h>
 #include <stdint.h>
+#include <commons/log.h>
 
-
-// Estructura auxiliar temporal para la función de escritura
+//Struct aux para la funcion de escritura
 typedef struct { 
     uint32_t dir; 
     uint32_t tam; 
@@ -21,13 +20,11 @@ void procesar_pedido_marco(int socket_cliente, t_log* logger);
 void procesar_lectura_memoria(int socket_cliente, t_log* logger);
 void procesar_escritura_memoria(int socket_cliente, t_log* logger);
 void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_origen, t_log* logger);
-
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger);
-
 int buscar_indice_bloque_libre(uint32_t tamanio_buscado);
 void ejecutar_compactacion(int socket_cliente, t_log* logger); 
 void enviar_tabla_segmentos(int socket_cliente, t_log* logger); 
-
 void procesar_suspension_proceso(int socket_cliente, t_log* logger);
 void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger);
+
 #endif

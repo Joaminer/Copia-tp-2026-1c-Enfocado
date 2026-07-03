@@ -20,7 +20,6 @@ int iniciar_servidor(char* ip, char* puerto, t_log* logger) {
     //Creamos el socket con esa info
     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
 
-
     //Evita el error "Address already in use" al reiniciar el servidor
     int yes = 1;
     setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
@@ -37,59 +36,18 @@ int iniciar_servidor(char* ip, char* puerto, t_log* logger) {
 
     log_info(logger, "Servidor levantado correctamente en el puerto %s", puerto);
 
-    //Liberamos la memoria de la estructura servinfo
+    //Liberamos la memoria de la estructura "servinfo"
     freeaddrinfo(servinfo);
 
     return socket_servidor;
 }
-
-
-// int iniciar_servidor_kernel(t_kernel_info_inicial *ctx) {
-//     int socket_servidor;
-//     struct addrinfo hints, *servinfo;
-
-//     //Inicializamos los hints para decirle al SO que conexion queremos
-//     memset(&hints, 0, sizeof(hints));
-//     hints.ai_family = AF_UNSPEC;     //IPv4 o IPv6
-//     hints.ai_socktype = SOCK_STREAM; //TCP
-//     hints.ai_flags = AI_PASSIVE;     //Usar la IP local si "ip" es NULL
-
-//     //Sacamos la info de la red del sistema
-//     getaddrinfo(ctx->ip, ctx->puerto_memoria, &hints, &servinfo); //LA IPPPPPPP
-
-//     //Creamos el socket con esa info
-//     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
-    
-//     //Evita el error "Address already in use" al reiniciar el servidor
-//     int yes = 1;
-//     setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
-
-//     //Asociamos el socket a nuestro puerto e IP local (Bind, como la Binding tool)
-//     if (bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen) == -1) {
-//         log_error(logger, "Error al intentar hacer bind en el puerto %s", puerto);
-//         freeaddrinfo(servinfo);
-//         return -1;
-//     }
-
-//     //Ponemos el socket a escuchar conexiones entrantes (Listen)
-//     listen(socket_servidor, SOMAXCONN); //SOMAXCONN es la cantidad máxima de conexiones en cola que permite el SO
-
-//     log_info(logger, "Servidor levantado correctamente en el puerto %s", puerto);
-
-//     //Liberamos la memoria de la estructura servinfo
-//     freeaddrinfo(servinfo);
-//     return socket_servidor;
-
-// }
 
 /**
  * @brief Se queda bloqueado esperando a que un cliente se conecte.
  * @return El File Descriptor (FD) del socket cliente conectado.
  */
 int esperar_cliente(int socket_servidor, t_log* logger) {
-
-    //La función accept() para la ejecucion hasta que alguien se conecte
-    int socket_cliente = accept(socket_servidor, NULL, NULL);
+    int socket_cliente = accept(socket_servidor, NULL, NULL); //Aceptamos la conexion entrante (Bloqueante)
     
     if (socket_cliente != -1) {
         log_info(logger, "¡Se conectó un nuevo cliente! (FD: %d)", socket_cliente);
@@ -112,20 +70,21 @@ int crear_conexion(char* ip, char* puerto) {
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
 
-    //Obtenemos la info del server al que nos queremos conectar
+    //Obtenemos la info del SERVER al que nos queremos conectar
     getaddrinfo(ip, puerto, &hints, &servinfo);
 
-    //Creamos un socket cliente
+    //Creamos un Socket CLIENT
     int socket_cliente = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
 
-    //Intentamos conectarnos al server
-    if (connect(socket_cliente, servinfo->ai_addr, servinfo->ai_addrlen) == -1) {
+    //Intento de conexion al SERVER
+    if (connect(socket_cliente, servinfo->ai_addr, servinfo->ai_addrlen) == -1) 
+    {
         freeaddrinfo(servinfo);
-        return -1; //Fallo la conexion
+        return -1;          //Fallo la conexion
     }
 
     freeaddrinfo(servinfo);
-    return socket_cliente; //Funciono la conexion
+    return socket_cliente;  //Funciono la conexion
 }
 
 /**
@@ -138,27 +97,19 @@ void liberar_conexion(int socket_cliente) {
 /**
  * @brief Escucha conexiones en un loop infinito y levanta un hilo por cada cliente.
  */
-
-
-//falta linkear el tipo
 void atender_clientes_multihilo(int socket_servidor, t_log* logger, void* ctx, void* (*handler_cliente)(void*)) {
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor, logger);
-        
+
         if (socket_cliente != -1) {
             t_args_cliente* args = malloc(sizeof(t_args_cliente));
             args->socket_cliente = socket_cliente;
             args->logger = logger;
-            args->ctx = ctx; // Pasamos el puntero sin importar su tipo real
+            args->ctx = ctx;        //Pasamos el puntero sin importar su tipo real!
 
             pthread_t hilo_cliente;
             pthread_create(&hilo_cliente, NULL, handler_cliente, (void*) args);
             pthread_detach(hilo_cliente); 
         }
     }
-}
-
-
-
-
-
+}//NOTAS: FALTA LINKEAR EL TIPO
