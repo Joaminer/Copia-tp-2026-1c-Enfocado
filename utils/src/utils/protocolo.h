@@ -3,7 +3,7 @@
 
 #include "sockets.h"
 #include "estructuras.h"
-
+#include <commons/collections/dictionary.h>
 
 //  FUNCIONES BÁSICAS Y HANDSHAKES
 
@@ -56,4 +56,5 @@ void send_message(int socket, char* mensaje);
 void enviar_pedido_lectura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size);
 void enviar_pedido_escritura_io(int socket, uint32_t pid, uint32_t dir_logica, uint32_t size, void* data);
 
+void destruir_pcb(void* elemento);
 #endif /* PROTOCOLO_H_ */

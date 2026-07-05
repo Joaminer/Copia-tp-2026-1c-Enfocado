@@ -38,6 +38,7 @@ void *router_de_clientes(void *arg) {
 }
 
 
+// =========================================================================
 void manejar_cpu_dispatch(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -245,6 +246,9 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     t_pcb *pcb_recibido = recibir_pcb(args->socket_cliente);
     if (pcb_recibido == NULL) return;
 
+    // Destruye el PCB viejo de la RAM y guarda este nuevo y actualizado.
+    reemplazar_pcb_viejo(pcb_recibido);
+
     switch(pcb_recibido->estado_actual) {
         case EXIT:
             log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb_recibido->pid, (pcb_recibido->program_counter == 0) ? "SEG_FAULT/ERROR" : "SUCCESS");
@@ -255,10 +259,9 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
             
             // Liberar Mutexes (si el proceso tenía alguno tomado)
-            // IMPORTANTE: Esto evita que otros procesos queden bloqueados para siempre
             liberar_mutexes_proceso(pcb_recibido->pid); 
 
-            // Herencia
+            // Herencia (Lo sacamos del diccionario porque el proceso muere)
             char pid_str[15];
             sprintf(pid_str, "%d", pcb_recibido->pid);
             dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
@@ -283,6 +286,12 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             
         default: 
             log_warning(args->logger, "Estado no manejado: %d. Destruyendo PCB para evitar fugas.", pcb_recibido->estado_actual);
+            
+            // Lo sacamos del diccionario antes de destruirlo para que no quede basura
+            char error_str[15];
+            sprintf(error_str, "%d", pcb_recibido->pid);
+            dictionary_remove(contexto_global->diccionario_pcbs, error_str);
+            
             destruir_pcb(pcb_recibido); 
             break;
     }

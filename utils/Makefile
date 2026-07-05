@@ -36,5 +36,9 @@ clean:
 	@echo "Limpiando archivos de utils..."
 	rm -rf $(OBJ_DIR) $(TARGET)
 
+# Regla exigida por so-deploy
+release: CFLAGS = -Wall -Wextra -O3 -I../utils/src
+release: $(TARGET)
+
 #Evita conflictos si por casualidad creas un archivo llamado "all" o "clean"
 .PHONY: all clean directories

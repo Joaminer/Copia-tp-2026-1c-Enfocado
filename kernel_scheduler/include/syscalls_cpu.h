@@ -21,5 +21,5 @@ void* hilo_timer_suspension(void* arg);
 //Manejo de pedidos
 void* hilo_io_stdout(void* args);
 void* hilo_io_stdin(void* args);
-
+void reemplazar_pcb_viejo(t_pcb* pcb_nuevo);
 #endif

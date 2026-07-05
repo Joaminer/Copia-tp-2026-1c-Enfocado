@@ -461,5 +461,5 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
     // Retorna el contexto actualizado al Kernel Scheduler
     log_info(logger, "Devolviendo el PCB %d al Scheduler...", pcb_actual->pid);
     enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH); 
-    free(pcb_actual); 
+    destruir_pcb(pcb_actual); 
 }

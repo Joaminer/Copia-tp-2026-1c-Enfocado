@@ -2,7 +2,7 @@
 #define COMUNICACION_H
 
 #include "globales.h"
-
+#include "../include/syscalls_cpu.h"
 void* router_de_clientes(void *arg);
 void manejar_cpu_dispatch(t_args_cliente* args);
 void manejar_cpu_interrupt(t_args_cliente* args);
@@ -15,5 +15,6 @@ void logica_proceso_devuelto(t_args_cliente* args);
 void logica_mutex_lock(t_args_cliente* args);
 void* handle_io_stdin(void* args);
 void* handle_io_stdout(void* args);
+
 
 #endif

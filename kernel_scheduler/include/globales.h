@@ -161,5 +161,5 @@ extern t_informacion_planificador *contexto_global;
 extern t_log *logger_global;
 extern t_config *config_global;
 extern uint32_t pid_en_ejecucion;
-
+void reemplazar_pcb_viejo(t_pcb* pcb_nuevo);
 #endif

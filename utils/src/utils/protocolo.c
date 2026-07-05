@@ -9,6 +9,23 @@ void enviar_codigo_operacion(int socket_cliente, op_code codigo)
     send(socket_cliente, &codigo, sizeof(op_code), 0);
 }
 
+/*
+ * Función auxiliar utilizada por las colecciones de las commons (listas/colas) 
+ * para liberar la memoria dinámica de un Bloque de Control de Proceso (PCB).
+ */
+void destruir_pcb(void* elemento) {
+    t_pcb* pcb = (t_pcb*) elemento;
+    
+    if (pcb->path_script != NULL) {
+        free(pcb->path_script);
+    }
+    
+    if (pcb->tabla_segmentos != NULL) {
+        list_destroy_and_destroy_elements(pcb->tabla_segmentos, free);
+    }
+    
+    free(pcb);
+}
 /**
  * @brief Se queda esperando a recibir un codigo de operacion.
  * @return El codigo recibido, o -1 si hubo un error o el cliente se desconectó.
@@ -139,7 +156,9 @@ t_buffer *pcb_serializar(t_pcb *pcb)
 
 t_pcb *pcb_deserializar(t_buffer *buffer)
 {
-    t_pcb *pcb = malloc(sizeof(t_pcb));
+
+    t_pcb *pcb = calloc(1, sizeof(t_pcb)); 
+    
     buffer->offset = 0;
 
     // 1. Extraemos los fijos
@@ -164,6 +183,9 @@ t_pcb *pcb_deserializar(t_buffer *buffer)
     for (uint32_t i = 0; i < cant_segmentos; i++)
     {
         t_segmento *seg = malloc(sizeof(t_segmento));
+        // Y por las dudas, también limpiamos el segmento recién nacido
+        memset(seg, 0, sizeof(t_segmento)); 
+
         buffer_read(buffer, &(seg->id_segmento), sizeof(int));
         seg->base_fisica = buffer_read_uint32(buffer);
         seg->tamanio = buffer_read_uint32(buffer);
@@ -175,6 +197,8 @@ t_pcb *pcb_deserializar(t_buffer *buffer)
     return pcb;
 }
 
+
+// =========================================================================
 //  FUNCIONES DE ABSTRACCIÓN DE BUFFER (Caja de Herramientas)
 t_buffer *buffer_create(uint32_t size)
 {

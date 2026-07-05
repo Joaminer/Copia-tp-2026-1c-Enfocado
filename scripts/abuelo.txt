@@ -1,3 +1,0 @@
-INIT_PROC p1.txt 1
-INIT_PROC p2.txt 2
-EXIT

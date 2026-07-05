@@ -2,23 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-/*
- * Función auxiliar utilizada por las colecciones de las commons (listas/colas) 
- * para liberar la memoria dinámica de un Bloque de Control de Proceso (PCB).
- */
-void destruir_pcb(void* elemento) {
-    t_pcb* pcb = (t_pcb*) elemento;
-    
-    if (pcb->path_script != NULL) {
-        free(pcb->path_script);
-    }
-    
-    if (pcb->tabla_segmentos != NULL) {
-        list_destroy_and_destroy_elements(pcb->tabla_segmentos, free);
-    }
-    
-    free(pcb);
-}
+
 
 /*
  * Libera de forma segura los recursos asociados a la representación 

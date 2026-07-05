@@ -203,10 +203,12 @@ void *planificador_largo_plazo(void *arg)
 t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 {
     t_pcb *pcb = malloc(sizeof(t_pcb));
+    memset(pcb, 0, sizeof(t_pcb));
     pcb->pid = pid;
     pcb->prioridad = prioridad;
     pcb->prioridad_original = prioridad; // Herencia
     pcb->estado_actual = NEW;
+    pcb->motivo_exit = MOTIVO_SUCCESS;
 
     // Almacena una copia segura e independiente
     pcb->path_script = strdup(path);
