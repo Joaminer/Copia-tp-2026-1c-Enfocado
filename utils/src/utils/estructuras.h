@@ -62,7 +62,6 @@ DES_SUSPENDER_PROCESO,
     MEMORIA_CORRUPTA,
 
 
-    // --- NUEVOS CÓDIGOS PARA EL CHECKPOINT 3 ---
     CREACION_SEGMENTO,
     ELIMINACION_SEGMENTO,
     FINALIZAR_PROCESO,
@@ -74,7 +73,6 @@ PEDIDO_TABLA_SEGMENTOS,
     REQUIERE_COMPACTACION,
     INTERRUPCION_COMPACTACION,
     EJECUTAR_COMPACTACION,
-// --- NUEVOS CÓDIGOS PARA LA FASE 2: SWAP ---
     RESERVAR_ESPACIO_SWAP, // KM te pide reservar X bloques para un proceso nuevo
     ESCRIBIR_BLOQUE_SWAP,  // KM te manda la info de la RAM para guardarla en tu archivo .bin
     LEER_BLOQUE_SWAP,      // KM te pide recuperar info de tu .bin para volver a meterla en la RAM

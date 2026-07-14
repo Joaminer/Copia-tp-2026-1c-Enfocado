@@ -1,0 +1,3 @@
+[INFO] 04:18:16:725 SLEEP/(1870:1870): ## Conectado a Kernel Scheduler
+[0m[INFO] 04:18:16:725 SLEEP/(1870:1870): Módulo de IO (SLEEP) listo y a la espera de peticiones.
+[0m

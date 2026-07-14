@@ -1,0 +1,6 @@
+[INFO] 04:18:14:705 MEMORY_STICK/(1858:1858): Memoria inicializada con 16 bytes
+[0m[INFO] 04:18:14:706 MEMORY_STICK/(1858:1858): ## Conectado a Kernel Memory
+[0m[INFO] 04:18:14:706 MEMORY_STICK/(1858:1861): ## CPU Conectada
+[0m[INFO] 04:18:14:707 MEMORY_STICK/(1858:1858): Servidor levantado correctamente en el puerto 8001
+[0m[INFO] 04:18:14:707 MEMORY_STICK/(1858:1858): Memory Stick listo escuchando a las CPUs en el puerto 8001
+[0m

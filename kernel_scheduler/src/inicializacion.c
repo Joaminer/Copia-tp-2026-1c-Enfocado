@@ -141,7 +141,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
 
     info->diccionario_mutexes = dictionary_create();
     pthread_mutex_init(&(info->m_mutexes), NULL);
-    // --- NUEVO: Estructuras de Mediano Plazo ---
+    pthread_mutex_init(&(info->m_socket_km_operaciones), NULL);
     info->lista_susp_ready = list_create();
     pthread_mutex_init(&(info->m_susp_ready), NULL);
 

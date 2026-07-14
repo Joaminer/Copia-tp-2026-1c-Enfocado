@@ -145,7 +145,7 @@ int main(int argc, char* argv[]) {
         enviar_codigo_operacion(conexion_km, HANDSHAKE_MS_MEMORIA);
         send(conexion_km, &tam_memoria, sizeof(int), 0);
 
-        // ---> NUEVO: Hilo para escuchar los pedidos de lectura/escritura del Kernel Memory
+        // Hilo para escuchar los pedidos de lectura/escritura del Kernel Memory
         t_args_cliente* args_km = malloc(sizeof(t_args_cliente));
         args_km->socket_cliente = conexion_km;
         args_km->logger = logger;

@@ -1,0 +1,3 @@
+[INFO] 04:18:10:700 KERNEL_MEMORY/(1841:1841): Tamaño máximo de segmento configurado: 128
+[0m[INFO] 04:18:10:700 KERNEL_MEMORY/(1841:1841): Servidor levantado correctamente en el puerto 8000
+[0m

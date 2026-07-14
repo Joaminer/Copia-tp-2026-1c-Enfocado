@@ -1,0 +1,5 @@
+[INFO] 04:18:12:701 KERNEL/(1850:1850): ## Conectado a Kernel Memory
+[0m[INFO] 04:18:12:703 KERNEL/(1850:1850): Servidor levantado correctamente en el puerto 9098
+[0m[INFO] 04:18:12:703 KERNEL/(1850:1854): ## (0) Se crea el proceso - Estado: NEW
+[0m[INFO] 04:18:12:704 KERNEL/(1850:1854): ## (0) Pasa del estado NEW al estado READY
+[0m

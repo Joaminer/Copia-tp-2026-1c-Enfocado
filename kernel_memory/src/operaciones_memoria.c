@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 // =====================================================================
 //                 LÓGICA DE ALGORITMOS (BEST / WORST FIT)
@@ -54,7 +55,6 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     recv(socket_cliente, &id_seg, sizeof(uint32_t), MSG_WAITALL);
     recv(socket_cliente, &tam_seg, sizeof(uint32_t), MSG_WAITALL);
 
-    // ---> 1. VALIDACIÓN SALVAVIDAS AL PRINCIPIO <---
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
     
@@ -179,6 +179,7 @@ void ejecutar_compactacion(int socket_cliente, t_log* logger) {
     mapa_memoria = nuevo_mapa;
 
     log_info(logger, "## Compactación: Finalizada. Nuevo hueco libre en base %d", offset_libre);
+    usleep(compaction_delay * 1000);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK); // Avisar al Scheduler que terminó
 }
 
@@ -576,6 +577,7 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
 
 
 void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, uint32_t pc, t_log* logger) {
+    usleep(instruction_delay * 1000);
     FILE* f = fopen(path, "r");
     if (f == NULL) return;
     char linea[128]; uint32_t actual = 0;

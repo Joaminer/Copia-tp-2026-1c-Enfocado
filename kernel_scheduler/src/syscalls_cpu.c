@@ -54,7 +54,7 @@ void atender_init_proc(t_args_cliente* args) {
     
     // 2. Recibir el PCB del solicitante (Desalojo)
     t_pcb* pcb_solicitante = recibir_pcb(args->socket_cliente);
-    reemplazar_pcb_viejo(pcb_solicitante); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb_solicitante);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_solicitante->pid);
 
@@ -114,10 +114,11 @@ void atender_exit(t_args_cliente* args) {
     log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb->pid, str_motivo);
 
     // 4. Avisar a Kernel Memory que el proceso ya no existe
+    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
-    
     recibir_operacion(contexto_global->socket_km_operaciones); 
+    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
     // 5. Mover el PCB (el nuevo) a la cola de EXIT global
     pthread_mutex_lock(&(contexto_global->m_cola_exit));
@@ -144,7 +145,7 @@ void atender_mutex_create(t_args_cliente* args) {
         return;
     }
     
-    reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
 
@@ -179,7 +180,7 @@ void atender_mutex_lock(t_args_cliente* args) {
     int opcode_desalojo = recibir_operacion(args->socket_cliente);
     t_pcb* pcb = recibir_pcb(args->socket_cliente);
 
-    reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
 
@@ -244,7 +245,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
     int opcode_desalojo = recibir_operacion(args->socket_cliente);
     t_pcb* pcb_llamador = recibir_pcb(args->socket_cliente); 
 
-    reemplazar_pcb_viejo(pcb_llamador); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb_llamador);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", pcb_llamador->pid);
 
@@ -302,19 +303,20 @@ void atender_mem_alloc(t_args_cliente* args) {
     recibir_operacion(args->socket_cliente); 
     t_pcb* pcb_actual = recibir_pcb(args->socket_cliente);
 
-    reemplazar_pcb_viejo(pcb_actual); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb_actual);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MEM_ALLOC", pcb_actual->pid);
 
+    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
     send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &tamanio, sizeof(uint32_t), 0);
-
     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
     if (respuesta == REQUIERE_COMPACTACION) {
-        log_info(logger_global, "## Inicio de compactación solicitado por Memoria");
+        log_info(logger_global, "## Inicio de compactación");
         
         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
         contexto_global->planificacion_pausada = true;
@@ -332,14 +334,17 @@ void atender_mem_alloc(t_args_cliente* args) {
 
         for (int i = 0; i < cpus_a_esperar; i++) sem_wait(&(contexto_global->sem_compactacion));
 
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
         recibir_operacion(contexto_global->socket_km_operaciones); 
-        log_info(logger_global, "## Fin de compactación. Actualizando tablas de todos los procesos...");
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
+        log_info(logger_global, "## Fin de compactación");
 
         t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
         for (int i = 0; i < list_size(todos_los_pcbs); i++) {
             t_pcb* p = list_get(todos_los_pcbs, i);
             
+            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
             enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
             send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
             
@@ -357,14 +362,17 @@ void atender_mem_alloc(t_args_cliente* args) {
                     list_add(p->tabla_segmentos, s);
                 }
             }
+            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
         }
         list_destroy(todos_los_pcbs);
 
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
         send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
         send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(uint32_t), 0);
         send(contexto_global->socket_km_operaciones, &tamanio, sizeof(uint32_t), 0);
         respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
         contexto_global->planificacion_pausada = false;
         pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
@@ -372,7 +380,9 @@ void atender_mem_alloc(t_args_cliente* args) {
 
     if (respuesta == RESPUESTA_OK) {
         uint32_t base_fisica_recibida;
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         recv(contexto_global->socket_km_operaciones, &base_fisica_recibida, sizeof(uint32_t), MSG_WAITALL);
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
         t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
         nuevo_segmento->id_segmento = id_segmento;
@@ -399,15 +409,16 @@ void atender_mem_free(t_args_cliente* args) {
     int opcode_desalojo = recibir_operacion(args->socket_cliente);
     t_pcb* pcb = recibir_pcb(args->socket_cliente);
 
-    reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MEM_FREE", pcb->pid);
 
+    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, ELIMINACION_SEGMENTO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(int), 0);
-
     recibir_operacion(contexto_global->socket_km_operaciones); 
+    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
     log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
 
@@ -431,7 +442,7 @@ void atender_io_syscall(t_args_cliente* args) {
     
     t_pcb* pcb = recibir_pcb(socket_cpu);
     log_info(args->logger, "## (%d) - Solicitó syscall: %s", pcb->pid, nombre_interfaz);
-    reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
+    reemplazar_pcb_viejo(pcb);
 
     log_info(logger_global, "## (%d) Pasa del estado EXEC al estado BLOCK", pcb->pid);
     pcb->estado_actual = BLOCK; 
@@ -464,9 +475,8 @@ void atender_io_syscall(t_args_cliente* args) {
     list_add(io->cola_bloqueados, task);
 
     // --- LANZAMOS EL TIMER DE SUSPENSIÓN ---
-    pthread_t thread_timer;
-    pthread_create(&thread_timer, NULL, hilo_timer_suspension, (void*)task);
-    pthread_detach(thread_timer);
+    pthread_create(&(task->timer_thread), NULL, hilo_timer_suspension, (void*)task);
+    pthread_detach(task->timer_thread);
 
     if (list_size(io->cola_bloqueados) == 1) {
         lanzar_hilo_io(io, task);
@@ -551,6 +561,7 @@ void* hilo_io_sleep(void* args) {
 
     finalizar_y_replanificar_io(io, task->pcb);
     
+    pthread_cancel(task->timer_thread);
     free(task); free(thread_data);
     return NULL;
 }
@@ -576,9 +587,10 @@ void* hilo_io_stdin(void* args) {
         acceso->tamanio = tamanio;
         list_add(accesos, acceso);
 
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, texto_leido, tamanio);
-        
         int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones); 
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
         if (respuesta_km == RESPUESTA_OK) {
             finalizar_y_replanificar_io(thread_data->io, pcb);
@@ -599,6 +611,7 @@ void* hilo_io_stdin(void* args) {
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
     
+    pthread_cancel(thread_data->task->timer_thread);
     free(thread_data->task); 
     free(thread_data);
     return NULL;
@@ -616,12 +629,13 @@ void* hilo_io_stdout(void* args) {
     acceso->tamanio = tamanio;
     list_add(accesos, acceso);
 
+    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
-
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
     
     if (respuesta_km == RESPUESTA_OK) {
         void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, tamanio);
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
         char* texto_a_imprimir = malloc(tamanio + 1);
         memcpy(texto_a_imprimir, datos_leidos, tamanio);
@@ -648,6 +662,7 @@ void* hilo_io_stdout(void* args) {
     }
 
     list_destroy_and_destroy_elements(accesos, free);
+    pthread_cancel(thread_data->task->timer_thread);
     free(thread_data->task); 
     free(thread_data);
     return NULL;
@@ -663,10 +678,11 @@ void* hilo_timer_suspension(void* arg) {
         log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
         pcb->estado_actual = SUSP_BLOCK;
 
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, SUSPENDER_PROCESO);
-
         send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
         recibir_operacion(contexto_global->socket_km_operaciones); 
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
     }
     return NULL;
 }

@@ -1,0 +1,2 @@
+[INFO] 04:18:15:720 SWAP/(1867:1867): ## Conectado a Kernel Memory
+[0m

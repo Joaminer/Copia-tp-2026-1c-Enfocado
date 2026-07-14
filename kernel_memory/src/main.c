@@ -20,6 +20,8 @@ char* basepath_scripts = NULL;
 t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
 int socket_swap = -1;
+int instruction_delay = 0;
+int compaction_delay = 0;
 // Funcion temporal para testeo
 void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
     log_info(logger, "--- ESTADO ACTUAL DE LA MEMORIA ---");
@@ -60,6 +62,8 @@ int main(int argc, char* argv[]) {
     
     // TUYO (Equipo 1)
     algoritmo_asignacion = config_get_string_value(config, "ALLOCATION_STRATEGY"); 
+    instruction_delay = config_get_int_value(config, "INSTRUCTION_DELAY");
+    compaction_delay = config_get_int_value(config, "COMPACTION_DELAY");
 
     // Inicialización de las estructuras de administración dinámica
     diccionario_contextos = dictionary_create();

@@ -253,10 +253,11 @@ void logica_proceso_devuelto(t_args_cliente* args) {
         case EXIT:
             log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb_recibido->pid, (pcb_recibido->program_counter == 0) ? "SEG_FAULT/ERROR" : "SUCCESS");
             
-            // --- NUEVO: Avisar a la Memoria para que limpie ---
+            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
             enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
             send(contexto_global->socket_km_operaciones, &(pcb_recibido->pid), sizeof(uint32_t), 0);
             recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
+            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
             
             // Liberar Mutexes (si el proceso tenía alguno tomado)
             liberar_mutexes_proceso(pcb_recibido->pid); 

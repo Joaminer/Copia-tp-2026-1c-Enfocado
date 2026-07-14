@@ -1,0 +1,23 @@
+[INFO] 04:18:18:738 CPU/(1877:1877): Conectado al Scheduler (Puerto Dispatch)
+[0m[INFO] 04:18:18:749 CPU/(1877:1877): Conectado al Scheduler (Puerto Interrupt)
+[0m[INFO] 04:18:18:749 CPU/(1877:1877): Conectado exitosamente al Kernel Memory
+[0m[INFO] 04:18:18:749 CPU/(1877:1877): Tamaño maximo de segmento recibido: 128
+[0m[INFO] 04:18:18:750 CPU/(1877:1877): Esperando que el Scheduler me mande un PCB...
+[0m[INFO] 04:18:18:750 CPU/(1877:1877): ¡Llegó el PID 0! Iniciando ejecución...
+[0m[INFO] 04:18:18:750 CPU/(1877:1877): ## PID: 0 - FETCH - Program Counter: 0
+[0m[INFO] 04:18:18:750 CPU/(1877:1877): DEBUG CPU: Enviando OpCode 7
+[0m[INFO] 04:18:19:300 CPU/(1877:1877): DEBUG: Recibí respuesta de Memoria OpCode: 21
+[0m[INFO] 04:18:19:301 CPU/(1877:1877): DEBUG: Instrucción leída de Memoria: 'NOOP'
+[0m[INFO] 04:18:19:301 CPU/(1877:1877): ## PID: 0 - Ejecutando: NOOP
+[0m[INFO] 04:18:19:301 CPU/(1877:1877): ## PID: 0 - FETCH - Program Counter: 1
+[0m[INFO] 04:18:19:301 CPU/(1877:1877): DEBUG CPU: Enviando OpCode 7
+[0m[INFO] 04:18:19:806 CPU/(1877:1877): DEBUG: Recibí respuesta de Memoria OpCode: 21
+[0m[INFO] 04:18:19:806 CPU/(1877:1877): DEBUG: Instrucción leída de Memoria: 'MUTEX_CREATE MUTEX_1'
+[0m[INFO] 04:18:19:807 CPU/(1877:1877): ## PID: 0 - Ejecutando: MUTEX_CREATE - Recurso: MUTEX_1
+[0m[INFO] 04:18:19:807 CPU/(1877:1877): DEBUG CPU: Enviando Syscall Mutex OpCode 25
+[0m[INFO] 04:18:19:807 CPU/(1877:1877): Devolviendo el PCB 0 al Scheduler...
+[0m[INFO] 04:18:19:808 CPU/(1877:1877): Esperando que el Scheduler me mande un PCB...
+[0m[INFO] 04:18:19:851 CPU/(1877:1877): ¡Llegó el PID 0! Iniciando ejecución...
+[0m[INFO] 04:18:19:851 CPU/(1877:1877): ## PID: 0 - FETCH - Program Counter: 2
+[0m[INFO] 04:18:19:851 CPU/(1877:1877): DEBUG CPU: Enviando OpCode 7
+[0m

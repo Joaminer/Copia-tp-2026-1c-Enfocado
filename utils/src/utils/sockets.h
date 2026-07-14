@@ -17,7 +17,7 @@
 typedef struct {
     int socket_cliente;
     t_log* logger;
-    void* ctx; // <--- Cambiado a void* para que sea genérico
+    void* ctx;
 } t_args_cliente;
 
 

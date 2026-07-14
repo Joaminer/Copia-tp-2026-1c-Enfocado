@@ -31,7 +31,7 @@ void* obtener_puntero_registro(t_pcb* pcb, char* nombre_reg) {
     
     if (string_equals_ignore_case(nombre_reg, "SI")) return &(pcb->registros_cpu.SI);
     if (string_equals_ignore_case(nombre_reg, "DI")) return &(pcb->registros_cpu.DI);
-    
+    if (string_equals_ignore_case(nombre_reg, "PC")) return &(pcb->program_counter);
     return NULL;
 }
 
@@ -98,8 +98,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 
                 log_info(logger, "## PID: %d - Ejecutando: SET - Reg: %s - Valor: %d", pcb_actual->pid, registro, valor_a_guardar);
                 
-                // ---> ¡LA SOLUCIÓN AL BUCLE INFINITO! <---
-                pcb_actual->program_counter++; 
+                if (strcmp(registro, "PC") != 0) {
+                    pcb_actual->program_counter++; 
+                }
             } else {
                 log_error(logger, "Error: Se intentó hacer SET en un registro inexistente (%s)", registro);
             }
@@ -158,7 +159,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         else if (strcmp(opcode, "EXIT") == 0) {
             log_info(logger, "## PID: %u - Ejecutando: EXIT", pcb_actual->pid);
             pcb_actual->estado_actual = EXIT;
-            pcb_actual->motivo_exit = MOTIVO_SUCCESS; // <--- AGREGAR
+            pcb_actual->motivo_exit = MOTIVO_SUCCESS;
             seguir_ejecutando = 0;
         }
         else if (strcmp(opcode, "SUM") == 0) {
@@ -295,7 +296,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 if (dir_fisica == -1) {
                     log_error(logger, "Segmentation Fault en MOV_OUT para PID %d", pcb_actual->pid);
                     pcb_actual->estado_actual = EXIT;
-                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;// <--- AGREGAR
+                    pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
                     seguir_ejecutando = 0;
                 } else {
                     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_a_escribir);
@@ -343,7 +344,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
                     seguir_ejecutando = 0;
                 } else {
-                    log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Tamaño: %d", pcb_actual->pid, dir_fisica, tamanio_a_leer);
+                    // Log unificado movido adentro tras recibir el valor
                     
                     t_list* accesos = list_create();
                     t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
@@ -361,12 +362,12 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                             uint8_t valor_final_8bits = 0;
                             memcpy(&valor_final_8bits, buffer_leido, 1);
                             memcpy(ptr_datos, &valor_final_8bits, 1);
-                            log_info(logger, "PID: %d - Acción: LEER - Valor Leído: %u", pcb_actual->pid, valor_final_8bits);
+                            log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_final_8bits);
                         } else {
                             uint32_t valor_final_32bits = 0;
                             memcpy(&valor_final_32bits, buffer_leido, 4);
                             memcpy(ptr_datos, &valor_final_32bits, 4);
-                            log_info(logger, "PID: %d - Acción: LEER - Valor Leído: %u", pcb_actual->pid, valor_final_32bits);
+                            log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_final_32bits);
                         }
                         
                         free(buffer_leido);

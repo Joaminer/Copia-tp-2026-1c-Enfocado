@@ -23,7 +23,7 @@ typedef struct
     int quantum;
     char *algoritmo;
     char *path_inicial;
-    int suspension_timeout; // <--- SE QUEDA (estaba duplicado abajo)
+    int suspension_timeout;
     int socket_km_operaciones;
 
     t_queue *cola_pedidos;
@@ -37,11 +37,12 @@ typedef struct
 
     t_dictionary *diccionario_mutexes;
     pthread_mutex_t m_mutexes;
+    pthread_mutex_t m_socket_km_operaciones;
 
     t_queue *cola_new;
     t_list *cola_ready;
     t_queue *cola_exit;
-    t_list *lista_susp_ready; // <--- SE QUEDA (estaba duplicado abajo)
+    t_list *lista_susp_ready;
 
     pthread_mutex_t m_cola_new;
     pthread_mutex_t m_cola_ready;
@@ -69,7 +70,6 @@ typedef struct
     char **algoritmos_por_cola;
     pthread_mutex_t *m_colas_ready;
 
-    // --- LO QUE AGREGASTE PARA MEDIANO PLAZO (SIN DUPLICADOS) ---
     pthread_mutex_t m_susp_ready;
     sem_t sem_recursos_liberados;
 
@@ -108,6 +108,7 @@ typedef struct
     uint32_t p1;                 // Parámetro 1: Puede ser Tiempo (ms) o Dirección Lógica
     uint32_t p2;                 // Parámetro 2: Puede ser el Tamaño (bytes)
     t_list *direcciones_fisicas; // (Opcional) Lista de t_acceso_memoria ya traducidos
+    pthread_t timer_thread;      // Hilo del timer de suspension
 } t_io_generico_args;
 
 typedef struct
@@ -128,7 +129,7 @@ typedef struct
 {
     t_pcb *pcb;
     uint32_t sleep_time_ms;
-    t_io_informacion *io; // <--- NUEVO
+    t_io_informacion *io;
 } t_io_sleep_args;
 
 typedef struct

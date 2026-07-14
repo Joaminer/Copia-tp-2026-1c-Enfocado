@@ -59,14 +59,15 @@ void *planificador_mediano_plazo(void *arg)
 
                 int reintentar_carga = 1;
                 while (reintentar_carga) {
+                    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
                     enviar_codigo_operacion(contexto_global->socket_km_operaciones, DES_SUSPENDER_PROCESO);
                     send(contexto_global->socket_km_operaciones, &(pcb_despierto->pid), sizeof(uint32_t), 0);
-
                     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+                    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
                     if (respuesta == REQUIERE_COMPACTACION) {
                         // --- BARRERA DE COMPACTACIÓN (Igual a la de MEM_ALLOC) ---
-                        log_info(logger_global, "## Inicio de compactación (disparada por des-suspensión de PID %d)", pcb_despierto->pid);
+                        log_info(logger_global, "## Inicio de compactación");
                         
                         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
                         contexto_global->planificacion_pausada = true;
@@ -84,13 +85,16 @@ void *planificador_mediano_plazo(void *arg)
 
                         for (int i = 0; i < cpus_a_esperar; i++) sem_wait(&(contexto_global->sem_compactacion));
 
+                        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
                         enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
                         recibir_operacion(contexto_global->socket_km_operaciones); 
+                        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
                         
                         // Sincronización masiva de tablas para todos los procesos
                         t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
                         for (int i = 0; i < list_size(todos_los_pcbs); i++) {
                             t_pcb* p = list_get(todos_los_pcbs, i);
+                            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
                             enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
                             send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
                             if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
@@ -106,12 +110,13 @@ void *planificador_mediano_plazo(void *arg)
                                     list_add(p->tabla_segmentos, s);
                                 }
                             }
+                            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
                         }
                         list_destroy(todos_los_pcbs);
 
                         contexto_global->planificacion_pausada = false;
                         pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
-                        log_info(logger_global, "## Fin de compactación. Reintentando des-suspensión de PID %d", pcb_despierto->pid);
+                        log_info(logger_global, "## Fin de compactación");
                         // El ciclo 'while' volverá a pedir DES_SUSPENDER_PROCESO
                     } else {
                         // Fue RESPUESTA_OK, salimos del reintento
@@ -160,10 +165,13 @@ void *planificador_largo_plazo(void *arg)
         log_info(logger_global, "## (%d) Se crea el proceso - Estado: NEW", pcb->pid);
 
         // 4. Avisar a Kernel Memory para que registre el proceso
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_solicitud_creacion(contexto_global->socket_km_operaciones, pcb->pid, pcb->path_script);
 
         op_code respuesta;
-        if (recv(contexto_global->socket_km_operaciones, &respuesta, sizeof(op_code), MSG_WAITALL) > 0)
+        int recv_ret = recv(contexto_global->socket_km_operaciones, &respuesta, sizeof(op_code), MSG_WAITALL);
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
+        if (recv_ret > 0)
         {
 
             if (respuesta == RESPUESTA_OK)
@@ -341,14 +349,18 @@ void *planificador_corto_plazo(void *arg)
         if (pcb == NULL)
         {
             // Si por algún error de colas no había proceso, devolvemos la CPU y volvemos a esperar
+            pthread_mutex_lock(&(ctx->m_cpus));
             cpu_destino->esta_libre = true;
+            pthread_mutex_unlock(&(ctx->m_cpus));
             sem_post(&(ctx->sem_cpu_libre));
             continue;
         }
 
         // 4. DESPACHAR
+        pthread_mutex_lock(&(ctx->m_cpus));
         cpu_destino->pid_ejecutando = pcb->pid;
         cpu_destino->prioridad_ejecutando = pcb->prioridad;
+        pthread_mutex_unlock(&(ctx->m_cpus));
 
         pcb->estado_actual = EXEC;
         log_info(logger_global, "## (%d) Pasa del estado READY al estado EXEC", pcb->pid);
