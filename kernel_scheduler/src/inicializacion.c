@@ -90,6 +90,7 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     if (info->socket_km_operaciones == -1)
         return NULL;
     enviar_codigo_operacion(info->socket_km_operaciones, HANDSHAKE_KM_OPERACIONES);
+    log_info(ctx->logger, "## Conectado a Kernel Memory");
 
     info->socket_km_alertas = crear_conexion(ip_mem, puerto_mem);
     if (info->socket_km_alertas == -1)

@@ -295,10 +295,9 @@ void chequear_desalojo_por_prioridad(t_pcb *pcb_recien_llegado)
 
     if (cpu_victima != NULL && pcb_recien_llegado->prioridad < peor_prioridad_encontrada)
     {
-        log_info(logger_global, "## Desalojo por Prioridad: PID %d (Prio %d) desaloja a PID %d (Prio %d) en CPU %s",
-                 pcb_recien_llegado->pid, pcb_recien_llegado->prioridad,
+        log_info(logger_global, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d",
                  cpu_victima->pid_ejecutando, cpu_victima->prioridad_ejecutando,
-                 cpu_victima->identificador);
+                 pcb_recien_llegado->pid, pcb_recien_llegado->prioridad);
         enviar_codigo_operacion(cpu_victima->socket_interrupt, INTERRUPCION_QUANTUM);
     }
     pthread_mutex_unlock(&(contexto_global->m_cpus));

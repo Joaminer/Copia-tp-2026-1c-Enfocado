@@ -47,7 +47,7 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     sprintf(buffer_id, "CPU_%d", id_num);
     char* id_cpu = strdup(buffer_id);
 
-    log_info(args->logger, "## %s Conectada al Dispatch", id_cpu);
+    log_info(args->logger, "## CPU %d Conectada", id_num);
     registrar_cpu_en_listado(id_cpu, args->socket_cliente, contexto_global);
     
     while(1) {
@@ -120,7 +120,7 @@ void manejar_cpu_interrupt(t_args_cliente* args) {
     
     char buffer_id[20];
     sprintf(buffer_id, "CPU_%d", id_num);
-    log_info(args->logger, "## %s Conectada al Interrupt", buffer_id);
+    log_debug(args->logger, "%s conectada al canal de interrupt", buffer_id);
 
     bool cpu_encontrada = false;
     for(int intentos = 0; intentos < 100; intentos++) {

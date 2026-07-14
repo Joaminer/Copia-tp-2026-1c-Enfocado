@@ -32,10 +32,10 @@ void* manejar_cliente_memoria(void* arg) {
 
             // --- ESTO ARREGLA LOS WARNINGS 5 Y 6 ---
             case HANDSHAKE_KM_OPERACIONES:
-                log_info(logger, "¡Scheduler conectado (Puerto Operaciones)!");
+                log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
                 break;
             case HANDSHAKE_KM_ALERTAS:
-                log_info(logger, "¡Scheduler conectado (Puerto Alertas)!");
+                log_debug(logger, "Scheduler conectado (Puerto Alertas)");
                 break;
             // ---------------------------------------
 

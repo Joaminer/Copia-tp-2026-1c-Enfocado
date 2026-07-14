@@ -63,7 +63,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
     int seguir_ejecutando = 1;
 
     while (seguir_ejecutando) { 
-        log_info(logger, "DEBUG: FETCHING PC: %d", pcb_actual->program_counter);
+        log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb_actual->pid, pcb_actual->program_counter);
         // --- 1. FETCH ---
         log_info(logger, "DEBUG CPU: Enviando OpCode %d", PEDIDO_INSTRUCCION);
         enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION); 
@@ -446,6 +446,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             op_code codigo_interrupcion;
             // Se utiliza MSG_DONTWAIT para verificar el socket sin bloquear el ciclo de ejecución
             if (recv(conexion_interrupt, &codigo_interrupcion, sizeof(op_code), MSG_DONTWAIT) > 0) {
+                log_info(logger, "## Interrupción recibida");
                 if (codigo_interrupcion == INTERRUPCION_QUANTUM) {
                     log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
                     pcb_actual->estado_actual = READY; 

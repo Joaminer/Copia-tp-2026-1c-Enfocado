@@ -56,8 +56,7 @@ void atender_init_proc(t_args_cliente* args) {
     t_pcb* pcb_solicitante = recibir_pcb(args->socket_cliente);
     reemplazar_pcb_viejo(pcb_solicitante); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Syscall: INIT_PROC - Creando: %s (Prio: %u)", 
-             pcb_solicitante->pid, path_nuevo, prioridad_nueva);
+    log_info(args->logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_solicitante->pid);
 
     // 3. Crear el "Pedido" 
     t_pedido* pedido = malloc(sizeof(t_pedido));
@@ -89,6 +88,7 @@ void atender_exit(t_args_cliente* args) {
     // 1. Recibimos el PCB que mandó la CPU 
     t_pcb* pcb = recibir_pcb(args->socket_cliente);
     if (pcb == NULL) return;
+    log_info(args->logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
 
     // --- DESTRUCCIÓN DEL PCB VIEJO (CASO ESPECIAL EXIT) ---
     // Como el proceso muere, lo sacamos del diccionario pero NO volvemos a meter el nuevo.
@@ -146,7 +146,7 @@ void atender_mutex_create(t_args_cliente* args) {
     
     reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Solicitó crear Mutex: %s", pcb->pid, nombre_mutex);
+    log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
 
     pthread_mutex_lock(&(contexto_global->m_mutexes));
 
@@ -181,7 +181,7 @@ void atender_mutex_lock(t_args_cliente* args) {
 
     reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Solicitó MUTEX_LOCK: %s", pcb->pid, nombre_mutex);
+    log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
 
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
@@ -200,7 +200,7 @@ void atender_mutex_lock(t_args_cliente* args) {
         mutex->valor = 0;          
         mutex->pid_duenio = pcb->pid; 
         
-        log_info(args->logger, "Mutex %s asignado al PID %d", nombre_mutex, pcb->pid);
+        log_info(args->logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre_mutex);
 
         agregar_proceso_a_ready(contexto_global, pcb);
         sem_post(&(contexto_global->sem_procesos_ready));
@@ -218,6 +218,7 @@ void atender_mutex_lock(t_args_cliente* args) {
             log_info(args->logger, "## Inversión de prioridad: PID %d hereda prioridad %d del PID %d", 
             pcb_duenio->pid, pcb->prioridad, pcb->pid);
             
+            log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_duenio->pid, pcb_duenio->prioridad, pcb->prioridad);
             pcb_duenio->prioridad = pcb->prioridad;
 
             pthread_mutex_lock(&(contexto_global->m_cpus));
@@ -245,7 +246,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
     reemplazar_pcb_viejo(pcb_llamador); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Solicitó MUTEX_UNLOCK: %s", pcb_llamador->pid, nombre_mutex);
+    log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", pcb_llamador->pid);
 
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
@@ -266,7 +267,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
         t_pcb* pcb_despierto = queue_pop(mutex->cola_bloqueados);
         mutex->pid_duenio = pcb_despierto->pid;
         
-        log_info(args->logger, "Mutex %s asignado al PID %d (estaba bloqueado)", nombre_mutex, pcb_despierto->pid);
+        log_info(args->logger, "## (%d) Toma el Mutex %s", pcb_despierto->pid, nombre_mutex);
 
         agregar_proceso_a_ready(contexto_global, pcb_despierto);
         sem_post(&(contexto_global->sem_procesos_ready));
@@ -280,6 +281,7 @@ void atender_mutex_unlock(t_args_cliente* args) {
     if (pcb_llamador->prioridad != pcb_llamador->prioridad_original) {
         log_info(args->logger, "## PID %d restaura su prioridad original a %d", 
                  pcb_llamador->pid, pcb_llamador->prioridad_original);
+        log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_llamador->pid, pcb_llamador->prioridad, pcb_llamador->prioridad_original);
         pcb_llamador->prioridad = pcb_llamador->prioridad_original;
     }
 
@@ -302,7 +304,7 @@ void atender_mem_alloc(t_args_cliente* args) {
 
     reemplazar_pcb_viejo(pcb_actual); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Solicitó MEM_ALLOC - ID: %d - Tamaño: %d", pcb_actual->pid, id_segmento, tamanio);
+    log_info(args->logger, "## (%d) - Solicitó syscall: MEM_ALLOC", pcb_actual->pid);
 
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, CREACION_SEGMENTO);
     send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
@@ -399,7 +401,7 @@ void atender_mem_free(t_args_cliente* args) {
 
     reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
 
-    log_info(args->logger, "## PID: %d - Syscall: MEM_FREE - ID Segmento: %d", pcb->pid, id_segmento);
+    log_info(args->logger, "## (%d) - Solicitó syscall: MEM_FREE", pcb->pid);
 
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, ELIMINACION_SEGMENTO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
@@ -428,6 +430,7 @@ void atender_io_syscall(t_args_cliente* args) {
     int opcode_desalojo = recibir_operacion(socket_cpu);
     
     t_pcb* pcb = recibir_pcb(socket_cpu);
+    log_info(args->logger, "## (%d) - Solicitó syscall: %s", pcb->pid, nombre_interfaz);
     reemplazar_pcb_viejo(pcb); // <--- APLICAMOS EL PARCHE
 
     log_info(logger_global, "## (%d) Pasa del estado EXEC al estado BLOCK", pcb->pid);
@@ -520,7 +523,7 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
         sem_post(&(contexto_global->sem_procesos_ready));
     } 
     else if (pcb->estado_actual == SUSP_BLOCK) {
-        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP_READY", pcb->pid); 
+        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP. READY", pcb->pid); 
         log_info(logger_global, "## (%d) Pasa del estado SUSP_BLOCK al estado SUSP_READY", pcb->pid);
         pcb->estado_actual = SUSP_READY;
 

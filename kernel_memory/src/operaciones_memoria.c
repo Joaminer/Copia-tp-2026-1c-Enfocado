@@ -114,7 +114,7 @@ void procesar_creacion_segmento(int socket_cliente, t_log* logger) {
     nuevo_seg->bloques_swap = list_create();
     list_add(ctx->tabla_segmentos, nuevo_seg);
 
-    log_info(logger, "## PID: %d - Segmento %d Creado en Base: %d", pid, id_seg, nuevo_seg->base_fisica);
+    log_info(logger, "## PID: %d - Segmento Creado %d - Tamaño: %d", pid, id_seg, nuevo_seg->tamanio);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
     send(socket_cliente, &(nuevo_seg->base_fisica), sizeof(uint32_t), 0);
 }
@@ -381,7 +381,7 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
     list_add(mapa_memoria, nuevo_hueco);
 
     memoria_total_disponible += tam_memoria;
-    log_info(logger, "## Memory Stick Conectada. RAM Total: %d", memoria_total_disponible);
+    log_info(logger, "## Memory Stick de %d bytes Conectada", tam_memoria);
 }
 
 void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {
@@ -394,7 +394,7 @@ void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     dictionary_put(diccionario_contextos, pid_key, contexto);
 
-    log_info(logger, "## PID: %d - Estructuras creadas", pid);
+    log_info(logger, "## PID: %d - Proceso Creado", pid);
     enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
 }
 
@@ -529,6 +529,7 @@ void procesar_escritura_memoria(int socket_cliente, t_log* logger) {
     uint32_t bytes_ya_despachados = 0;
     for(int i = 0; i < cant_acc; i++) {
         // Le pasamos el buffer sumándole los bytes que ya procesamos para que avance
+        log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, accesos[i].dir, accesos[i].tam);
         rutear_escritura_a_sticks(accesos[i].dir, accesos[i].tam, buffer + bytes_ya_despachados, logger);
         bytes_ya_despachados += accesos[i].tam;
     }
@@ -557,6 +558,7 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
         recv(socket_cliente, &dir, sizeof(uint32_t), MSG_WAITALL);
         recv(socket_cliente, &tam, sizeof(uint32_t), MSG_WAITALL);
 
+        log_info(logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, dir, tam);
         rutear_lectura_a_sticks(dir, tam, buffer_completo + bytes_ya_leidos, logger);
         bytes_ya_leidos += tam;
     }
@@ -580,6 +582,7 @@ void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, 
     while (fgets(linea, sizeof(linea), f) != NULL) {
         if (actual == pc) {
             linea[strcspn(linea, "\n")] = '\0';
+            log_info(logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, pc, linea);
             enviar_instruccion(socket_cliente, linea);
             break;
         }
