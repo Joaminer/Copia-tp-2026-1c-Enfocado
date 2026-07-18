@@ -1,38 +1,37 @@
 #!/bin/bash
-BASEDIR="/mnt/c/Users/Usuario/Desktop/tp_SO/tp-2026-1c-Enfocado"
-cd $BASEDIR
 
-# All tests
-tests=("BASE" "PCP" "MEMORIA" "PMP" "PHP")
-total_tests=${#tests[@]}
-passed=0
+echo "========================================"
+echo " PREPARANDO ENTORNO PARA CORTO PLAZO (PCP)"
+echo "========================================"
 
-echo "INICIANDO BATERIA DE PRUEBAS COMPLETAS ($total_tests pruebas)"
-echo "--------------------------------------------------------"
+# 1. Copiamos las configuraciones exactas de la prueba
+cp pruebas_config/PCP/kernel_scheduler.config kernel_scheduler/config/
+cp pruebas_config/PCP/kernel_memory.config kernel_memory/config/
+cp pruebas_config/PCP/memory_stick.config memory_stick/config/
 
-for test in "${tests[@]}"; do
-    echo ">> Ejecutando prueba: $test ..."
-    bash testear_headless.sh $test > /dev/null 2>&1
-    
-    # Evaluar logs para determinar SUCCESS y CERO segfaults
-    successes=$(grep -c "SUCCESS" $BASEDIR/logs_test/kernel_scheduler.txt || echo "0")
-    errors=$(grep -ci "seg.fault\|error\|seg_fault" $BASEDIR/logs_test/kernel_scheduler.txt || echo "0")
-    
-    # CPU y Memoria crash check
-    cpu_crash=$(grep -ci "seg.fault" $BASEDIR/logs_test/cpu.txt || echo "0")
-    mem_crash=$(grep -ci "seg.fault" $BASEDIR/logs_test/kernel_memory.txt || echo "0")
-    
-    if [ $successes -gt 0 ] && [ $errors -eq 0 ] && [ $cpu_crash -eq 0 ] && [ $mem_crash -eq 0 ]; then
-        echo "   [✓] $test PASSED (Successes: $successes)"
-        passed=$((passed + 1))
-    else
-        echo "   [✗] $test FAILED (Successes: $successes, Errors: $errors, CPU: $cpu_crash, MEM: $mem_crash)"
-    fi
+# 2. Compilamos todo rápido
+for modulo in utils kernel_memory kernel_scheduler memory_stick swap cpu io; do
+    make -C $modulo > /dev/null
 done
 
-echo "--------------------------------------------------------"
-if [ $passed -eq $total_tests ]; then
-    echo "RESULTADO FINAL: TODAS LAS PRUEBAS PASARON CORRECTAMENTE ($passed/$total_tests)."
-else
-    echo "RESULTADO FINAL: ALGUNAS PRUEBAS FALLARON ($passed/$total_tests)."
-fi
+echo "✅ Módulos compilados y configurados."
+
+# 3. Levantamos el sistema en el orden correcto
+gnome-terminal --title="Kernel Memory" -- bash -c "cd kernel_memory && ./bin/kernel_memory config/kernel_memory.config; exec bash"
+sleep 2
+
+gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./bin/kernel_scheduler config/kernel_scheduler.config PCP.prc; exec bash"
+sleep 2
+
+# SOLO LEVANTAMOS 1 MEMORY STICK PASÁNDOLE 256 DE TAMAÑO
+gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 256; exec bash"
+
+gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config; exec bash"
+sleep 2
+
+gnome-terminal --title="IO - STDIN" -- bash -c "cd io && ./bin/io config/io.config STDIN; exec bash"
+gnome-terminal --title="IO - STDOUT" -- bash -c "cd io && ./bin/io config/io.config STDOUT; exec bash"
+gnome-terminal --title="IO - SLEEP" -- bash -c "cd io && ./bin/io config/io.config SLEEP; exec bash"
+sleep 2
+
+gnome-terminal --title="CPU" -- bash -c "cd cpu && ./bin/cpu config/cpu.config 1; exec bash"

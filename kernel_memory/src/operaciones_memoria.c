@@ -579,7 +579,10 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
 void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, uint32_t pc, t_log* logger) {
     usleep(instruction_delay * 1000);
     FILE* f = fopen(path, "r");
-    if (f == NULL) return;
+    if (f == NULL) {
+        log_error(logger, "Fallo crítico: No se encontró el script en la ruta %s", path);
+        return;
+    }
     char linea[128]; uint32_t actual = 0;
     while (fgets(linea, sizeof(linea), f) != NULL) {
         if (actual == pc) {

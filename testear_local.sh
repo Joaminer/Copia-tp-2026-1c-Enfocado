@@ -41,8 +41,10 @@ gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./b
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2
 
-gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 128 2>&1 | tee /media/sf_Logs/memory_stick_1.txt; exec bash"
-gnome-terminal --title="Memory Stick 2" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick2.config 128 2>&1 | tee /media/sf_Logs/memory_stick_2.txt; exec bash"
+# --- MODIFICACIÓN PARA PRUEBA CORTO PLAZO ---
+gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 256 2>&1 | tee /media/sf_Logs/memory_stick_1.txt; exec bash"
+# La segunda memoria queda comentada para levantar solo 1 módulo
+# gnome-terminal --title="Memory Stick 2" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick2.config 128 2>&1 | tee /media/sf_Logs/memory_stick_2.txt; exec bash"
 gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config 2>&1 | tee /media/sf_Logs/swap.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que la Memoria atienda..."

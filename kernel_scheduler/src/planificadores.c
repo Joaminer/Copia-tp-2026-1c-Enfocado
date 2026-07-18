@@ -232,14 +232,10 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
     return pcb;
 }
 
-t_algoritmo_tipo obtener_tipo_algoritmo(char *algoritmo)
-{
-    if (strcmp(algoritmo, "FIFO") == 0)
-        return FIFO;
-    if (strcmp(algoritmo, "RR") == 0)
-        return RR;
-    if (strcmp(algoritmo, "CMN") == 0)
-        return CMN;
+t_algoritmo_tipo obtener_tipo_algoritmo(char *algoritmo) {
+    if (string_starts_with(algoritmo, "FIFO")) return FIFO;
+    if (string_starts_with(algoritmo, "RR")) return RR;
+    if (string_starts_with(algoritmo, "CMN")) return CMN;
     return DESCONOCIDO;
 }
 
@@ -370,14 +366,11 @@ void *planificador_corto_plazo(void *arg)
         bool necesita_quantum = false;
         t_algoritmo_tipo tipo = obtener_tipo_algoritmo(ctx->algoritmo);
 
-        if (tipo == RR)
-        {
+        if (tipo == RR) {
             necesita_quantum = true;
-        }
-        else if (tipo == CMN)
-        {
-            if (strcmp(ctx->algoritmos_por_cola[pcb->prioridad], "RR") == 0)
-            {
+        } else if (tipo == CMN) {
+            
+            if (string_starts_with(ctx->algoritmos_por_cola[pcb->prioridad], "RR")) {
                 necesita_quantum = true;
             }
         }
