@@ -269,28 +269,26 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         else if (strcmp(opcode, "MOV_OUT") == 0) {
 
 
-        if (cant_tokens < 3) {
+        if (cant_tokens < 2) {
             log_error(logger, "Error de sintaxis en el script: faltan parámetros en MOV_OUT");
             pcb_actual->estado_actual = EXIT;
-            seguir_ejecutando = 0; 
+            seguir_ejecutando = 0;
         } else {
-        // Ejemplo: MOV_OUT DI AX
-            char* reg_direccion = tokens[1];
-            char* reg_datos = tokens[2]; 
-            
-            void* ptr_direccion = obtener_puntero_registro(pcb_actual, reg_direccion);
+        // MOV_OUT <Registro Datos>: la dirección lógica destino está en el registro DI (enunciado)
+            char* reg_datos = tokens[1];
+
             void* ptr_datos = obtener_puntero_registro(pcb_actual, reg_datos);
             int tam_datos = obtener_tamanio_registro(reg_datos);
-            
-            if (ptr_direccion != NULL && ptr_datos != NULL) {
-                // 1. Extraemos la dirección lógica (Los registros de dirección siempre son uint32_t)
-                uint32_t dir_logica = *(uint32_t*)ptr_direccion;
-                
+
+            if (ptr_datos != NULL) {
+                // 1. La dirección lógica de destino la toma del registro DI
+                uint32_t dir_logica = get_valor_registro(pcb_actual, "DI");
+
                 // 2. Extraemos el valor a escribir (Depende de si el registro de datos es de 1 o 4 bytes)
                 uint32_t valor_a_escribir = (tam_datos == 1) ? *(uint8_t*)ptr_datos : *(uint32_t*)ptr_datos;
-                
-                log_info(logger, "## PID: %d - Ejecutando: MOV_OUT - Reg_Dir: %s - Reg_Datos: %s", pcb_actual->pid, reg_direccion, reg_datos);
-                
+
+                log_info(logger, "## PID: %d - Ejecutando: MOV_OUT - Reg_Datos: %s", pcb_actual->pid, reg_datos);
+
                 int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tam_datos, variable_global_tam_max_segmento);
                 
                 if (dir_fisica == -1) {
@@ -322,20 +320,18 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             
 
         }else if (strcmp(opcode, "MOV_IN") == 0) {
-            // Ejemplo: MOV_IN CX DI
+            // MOV_IN <Registro Datos>: la dirección lógica origen está en el registro SI (enunciado)
             char* reg_datos = tokens[1];
-            char* reg_direccion = tokens[2]; 
-            
+
             void* ptr_datos = obtener_puntero_registro(pcb_actual, reg_datos);
-            void* ptr_direccion = obtener_puntero_registro(pcb_actual, reg_direccion);
             int tamanio_a_leer = obtener_tamanio_registro(reg_datos);
-            
-            if (ptr_datos != NULL && ptr_direccion != NULL) {
-                // Extraemos la dirección lógica a consultar
-                uint32_t dir_logica = *(uint32_t*)ptr_direccion;
-                
-                log_info(logger, "## PID: %d - Ejecutando: MOV_IN - Reg_Datos: %s - Reg_Dir: %s", pcb_actual->pid, reg_datos, reg_direccion);
-                
+
+            if (ptr_datos != NULL) {
+                // La dirección lógica de origen la toma del registro SI
+                uint32_t dir_logica = get_valor_registro(pcb_actual, "SI");
+
+                log_info(logger, "## PID: %d - Ejecutando: MOV_IN - Reg_Datos: %s", pcb_actual->pid, reg_datos);
+
                 int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tamanio_a_leer, variable_global_tam_max_segmento);
                 
                 if (dir_fisica == -1) {

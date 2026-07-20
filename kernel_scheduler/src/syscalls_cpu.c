@@ -18,9 +18,19 @@ void reemplazar_pcb_viejo(t_pcb* pcb_nuevo) {
 
     // 1. Buscamos y sacamos el PCB viejo del diccionario global
     t_pcb* pcb_viejo = (t_pcb*) dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
-    
+
     // 2. Lo destruimos completamente para liberar sus 520 bytes
     if (pcb_viejo != NULL) {
+        // La CPU no serializa los campos que administra el Scheduler (prioridad, quantum,
+        // path_script), por lo que el PCB que vuelve los trae en 0/NULL. Los conservamos del
+        // PCB viejo para no perder la prioridad (y la herencia) tras cada syscall/desalojo.
+        pcb_nuevo->prioridad = pcb_viejo->prioridad;
+        pcb_nuevo->prioridad_original = pcb_viejo->prioridad_original;
+        pcb_nuevo->quantum = pcb_viejo->quantum;
+        if (pcb_nuevo->path_script == NULL && pcb_viejo->path_script != NULL) {
+            pcb_nuevo->path_script = pcb_viejo->path_script; // transferimos la propiedad
+            pcb_viejo->path_script = NULL; // evitamos el doble free
+        }
         destruir_pcb(pcb_viejo);
     }
 
@@ -392,10 +402,27 @@ void atender_mem_alloc(t_args_cliente* args) {
         
         list_add(pcb_actual->tabla_segmentos, nuevo_segmento);
 
-        enviar_pcb(args->socket_cliente, pcb_actual, PCB_DISPATCH); 
-    } 
+        enviar_pcb(args->socket_cliente, pcb_actual, PCB_DISPATCH);
+    }
     else {
+        // No hay espacio ni siquiera compactando: el proceso finaliza por Out Of Memory.
         pcb_actual->estado_actual = EXIT;
+        pcb_actual->motivo_exit = MOTIVO_OUT_OF_MEMORY;
+
+        log_info(args->logger, "## (%d) finalizó su ejecución con motivo de OUT_OF_MEMORY", pcb_actual->pid);
+
+        // Avisar a Kernel Memory para que libere las estructuras del proceso.
+        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
+        enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
+        send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
+        recibir_operacion(contexto_global->socket_km_operaciones);
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
+
+        // Sacar del diccionario (el proceso muere) antes de moverlo a EXIT.
+        char pid_str_oom[15];
+        sprintf(pid_str_oom, "%d", pcb_actual->pid);
+        dictionary_remove(contexto_global->diccionario_pcbs, pid_str_oom);
+
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
         queue_push(contexto_global->cola_exit, pcb_actual);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
@@ -675,7 +702,7 @@ void* hilo_timer_suspension(void* arg) {
     usleep(contexto_global->suspension_timeout * 1000);
 
     if (pcb->estado_actual == BLOCK) {
-        log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
+        log_info(logger_global, "## (%d) Pasa del estado BLOCK al estado SUSP_BLOCK", pcb->pid);
         pcb->estado_actual = SUSP_BLOCK;
 
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));

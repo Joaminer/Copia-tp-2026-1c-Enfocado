@@ -90,6 +90,8 @@ typedef struct
     bool esta_libre;
     uint32_t pid_ejecutando;
     uint32_t prioridad_ejecutando;
+    uint32_t quantum_generacion; // Se incrementa cada vez que el proceso deja EXEC (syscall/retorno),
+                                 // para que un quantum viejo no desaloje una ráfaga que ya terminó.
 } t_cpu_informacion;
 
 typedef struct

@@ -12,6 +12,7 @@
 #include "../include/syscalls_cpu.h" // Porque ahí están las definiciones de los hilos IO
 #include "../include/globales.h"
 #include <commons/collections/list.h>
+#include <commons/string.h>
 #include <string.h>
 
 t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, uint32_t pid)
@@ -125,6 +126,10 @@ void *planificador_mediano_plazo(void *arg)
                 }
             }
 
+            // Log obligatorio de cambio de estado (des-suspensión: SUSP_READY -> READY)
+            if (pcb_despierto->estado_actual == SUSP_READY) {
+                log_info(logger_global, "## (%d) Pasa del estado SUSP_READY al estado READY", pcb_despierto->pid);
+            }
             log_info(logger_global, "## (%d) finalizó espera (Mediano Plazo) y pasa a READY", pcb_despierto->pid);
             pcb_despierto->estado_actual = READY;
 
@@ -241,7 +246,7 @@ t_algoritmo_tipo obtener_tipo_algoritmo(char *algoritmo) {
 
 void *hilo_contador_quantum(void *arg)
 {
-    uint32_t target_pid = *(uint32_t *)arg;
+    t_quantum_arg datos = *(t_quantum_arg *)arg;
     free(arg);
     int tiempo_ms = contexto_global->quantum;
     usleep(tiempo_ms * 1000);
@@ -251,7 +256,9 @@ void *hilo_contador_quantum(void *arg)
     for (int i = 0; i < list_size(contexto_global->cpus_conectadas); i++)
     {
         t_cpu_informacion *cpu = list_get(contexto_global->cpus_conectadas, i);
-        if (!cpu->esta_libre && cpu->pid_ejecutando == target_pid)
+        // Solo desalojamos si el proceso sigue en la MISMA ráfaga: mismo pid y misma
+        // generación de quantum. Si entró a una syscall, la generación cambió y no desalojamos.
+        if (!cpu->esta_libre && cpu->pid_ejecutando == datos.pid && cpu->quantum_generacion == datos.generacion)
         {
             cpu_del_proceso = cpu;
             break;
@@ -260,7 +267,7 @@ void *hilo_contador_quantum(void *arg)
 
     if (cpu_del_proceso != NULL)
     {
-        log_info(logger_global, "## (%d) - Desalojado por fin de quantum", target_pid);
+        log_info(logger_global, "## (%d) - Desalojado por fin de quantum", datos.pid);
         enviar_codigo_operacion(cpu_del_proceso->socket_interrupt, INTERRUPCION_QUANTUM);
     }
     pthread_mutex_unlock(&(contexto_global->m_cpus));
@@ -378,9 +385,12 @@ void *planificador_corto_plazo(void *arg)
         if (necesita_quantum)
         {
             pthread_t hilo_quantum;
-            uint32_t *pid_copy = malloc(sizeof(uint32_t));
-            *pid_copy = pcb->pid;
-            pthread_create(&hilo_quantum, NULL, hilo_contador_quantum, (void *)pid_copy);
+            t_quantum_arg *qarg = malloc(sizeof(t_quantum_arg));
+            qarg->pid = pcb->pid;
+            pthread_mutex_lock(&(ctx->m_cpus));
+            qarg->generacion = cpu_destino->quantum_generacion; // generación de esta ráfaga
+            pthread_mutex_unlock(&(ctx->m_cpus));
+            pthread_create(&hilo_quantum, NULL, hilo_contador_quantum, (void *)qarg);
             pthread_detach(hilo_quantum);
         }
     }

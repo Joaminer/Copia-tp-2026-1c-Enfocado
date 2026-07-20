@@ -57,8 +57,21 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
 
         if (cod == -1) {
             log_warning(args->logger, "%s desconectada", id_cpu);
-            break; 
+            break;
         }
+
+        // El proceso dejó su ráfaga de ejecución (syscall o retorno): invalidamos el quantum
+        // en curso para que no dispare un desalojo mientras se atiende la syscall (p. ej. compactación).
+        pthread_mutex_lock(&(contexto_global->m_cpus));
+        for (int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+            t_cpu_informacion* c = list_get(contexto_global->cpus_conectadas, i);
+            if (c->socket_dispatch == args->socket_cliente) {
+                c->quantum_generacion++;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&(contexto_global->m_cpus));
+
         switch(cod) {
           
             case INIT_PROC:
@@ -156,6 +169,8 @@ void registrar_cpu_en_listado(char* id, int socket, t_informacion_planificador* 
     nueva_cpu->socket_interrupt = -1; 
     nueva_cpu->esta_libre = true;
     nueva_cpu->pid_ejecutando = -1;
+    nueva_cpu->prioridad_ejecutando = 0;
+    nueva_cpu->quantum_generacion = 0;
 
     pthread_mutex_lock(&(contexto_global->m_cpus));
     list_add(contexto_global->cpus_conectadas, nueva_cpu);
@@ -250,8 +265,15 @@ void logica_proceso_devuelto(t_args_cliente* args) {
     reemplazar_pcb_viejo(pcb_recibido);
 
     switch(pcb_recibido->estado_actual) {
-        case EXIT:
-            log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb_recibido->pid, (pcb_recibido->program_counter == 0) ? "SEG_FAULT/ERROR" : "SUCCESS");
+        case EXIT: ;
+            // El motivo lo determina la CPU y viaja serializado en el PCB (no inferirlo del PC)
+            char* str_motivo = "SUCCESS";
+            if (pcb_recibido->motivo_exit == MOTIVO_SEG_FAULT) {
+                str_motivo = "SEG_FAULT";
+            } else if (pcb_recibido->motivo_exit == MOTIVO_OUT_OF_MEMORY) {
+                str_motivo = "OUT_OF_MEMORY";
+            }
+            log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb_recibido->pid, str_motivo);
             
             pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
             enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);

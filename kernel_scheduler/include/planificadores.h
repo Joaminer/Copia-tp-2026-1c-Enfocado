@@ -9,6 +9,13 @@ typedef enum {
     DESCONOCIDO
 } t_algoritmo_tipo;
 
+// Argumento del hilo contador de quantum: pid a desalojar y la generación de la
+// ráfaga en que se lanzó (para no desalojar una ráfaga que ya terminó).
+typedef struct {
+    uint32_t pid;
+    uint32_t generacion;
+} t_quantum_arg;
+
 
 void* planificador_corto_plazo(void* arg);
 void* hilo_contador_quantum(void* arg);
