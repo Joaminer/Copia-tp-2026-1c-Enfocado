@@ -5,9 +5,8 @@
 #include "../../utils/src/utils/protocolo.h"
 #include <unistd.h>
 #include <stdlib.h>
-#include <string.h>
 #include <pthread.h>
-
+#include <commons/string.h>
 #include "../include/planificadores.h"
 #include "../include/syscalls_cpu.h" // Porque ahí están las definiciones de los hilos IO
 #include "../include/globales.h"

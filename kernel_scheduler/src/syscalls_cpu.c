@@ -1,7 +1,7 @@
 #include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/protocolo.h"
 #include <string.h>
-
+#include <time.h>
 #include "../include/limpieza.h"         
 #include "../include/planificadores.h"        
 
@@ -12,19 +12,28 @@ void* hilo_io_stdout(void* args);
 
 void reemplazar_pcb_viejo(t_pcb* pcb_nuevo) {
     if (pcb_nuevo == NULL) return;
-
+    
     char pid_str[15];
     sprintf(pid_str, "%d", pcb_nuevo->pid);
-
-    // 1. Buscamos y sacamos el PCB viejo del diccionario global
+    
+    // 1. Sacamos el PCB viejo del diccionario global
     t_pcb* pcb_viejo = (t_pcb*) dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
     
-    // 2. Lo destruimos completamente para liberar sus 520 bytes
+    // 2. HEREDAMOS LA DATA DEL SCHEDULER ANTES DE DESTRUIR EL VIEJO
     if (pcb_viejo != NULL) {
+        pcb_nuevo->prioridad = pcb_viejo->prioridad;
+        pcb_nuevo->prioridad_original = pcb_viejo->prioridad_original;
+        
+        // Copiamos el path asilándolo de la memoria vieja
+        if (pcb_viejo->path_script != NULL) {
+            pcb_nuevo->path_script = strdup(pcb_viejo->path_script);
+        }
+        
+        // 3. Ahora sí, destruimos el PCB viejo de forma segura
         destruir_pcb(pcb_viejo);
     }
-
-    // 3. Guardamos el clon nuevo en su lugar
+    
+    // 4. Guardamos el PCB nuevo y completo en el diccionario
     dictionary_put(contexto_global->diccionario_pcbs, pid_str, pcb_nuevo);
 }
 
@@ -672,7 +681,16 @@ void* hilo_timer_suspension(void* arg) {
     t_io_generico_args* task = (t_io_generico_args*) arg;
     t_pcb* pcb = task->pcb;
 
-    usleep(contexto_global->suspension_timeout * 1000);
+    int timeout_ms = contexto_global->suspension_timeout;
+    int segundos = timeout_ms / 1000;
+    int milisegundos_restantes = timeout_ms % 1000;
+
+    if (segundos > 0) {
+        sleep(segundos);
+    }
+    if (milisegundos_restantes > 0) {
+        usleep(milisegundos_restantes * 1000);
+    }
 
     if (pcb->estado_actual == BLOCK) {
         log_warning(logger_global, "## PID: %d - Tiempo excedido. Pasando a SUSP_BLOCK", pcb->pid);
