@@ -697,7 +697,7 @@ void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
             memcpy(buffer_bloque, datos_segmento + bytes_enviados, bytes_a_enviar);
             send(socket_swap, buffer_bloque, tam_bloque_swap, 0);
 
-            //recibir_operacion(socket_swap); // Esperamos el RESPUESTA_OK del SWAP para asegurar que se guardó
+            recibir_operacion(socket_swap);
             free(buffer_bloque);
             
             bytes_enviados += bytes_a_enviar;

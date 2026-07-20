@@ -1,6 +1,8 @@
 #include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/protocolo.h"
 #include <string.h>
+#include <time.h>
+#include <errno.h>
 
 #include "../include/limpieza.h"         
 #include "../include/planificadores.h"        
@@ -499,11 +501,11 @@ void atender_io_syscall(t_args_cliente* args) {
     task->pcb = pcb;
     task->p1 = param1;
     task->p2 = param2;
+    sem_init(&(task->sem_fin_io), 0, 0);
     list_add(io->cola_bloqueados, task);
 
     // --- LANZAMOS EL TIMER DE SUSPENSIÓN ---
     pthread_create(&(task->timer_thread), NULL, hilo_timer_suspension, (void*)task);
-    pthread_detach(task->timer_thread);
 
     if (list_size(io->cola_bloqueados) == 1) {
         lanzar_hilo_io(io, task);
@@ -543,12 +545,17 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
     t_pcb* pcb = (t_pcb*) pcb_void;
 
     pthread_mutex_lock(&(io->m_cola));
-    list_remove(io->cola_bloqueados, 0); 
+    t_io_generico_args* task_finalizado = list_remove(io->cola_bloqueados, 0);
     if (!list_is_empty(io->cola_bloqueados)) {
         t_io_generico_args* next_task = list_get(io->cola_bloqueados, 0);
         lanzar_hilo_io(io, next_task);
     }
     pthread_mutex_unlock(&(io->m_cola));
+
+    if (task_finalizado != NULL) {
+        sem_post(&(task_finalizado->sem_fin_io));
+        pthread_join(task_finalizado->timer_thread, NULL);
+    }
 
     if (pcb->estado_actual == BLOCK) {
         log_info(logger_global, "## (%d) finalizó IO y pasa a READY", pcb->pid);
@@ -579,16 +586,16 @@ void* hilo_io_sleep(void* args) {
 
     enviar_codigo_operacion(io->socket, IO_SYSCALL);
     send(io->socket, &(task->pcb->pid), sizeof(uint32_t), 0);
-    send(io->socket, &(task->p1), sizeof(uint32_t), 0); 
+    send(io->socket, &(task->p1), sizeof(uint32_t), 0);
 
-    recibir_operacion(io->socket); 
+    recibir_operacion(io->socket);
 
     uint32_t pid_basura;
     recv(io->socket, &pid_basura, sizeof(uint32_t), MSG_WAITALL);
 
     finalizar_y_replanificar_io(io, task->pcb);
-    
-    pthread_cancel(task->timer_thread);
+
+    sem_destroy(&(task->sem_fin_io));
     free(task); free(thread_data);
     return NULL;
 }
@@ -637,9 +644,9 @@ void* hilo_io_stdin(void* args) {
         log_error(logger_global, "Error STDIN: Llegó OpCode %d inesperado", respuesta_io);
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
-    
-    pthread_cancel(thread_data->task->timer_thread);
-    free(thread_data->task); 
+
+    sem_destroy(&(thread_data->task->sem_fin_io));
+    free(thread_data->task);
     free(thread_data);
     return NULL;
 }
@@ -689,8 +696,8 @@ void* hilo_io_stdout(void* args) {
     }
 
     list_destroy_and_destroy_elements(accesos, free);
-    pthread_cancel(thread_data->task->timer_thread);
-    free(thread_data->task); 
+    sem_destroy(&(thread_data->task->sem_fin_io));
+    free(thread_data->task);
     free(thread_data);
     return NULL;
 }
@@ -699,7 +706,21 @@ void* hilo_timer_suspension(void* arg) {
     t_io_generico_args* task = (t_io_generico_args*) arg;
     t_pcb* pcb = task->pcb;
 
-    usleep(contexto_global->suspension_timeout * 1000);
+    struct timespec limite;
+    clock_gettime(CLOCK_REALTIME, &limite);
+    limite.tv_sec += contexto_global->suspension_timeout / 1000;
+    limite.tv_nsec += (contexto_global->suspension_timeout % 1000) * 1000000L;
+    if (limite.tv_nsec >= 1000000000L) {
+        limite.tv_sec += 1;
+        limite.tv_nsec -= 1000000000L;
+    }
+
+    int resultado;
+    while ((resultado = sem_timedwait(&(task->sem_fin_io), &limite)) == -1 && errno == EINTR);
+
+    if (resultado == 0) {
+        return NULL;
+    }
 
     if (pcb->estado_actual == BLOCK) {
         log_info(logger_global, "## (%d) Pasa del estado BLOCK al estado SUSP_BLOCK", pcb->pid);

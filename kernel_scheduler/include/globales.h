@@ -111,6 +111,7 @@ typedef struct
     uint32_t p2;                 // Parámetro 2: Puede ser el Tamaño (bytes)
     t_list *direcciones_fisicas; // (Opcional) Lista de t_acceso_memoria ya traducidos
     pthread_t timer_thread;      // Hilo del timer de suspension
+    sem_t sem_fin_io;            // Avisa al timer que la IO terminó antes del timeout
 } t_io_generico_args;
 
 typedef struct
