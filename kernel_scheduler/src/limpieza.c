@@ -1,6 +1,7 @@
 #include "../include/limpieza.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <commons/string.h>
 
 
 
@@ -80,6 +81,10 @@ void terminar_programa(int señal) {
             }
             free(contexto_global->colas_ready);
             free(contexto_global->m_colas_ready);
+        }
+
+        if (contexto_global->algoritmos_por_cola != NULL) {
+            string_array_destroy(contexto_global->algoritmos_por_cola);
         }
 
         // 5. Hardware (CPU e IO)
