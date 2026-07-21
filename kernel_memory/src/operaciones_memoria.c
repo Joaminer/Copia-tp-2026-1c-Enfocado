@@ -300,6 +300,7 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
         for(int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
             t_segmento* s = list_get(ctx->tabla_segmentos, i);
             if(s->id_segmento == id_seg) {
+                if (s->bloques_swap != NULL) list_destroy(s->bloques_swap);
                 free(list_remove(ctx->tabla_segmentos, i));
                 break;
             }

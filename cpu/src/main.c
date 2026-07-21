@@ -62,7 +62,8 @@ int main(int argc, char* argv[]) {
     if (conexion_memoria != -1) {
         log_info(logger, "Conectado exitosamente al Kernel Memory");
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
-        
+        send(conexion_memoria, &id_cpu, sizeof(int), 0);
+
         // Esperamos que la memoria nos mande el tamaño maximo de segmento
         recv(conexion_memoria, &variable_global_tam_max_segmento, sizeof(uint32_t), MSG_WAITALL);
         log_info(logger, "Tamaño maximo de segmento recibido: %u", variable_global_tam_max_segmento);

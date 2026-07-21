@@ -20,10 +20,13 @@ void* manejar_cliente_memoria(void* arg) {
             case RESPUESTA_OK:
                 // El hilo principal ataja la confirmación del SWAP y la descarta silenciosamente
                 break;
-            case HANDSHAKE_CPU_MEMORIA:
-                log_info(logger, "¡Se conectó una CPU al Kernel Memory!");
+            case HANDSHAKE_CPU_MEMORIA: {
+                int id_cpu;
+                recv(socket_cliente, &id_cpu, sizeof(int), MSG_WAITALL);
+                log_info(logger, "## CPU %d Conectada", id_cpu);
                 send(socket_cliente, &segment_max_size, sizeof(uint32_t), 0);
                 break;
+            }
                 
             case HANDSHAKE_MS_MEMORIA: 
                 registrar_memory_stick(socket_cliente, logger);
