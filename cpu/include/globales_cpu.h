@@ -3,9 +3,20 @@
 
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/collections/list.h>
 #include <stdint.h>
 extern t_log* logger;
 extern t_config* config;
 extern uint32_t variable_global_tam_max_segmento; //MMU
+
+// Conexión directa de la CPU a un Memory Stick (para MOV_IN/MOV_OUT/COPY_MEM)
+typedef struct {
+    int id;
+    int socket;
+    uint32_t base_fisica;
+    uint32_t limite_fisico;
+} t_conexion_stick;
+
+extern t_list* lista_sticks; // Memory Sticks a los que la CPU está conectada
 
 #endif

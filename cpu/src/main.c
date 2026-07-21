@@ -1,5 +1,6 @@
 #include "../include/globales_cpu.h"
 #include "../include/ciclo_instruccion.h"
+#include "../include/conexion_sticks.h"
 #include "../../utils/src/utils/sockets.h"
 #include "../../utils/src/utils/protocolo.h"
 #include <stdio.h>
@@ -9,6 +10,7 @@
 t_log* logger = NULL;
 t_config* config = NULL;
 uint32_t variable_global_tam_max_segmento = 0;
+t_list* lista_sticks = NULL;
 
 int main(int argc, char* argv[]) {
     if (argc < 3) {
@@ -29,6 +31,8 @@ int main(int argc, char* argv[]) {
         log_destroy(logger);
         return EXIT_FAILURE;
     }
+
+    lista_sticks = list_create();
 
     char* ip_kernel_scheduler = config_get_string_value(config, "IP_KERNEL_SCHEDULER");
     char* puerto_kernel_scheduler = config_get_string_value(config, "PUERTO_KERNEL_SCHEDULER");
@@ -80,7 +84,10 @@ int main(int argc, char* argv[]) {
         
         if (operacion == PCB_DISPATCH) {
             t_pcb* pcb_actual = recibir_pcb(conexion_dispatch);
-            if(pcb_actual == NULL) break; 
+            if(pcb_actual == NULL) break;
+
+            // Al recibir un PID nos aseguramos de estar conectados a todos los Memory Sticks
+            actualizar_conexiones_sticks(conexion_memoria, id_cpu);
 
             // Delegamos toda la lógica al nuevo módulo modularizado
             iniciar_ciclo_instruccion(pcb_actual, conexion_dispatch, conexion_memoria, conexion_interrupt);
@@ -95,6 +102,11 @@ int main(int argc, char* argv[]) {
     if(conexion_dispatch != -1) liberar_conexion(conexion_dispatch);
     if(conexion_interrupt != -1) liberar_conexion(conexion_interrupt);
     if(conexion_memoria != -1) liberar_conexion(conexion_memoria);
+    for (int i = 0; i < list_size(lista_sticks); i++) {
+        t_conexion_stick* conexion = list_get(lista_sticks, i);
+        liberar_conexion(conexion->socket);
+    }
+    list_destroy_and_destroy_elements(lista_sticks, free);
     log_destroy(logger);
     config_destroy(config);
 

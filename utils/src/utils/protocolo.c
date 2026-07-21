@@ -465,6 +465,14 @@ char *recv_string(int socket_origin)
     return buffer;
 }
 
+// Contraparte de recv_string: envía primero el tamaño y después los bytes (incluyendo el '\0')
+void enviar_string(int socket_destino, char *string)
+{
+    uint32_t size = strlen(string) + 1;
+    send(socket_destino, &size, sizeof(uint32_t), 0);
+    send(socket_destino, string, size, 0);
+}
+
 // Helper interno para empaquetar un solo acceso
 static void buffer_add_memory_access(t_buffer *buffer, t_acceso_memoria *access)
 {

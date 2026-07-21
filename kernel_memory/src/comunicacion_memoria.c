@@ -118,6 +118,12 @@ void* manejar_cliente_memoria(void* arg) {
                 pthread_mutex_unlock(&m_memoria);
                 break;
 
+            case PEDIDO_LISTA_STICKS:
+                pthread_mutex_lock(&m_memoria);
+                enviar_lista_sticks(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
+                break;
+
             case LECTURA_MEMORIA:
             case LECTURA_IO:
                 pthread_mutex_lock(&m_memoria);

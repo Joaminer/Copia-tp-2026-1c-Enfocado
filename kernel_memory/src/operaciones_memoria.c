@@ -363,10 +363,15 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
 void registrar_memory_stick(int socket_cliente, t_log* logger) {
     int tam_memoria;
     recv(socket_cliente, &tam_memoria, sizeof(int), MSG_WAITALL);
-    
+    // Dirección donde el stick escucha a las CPUs (para pasársela luego a las CPUs)
+    char* ip_stick = recv_string(socket_cliente);
+    char* puerto_stick = recv_string(socket_cliente);
+
     t_memory_stick_info* ms = malloc(sizeof(t_memory_stick_info));
     ms->id = contador_ms++;
     ms->socket = socket_cliente;
+    ms->ip = ip_stick;
+    ms->puerto = puerto_stick;
     ms->tamanio = tam_memoria;
     ms->base_fisica = memoria_total_disponible;
     ms->limite_fisico = memoria_total_disponible + tam_memoria - 1;
@@ -384,6 +389,54 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
 
     memoria_total_disponible += tam_memoria;
     log_info(logger, "## Memory Stick de %d bytes Conectada", tam_memoria);
+    log_debug(logger, "Memory Stick %d escuchando a las CPUs en %s:%s", ms->id, ms->ip, ms->puerto);
+}
+
+// Le responde a la CPU la lista de Memory Sticks conectados, para que se conecte directo a ellos.
+// Formato del paquete: [op_code][tamaño][stream], y el stream es:
+//   [cantidad] y por cada stick: [id][ip][puerto][base_fisica][limite_fisico]
+void enviar_lista_sticks(int socket_cliente, t_log* logger) {
+    uint32_t cantidad = list_size(memory_sticks_conectados);
+
+    // 1. Calculamos el tamaño exacto del stream (buffer_add no agranda el buffer solo)
+    uint32_t tam_stream = sizeof(uint32_t); // la cantidad
+    for (uint32_t i = 0; i < cantidad; i++) {
+        t_memory_stick_info* ms = list_get(memory_sticks_conectados, i);
+        tam_stream += sizeof(uint32_t);                             // id
+        tam_stream += sizeof(uint32_t) + strlen(ms->ip) + 1;       // ip
+        tam_stream += sizeof(uint32_t) + strlen(ms->puerto) + 1;   // puerto
+        tam_stream += sizeof(uint32_t);                             // base_fisica
+        tam_stream += sizeof(uint32_t);                             // limite_fisico
+    }
+
+    // 2. Armamos el stream
+    t_buffer* buffer = buffer_create(tam_stream);
+    buffer_add_uint32(buffer, cantidad);
+    for (uint32_t i = 0; i < cantidad; i++) {
+        t_memory_stick_info* ms = list_get(memory_sticks_conectados, i);
+        buffer_add_uint32(buffer, ms->id);
+        buffer_add_string(buffer, strlen(ms->ip) + 1, ms->ip);
+        buffer_add_string(buffer, strlen(ms->puerto) + 1, ms->puerto);
+        buffer_add_uint32(buffer, ms->base_fisica);
+        buffer_add_uint32(buffer, ms->limite_fisico);
+    }
+
+    // 3. Enviamos [op_code][tamaño][stream] (mismo esquema que enviar_pcb)
+    uint32_t bytes_a_enviar = sizeof(op_code) + sizeof(uint32_t) + buffer->size;
+    void* a_enviar = malloc(bytes_a_enviar);
+    op_code codigo = PEDIDO_LISTA_STICKS;
+    uint32_t offset = 0;
+    memcpy(a_enviar + offset, &codigo, sizeof(op_code));
+    offset += sizeof(op_code);
+    memcpy(a_enviar + offset, &(buffer->size), sizeof(uint32_t));
+    offset += sizeof(uint32_t);
+    memcpy(a_enviar + offset, buffer->stream, buffer->size);
+
+    send(socket_cliente, a_enviar, bytes_a_enviar, 0);
+
+    free(a_enviar);
+    buffer_destroy(buffer);
+    log_debug(logger, "Lista de %d Memory Stick(s) enviada a la CPU", cantidad);
 }
 
 void crear_proceso_en_memoria(int socket_cliente, uint32_t pid, t_log* logger) {

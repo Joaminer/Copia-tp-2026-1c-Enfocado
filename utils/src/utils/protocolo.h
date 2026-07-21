@@ -41,7 +41,8 @@ void enviar_solicitud_creacion(int socket, uint32_t pid, char *path);
 
 //Funciones auxiliares: Red y Buffers
 uint32_t recv_uint32(int socket_origin);
-char* recv_string(int socket_origin); 
+char* recv_string(int socket_origin);
+void enviar_string(int socket_destino, char* string);
 
 void buffer_add_access_list(t_buffer* buffer, t_list* access_list);
 t_list* buffer_read_access_list(t_buffer* buffer);

@@ -70,9 +70,7 @@ void* manejar_cliente_cpu(void* void_args) {
     t_args_cliente* args = (t_args_cliente*) void_args;
     int socket_cliente = args->socket_cliente;
     t_log* logger = args->logger;
-    free(args); 
-
-    log_info(logger, "## CPU Conectada"); // Log obligatorio
+    free(args);
 
     // FIX: Agregamos el while(1) para mantener la conexión viva con la CPU
     while (1) {
@@ -84,6 +82,12 @@ void* manejar_cliente_cpu(void* void_args) {
         }
 
         switch (codigo_operacion) {
+            case HANDSHAKE_CPU_MEMORY_STICK: {
+                int id_cpu;
+                recv(socket_cliente, &id_cpu, sizeof(int), MSG_WAITALL);
+                log_info(logger, "## CPU %d Conectada", id_cpu); // Log obligatorio
+                break;
+            }
             case LECTURA_MEMORIA:
                 atender_lectura_cpu(socket_cliente, logger);
                 break;
@@ -122,6 +126,7 @@ int main(int argc, char* argv[]) {
 
     retardo_memoria = config_get_int_value(config, "MEMORY_DELAY");
     char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
+    char* ip_escucha = config_get_string_value(config, "IP_ESCUCHA");
     char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
     char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
@@ -144,6 +149,9 @@ int main(int argc, char* argv[]) {
         log_info(logger, "## Conectado a Kernel Memory");
         enviar_codigo_operacion(conexion_km, HANDSHAKE_MS_MEMORIA);
         send(conexion_km, &tam_memoria, sizeof(int), 0);
+        // Le informamos a Kernel Memory dónde escuchamos, para que las CPUs puedan conectarse directo
+        enviar_string(conexion_km, ip_escucha);
+        enviar_string(conexion_km, puerto_escucha);
 
         // Hilo para escuchar los pedidos de lectura/escritura del Kernel Memory
         t_args_cliente* args_km = malloc(sizeof(t_args_cliente));

@@ -22,6 +22,8 @@ typedef struct {
 typedef struct {
     int id;
     int socket;
+    char* ip;
+    char* puerto;
     uint32_t tamanio;
     uint32_t base_fisica;
     uint32_t limite_fisico;

@@ -5,6 +5,7 @@
 #include "../include/globales_cpu.h"
 #include "../include/registros.h"
 #include "../include/mmu.h"
+#include "../include/conexion_sticks.h"
 
 #include <commons/string.h>
 #include <sys/socket.h>
@@ -298,17 +299,8 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     seguir_ejecutando = 0;
                 } else {
                     log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_a_escribir);
-                    
-                    t_list* accesos = list_create();
-                    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
-                    acceso->direccion_fisica = dir_fisica;
-                    acceso->tamanio = tam_datos;
-                    list_add(accesos, acceso);
 
-                    send_memory_write_request(conexion_memoria, pcb_actual->pid, accesos, &valor_a_escribir, tam_datos);
-                    recibir_operacion(conexion_memoria); // Esperamos OK de Memoria
-                    
-                    list_destroy_and_destroy_elements(accesos, free);
+                    escribir_en_sticks(dir_fisica, tam_datos, &valor_a_escribir);
                     pcb_actual->program_counter++;
                 }
             } else {
@@ -342,17 +334,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 } else {
                     // Log unificado movido adentro tras recibir el valor
                     
-                    t_list* accesos = list_create();
-                    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
-                    acceso->direccion_fisica = dir_fisica;
-                    acceso->tamanio = tamanio_a_leer;
-                    list_add(accesos, acceso);
+                    void* buffer_leido = malloc(tamanio_a_leer);
 
-                    send_memory_read_request(conexion_memoria, pcb_actual->pid, accesos, tamanio_a_leer);
-                    
-                    if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
-                        void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_leer);
-                        
+                    if (leer_desde_sticks(dir_fisica, tamanio_a_leer, buffer_leido)) {
                         // Guardamos el valor dependiendo del tamaño
                         if (tamanio_a_leer == 1) {
                             uint8_t valor_final_8bits = 0;
@@ -365,13 +349,11 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                             memcpy(ptr_datos, &valor_final_32bits, 4);
                             log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_final_32bits);
                         }
-                        
-                        free(buffer_leido);
                     } else {
-                        log_error(logger, "La Memoria rechazó la lectura.");
+                        log_error(logger, "No se pudo leer de los Memory Sticks.");
                     }
 
-                    list_destroy_and_destroy_elements(accesos, free);
+                    free(buffer_leido);
                     pcb_actual->program_counter++;
                 }
             } else {
@@ -396,17 +378,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 seguir_ejecutando = 0;
             } else {
                 // 1. Leer de origen
-                t_list* accesos_origen = list_create();
-                t_acceso_memoria* acc_origen = malloc(sizeof(t_acceso_memoria));
-                acc_origen->direccion_fisica = dir_fisica_origen;
-                acc_origen->tamanio = tamanio_a_copiar;
-                list_add(accesos_origen, acc_origen);
+                void* buffer_leido = malloc(tamanio_a_copiar);
 
-                send_memory_read_request(conexion_memoria, pcb_actual->pid, accesos_origen, tamanio_a_copiar);
-                
-                if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
-                    void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_copiar);
-
+                if (leer_desde_sticks(dir_fisica_origen, tamanio_a_copiar, buffer_leido)) {
                     if (tamanio_a_copiar == 1) {
                         uint8_t valor_final_8bits = 0;
                         memcpy(&valor_final_8bits, buffer_leido, 1);
@@ -420,20 +394,10 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     }
 
                     // 2. Escribir en destino
-                    t_list* accesos_destino = list_create();
-                    t_acceso_memoria* acc_destino = malloc(sizeof(t_acceso_memoria));
-                    acc_destino->direccion_fisica = dir_fisica_destino;
-                    acc_destino->tamanio = tamanio_a_copiar;
-                    list_add(accesos_destino, acc_destino);
-
-                    send_memory_write_request(conexion_memoria, pcb_actual->pid, accesos_destino, buffer_leido, tamanio_a_copiar);
-                    recibir_operacion(conexion_memoria); // Esperamos OK de escritura
-                    
-                    list_destroy_and_destroy_elements(accesos_destino, free);
-                    free(buffer_leido);
+                    escribir_en_sticks(dir_fisica_destino, tamanio_a_copiar, buffer_leido);
                 }
-                
-                list_destroy_and_destroy_elements(accesos_origen, free);
+
+                free(buffer_leido);
                 pcb_actual->program_counter++;
             }
         }else if (strcmp(opcode, "NOOP") == 0) {
