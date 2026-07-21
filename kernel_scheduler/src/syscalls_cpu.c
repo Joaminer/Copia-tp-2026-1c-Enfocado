@@ -685,6 +685,7 @@ void* hilo_io_stdout(void* args) {
         free(datos_leidos);
         free(texto_a_imprimir);
     } else {
+        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
         log_error(logger_global, "Error: Kernel Memory rechazó la lectura de STDOUT para PID %d", pcb->pid);
         pcb->estado_actual = EXIT;
         
