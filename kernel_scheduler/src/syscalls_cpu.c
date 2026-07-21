@@ -14,11 +14,11 @@ void* hilo_io_stdout(void* args);
 
 void reemplazar_pcb_viejo(t_pcb* pcb_nuevo) {
     if (pcb_nuevo == NULL) return;
-
+    
     char pid_str[15];
     sprintf(pid_str, "%d", pcb_nuevo->pid);
-
-    // 1. Buscamos y sacamos el PCB viejo del diccionario global
+    
+    // 1. Sacamos el PCB viejo del diccionario global
     t_pcb* pcb_viejo = (t_pcb*) dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
 
     // 2. Lo destruimos completamente para liberar sus 520 bytes
@@ -35,8 +35,8 @@ void reemplazar_pcb_viejo(t_pcb* pcb_nuevo) {
         }
         destruir_pcb(pcb_viejo);
     }
-
-    // 3. Guardamos el clon nuevo en su lugar
+    
+    // 4. Guardamos el PCB nuevo y completo en el diccionario
     dictionary_put(contexto_global->diccionario_pcbs, pid_str, pcb_nuevo);
 }
 

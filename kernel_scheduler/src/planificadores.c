@@ -1,19 +1,15 @@
 #include "../include/planificadores.h"
-#include "../include/syscalls_cpu.h"
+#include "../include/syscalls_cpu.h" // Porque ahí están las definiciones de los hilos IO
 #include "../include/comunicacion.h" // Para usar enviar_pcb() y enviar_solicitud_creacion()
 #include "../include/limpieza.h"
+#include "../include/globales.h"
 #include "../../utils/src/utils/protocolo.h"
 #include <unistd.h>
 #include <stdlib.h>
-#include <string.h>
 #include <pthread.h>
-
-#include "../include/planificadores.h"
-#include "../include/syscalls_cpu.h" // Porque ahí están las definiciones de los hilos IO
-#include "../include/globales.h"
-#include <commons/collections/list.h>
-#include <commons/string.h>
 #include <string.h>
+#include <commons/string.h>
+#include <commons/collections/list.h>
 
 t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, uint32_t pid)
 {
