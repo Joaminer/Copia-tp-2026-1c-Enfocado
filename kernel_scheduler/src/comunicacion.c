@@ -301,6 +301,7 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             // Si TODO se frena de golpe, asumimos que este desalojo es por compactacion
             if (contexto_global->planificacion_pausada) {
                 agregar_proceso_a_ready_al_frente(contexto_global, pcb_recibido);
+                sem_post(&(contexto_global->sem_compactacion));
             } else {
                 agregar_proceso_a_ready(contexto_global, pcb_recibido);
             }

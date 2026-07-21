@@ -446,8 +446,12 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 log_info(logger, "## Interrupción recibida");
                 if (codigo_interrupcion == INTERRUPCION_QUANTUM) {
                     log_warning(logger, "¡Fin de Quantum! Desalojando PID %d...", pcb_actual->pid);
-                    pcb_actual->estado_actual = READY; 
-                    seguir_ejecutando = 0; 
+                    pcb_actual->estado_actual = READY;
+                    seguir_ejecutando = 0;
+                } else if (codigo_interrupcion == INTERRUPCION_COMPACTACION) {
+                    log_warning(logger, "Desalojando PID %d por compactación...", pcb_actual->pid);
+                    pcb_actual->estado_actual = READY;
+                    seguir_ejecutando = 0;
                 }
             }
         }
