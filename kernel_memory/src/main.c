@@ -20,6 +20,7 @@ char* basepath_scripts = NULL;
 t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
 int socket_swap = -1;
+int socket_ks_alertas = -1; // Socket del canal de alertas hacia el Kernel Scheduler
 int instruction_delay = 0;
 int compaction_delay = 0;
 pthread_mutex_t m_memoria;

@@ -19,12 +19,14 @@ typedef struct {
 
 void* planificador_corto_plazo(void* arg);
 void* hilo_contador_quantum(void* arg);
+void lanzar_quantum_si_corresponde(int socket_dispatch, t_pcb* pcb);
 t_pcb* seleccionar_proximo_proceso(t_informacion_planificador* ctx);
 t_algoritmo_tipo obtener_tipo_algoritmo(char* algoritmo);
 void chequear_desalojo_por_prioridad(t_pcb* pcb_recien_llegado);
 
 void* planificador_largo_plazo(void *arg);
 void* planificador_mediano_plazo(void* arg);
+void barrer_suspendidos(void);
 
 t_pcb* crear_pcb(uint32_t pid, uint32_t prioridad, char *path);
 t_cpu_informacion* obtener_y_ocupar_cpu_libre(t_informacion_planificador* ctx, uint32_t pid);

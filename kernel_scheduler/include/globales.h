@@ -48,15 +48,9 @@ typedef struct
     pthread_mutex_t m_cola_ready;
     pthread_mutex_t m_cola_exit;
 
-    t_queue *buzon_procesos_finalizados_espera;
-    pthread_mutex_t m_buzon_eventos;
-
     sem_t sem_procesos_new;
     sem_t sem_procesos_ready;
     sem_t sem_cpu_libre;
-
-    sem_t sem_evento_en_buzon;
-    sem_t sem_memoria_disponible;
 
     int socket_km_alertas; // Solo para BSOD
     int tam_pagina;

@@ -40,6 +40,9 @@ void* manejar_cliente_memoria(void* arg) {
                 log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
                 break;
             case HANDSHAKE_KM_ALERTAS:
+                pthread_mutex_lock(&m_memoria);
+                socket_ks_alertas = socket_cliente;
+                pthread_mutex_unlock(&m_memoria);
                 log_debug(logger, "Scheduler conectado (Puerto Alertas)");
                 break;
             // ---------------------------------------

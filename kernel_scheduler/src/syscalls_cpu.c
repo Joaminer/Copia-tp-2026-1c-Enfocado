@@ -129,7 +129,7 @@ void atender_exit(t_args_cliente* args) {
     pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
-    recibir_operacion(contexto_global->socket_km_operaciones); 
+    recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
     // 5. Mover el PCB (el nuevo) a la cola de EXIT global
@@ -141,6 +141,9 @@ void atender_exit(t_args_cliente* args) {
 
     // 7. LIBERAR LA CPU
     sem_post(&(contexto_global->sem_cpu_libre));
+
+    // El proceso finalizó y liberó su memoria: reevaluar los procesos suspendidos
+    sem_post(&(contexto_global->sem_recursos_liberados));
 }
 
 
@@ -327,7 +330,9 @@ void atender_mem_alloc(t_args_cliente* args) {
     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
+    bool se_compacto = false;
     if (respuesta == REQUIERE_COMPACTACION) {
+        se_compacto = true;
         log_info(logger_global, "## Inicio de compactación");
         
         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
@@ -405,6 +410,8 @@ void atender_mem_alloc(t_args_cliente* args) {
         list_add(pcb_actual->tabla_segmentos, nuevo_segmento);
 
         enviar_pcb(args->socket_cliente, pcb_actual, PCB_DISPATCH);
+        // Re-despacho del mismo proceso: bajo RR arranca un quantum nuevo
+        lanzar_quantum_si_corresponde(args->socket_cliente, pcb_actual);
     }
     else {
         // No hay espacio ni siquiera compactando: el proceso finaliza por Out Of Memory.
@@ -430,7 +437,13 @@ void atender_mem_alloc(t_args_cliente* args) {
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_cpu_libre));
+
+        // El proceso finalizó por OOM y liberó su memoria: reevaluar los suspendidos
+        sem_post(&(contexto_global->sem_recursos_liberados));
     }
+
+    // Si hubo compactación, la memoria se defragmentó: reevaluar los suspendidos
+    if (se_compacto) sem_post(&(contexto_global->sem_recursos_liberados));
 }
 
 void atender_mem_free(t_args_cliente* args) {
@@ -452,6 +465,11 @@ void atender_mem_free(t_args_cliente* args) {
     log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
 
     enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH);
+    // Re-despacho del mismo proceso: bajo RR arranca un quantum nuevo
+    lanzar_quantum_si_corresponde(args->socket_cliente, pcb);
+
+    // Se liberó memoria: reevaluar los procesos suspendidos
+    sem_post(&(contexto_global->sem_recursos_liberados));
 }
 
 //-------------------------------------------------------------------------
@@ -567,15 +585,16 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
         sem_post(&(contexto_global->sem_procesos_ready));
     } 
     else if (pcb->estado_actual == SUSP_BLOCK) {
-        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP. READY", pcb->pid); 
+        log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP. READY", pcb->pid);
         log_info(logger_global, "## (%d) Pasa del estado SUSP_BLOCK al estado SUSP_READY", pcb->pid);
         pcb->estado_actual = SUSP_READY;
 
-        pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
-        queue_push(contexto_global->buzon_procesos_finalizados_espera, pcb);
-        pthread_mutex_unlock(&(contexto_global->m_buzon_eventos));
+        // Queda como candidato a des-suspender (orden de inserción = antigüedad) y despertamos el barrido
+        pthread_mutex_lock(&(contexto_global->m_susp_ready));
+        list_add(contexto_global->lista_susp_ready, pcb);
+        pthread_mutex_unlock(&(contexto_global->m_susp_ready));
 
-        sem_post(&(contexto_global->sem_evento_en_buzon));
+        sem_post(&(contexto_global->sem_recursos_liberados));
     }
 }
 

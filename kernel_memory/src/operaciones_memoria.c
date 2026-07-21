@@ -390,6 +390,11 @@ void registrar_memory_stick(int socket_cliente, t_log* logger) {
     memoria_total_disponible += tam_memoria;
     log_info(logger, "## Memory Stick de %d bytes Conectada", tam_memoria);
     log_debug(logger, "Memory Stick %d escuchando a las CPUs en %s:%s", ms->id, ms->ip, ms->puerto);
+
+    // Se sumó memoria: avisamos al Kernel Scheduler para que reevalúe los procesos suspendidos
+    if (socket_ks_alertas != -1) {
+        enviar_codigo_operacion(socket_ks_alertas, NOTIFICAR_MEMORIA_DISPONIBLE);
+    }
 }
 
 // Le responde a la CPU la lista de Memory Sticks conectados, para que se conecte directo a ellos.

@@ -78,7 +78,8 @@ PEDIDO_TABLA_SEGMENTOS,
     LEER_BLOQUE_SWAP,      // KM te pide recuperar info de tu .bin para volver a meterla en la RAM
     LIBERAR_ESPACIO_SWAP, // KM te avisa que un proceso murió y podés limpiar tu Bitmap
     PEDIDO_LISTA_STICKS,  // La CPU le pide a KM la lista de Memory Sticks (ip/puerto/base/límite)
-    HANDSHAKE_CPU_MEMORY_STICK // La CPU se presenta ante un Memory Stick al conectarse directo
+    HANDSHAKE_CPU_MEMORY_STICK, // La CPU se presenta ante un Memory Stick al conectarse directo
+    NOTIFICAR_MEMORIA_DISPONIBLE // KM le avisa al KS que se sumó memoria (stick nuevo) para reevaluar suspendidos
 } op_code;
 
 // 1. Definimos los estados del modelo de 7 estados

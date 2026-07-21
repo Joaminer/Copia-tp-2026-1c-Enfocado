@@ -40,105 +40,70 @@ t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, u
  * Gestiona las transiciones de los procesos desde su estado de espera
  * (bloqueado por I/O) hacia la cola de listos (READY).
  */
+// Barrido de des-suspensión (mediano plazo). Ante cada liberación de recursos (memoria liberada,
+// stick nuevo o fin de compactación) recorre los procesos SUSP_READY por orden de prioridad y, a
+// igual prioridad, por antigüedad de suspensión (orden de inserción en la lista), des-suspendiendo
+// a los que entran en memoria SIN disparar una compactación. A los que no entran los saltea.
+void barrer_suspendidos(void)
+{
+    // Si hay una compactación en curso, esperamos a que termine (igual que el corto plazo)
+    pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
+    pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
+
+    // Copia de trabajo de los suspendidos, en orden de inserción (antigüedad de suspensión)
+    pthread_mutex_lock(&(contexto_global->m_susp_ready));
+    t_list *candidatos = list_duplicate(contexto_global->lista_susp_ready);
+    pthread_mutex_unlock(&(contexto_global->m_susp_ready));
+
+    if (list_is_empty(candidatos)) {
+        list_destroy(candidatos);
+        return;
+    }
+
+    // Prioridad máxima presente, para recorrer de la más prioritaria (0) a la menos
+    uint32_t prioridad_max = 0;
+    for (int i = 0; i < list_size(candidatos); i++) {
+        t_pcb *p = list_get(candidatos, i);
+        if (p->prioridad > prioridad_max) prioridad_max = p->prioridad;
+    }
+
+    for (uint32_t prioridad = 0; prioridad <= prioridad_max; prioridad++) {
+        for (int i = 0; i < list_size(candidatos); i++) {
+            t_pcb *pcb = list_get(candidatos, i);
+            if (pcb->prioridad != prioridad) continue;
+
+            // Le pedimos a Kernel Memory que lo restaure desde SWAP. NO compactamos.
+            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
+            enviar_codigo_operacion(contexto_global->socket_km_operaciones, DES_SUSPENDER_PROCESO);
+            send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+            op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
+            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
+
+            if (respuesta == RESPUESTA_OK) {
+                pthread_mutex_lock(&(contexto_global->m_susp_ready));
+                list_remove_element(contexto_global->lista_susp_ready, pcb);
+                pthread_mutex_unlock(&(contexto_global->m_susp_ready));
+
+                pcb->estado_actual = READY;
+                log_info(logger_global, "## (%d) Pasa del estado SUSP_READY al estado READY", pcb->pid);
+                agregar_proceso_a_ready(contexto_global, pcb);
+                sem_post(&(contexto_global->sem_procesos_ready));
+            }
+            // REQUIERE_COMPACTACION: lo dejamos suspendido (no compactamos) y seguimos con el resto
+        }
+    }
+
+    list_destroy(candidatos); // solo la copia de trabajo; los PCB siguen vivos
+}
+
 void *planificador_mediano_plazo(void *arg)
 {
     while (1)
     {
-        // 1. Aguarda pasivamente a que alguna interfaz física (I/O) notifique un PCB en el buzón
-        sem_wait(&(contexto_global->sem_evento_en_buzon));
-
-        // 2. Extrae el PCB del buzón con exclusión mutua
-        pthread_mutex_lock(&(contexto_global->m_buzon_eventos));
-        t_pcb *pcb_despierto = queue_pop(contexto_global->buzon_procesos_finalizados_espera);
-        pthread_mutex_unlock(&(contexto_global->m_buzon_eventos));
-
-        if (pcb_despierto != NULL)
-        {
-            // --- LÓGICA DE DES-SUSPENSIÓN (FASE 2) ---
-            if (pcb_despierto->estado_actual == SUSP_READY) {
-                log_info(logger_global, "## PID: %d - Detectado en SUSP_READY. Solicitando carga desde SWAP", pcb_despierto->pid);
-
-                int reintentar_carga = 1;
-                while (reintentar_carga) {
-                    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-                    enviar_codigo_operacion(contexto_global->socket_km_operaciones, DES_SUSPENDER_PROCESO);
-                    send(contexto_global->socket_km_operaciones, &(pcb_despierto->pid), sizeof(uint32_t), 0);
-                    op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
-                    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
-
-                    if (respuesta == REQUIERE_COMPACTACION) {
-                        // --- BARRERA DE COMPACTACIÓN (Igual a la de MEM_ALLOC) ---
-                        log_info(logger_global, "## Inicio de compactación");
-                        
-                        pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
-                        contexto_global->planificacion_pausada = true;
-
-                        pthread_mutex_lock(&(contexto_global->m_cpus));
-                        int cpus_a_esperar = 0;
-                        for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
-                            t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
-                            if(!cpu->esta_libre) {
-                                enviar_codigo_operacion(cpu->socket_interrupt, INTERRUPCION_COMPACTACION);
-                                cpus_a_esperar++;
-                            }
-                        }
-                        pthread_mutex_unlock(&(contexto_global->m_cpus));
-
-                        for (int i = 0; i < cpus_a_esperar; i++) sem_wait(&(contexto_global->sem_compactacion));
-
-                        pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-                        enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
-                        recibir_operacion(contexto_global->socket_km_operaciones); 
-                        pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
-                        
-                        // Sincronización masiva de tablas para todos los procesos
-                        t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
-                        for (int i = 0; i < list_size(todos_los_pcbs); i++) {
-                            t_pcb* p = list_get(todos_los_pcbs, i);
-                            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-                            enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
-                            send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
-                            if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
-                                uint32_t cant;
-                                recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
-                                list_clean_and_destroy_elements(p->tabla_segmentos, free);
-                                for (uint32_t j = 0; j < cant; j++) {
-                                    t_segmento* s = malloc(sizeof(t_segmento));
-                                    recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);
-                                    recv(contexto_global->socket_km_operaciones, &(s->base_fisica), sizeof(uint32_t), MSG_WAITALL);
-                                    recv(contexto_global->socket_km_operaciones, &(s->tamanio), sizeof(uint32_t), MSG_WAITALL);
-                                    s->bloques_swap = list_create();
-                                    list_add(p->tabla_segmentos, s);
-                                }
-                            }
-                            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
-                        }
-                        list_destroy(todos_los_pcbs);
-
-                        contexto_global->planificacion_pausada = false;
-                        pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
-                        log_info(logger_global, "## Fin de compactación");
-                        // El ciclo 'while' volverá a pedir DES_SUSPENDER_PROCESO
-                    } else {
-                        // Fue RESPUESTA_OK, salimos del reintento
-                        reintentar_carga = 0;
-                    }
-                }
-            }
-
-            // Log obligatorio de cambio de estado (des-suspensión: SUSP_READY -> READY)
-            if (pcb_despierto->estado_actual == SUSP_READY) {
-                log_info(logger_global, "## (%d) Pasa del estado SUSP_READY al estado READY", pcb_despierto->pid);
-            }
-            log_info(logger_global, "## (%d) finalizó espera (Mediano Plazo) y pasa a READY", pcb_despierto->pid);
-            pcb_despierto->estado_actual = READY;
-
-            // 3. Reincorpora el proceso a la competencia por el uso del procesador.
-            agregar_proceso_a_ready(contexto_global, pcb_despierto);
-
-            // 4. Incrementa el semáforo para notificar al planificador de corto plazo
-            sem_post(&(contexto_global->sem_procesos_ready));
-        }
+        // Espera pasiva: despierta ante cada liberación de recursos (memoria liberada, stick nuevo,
+        // fin de compactación o un proceso que acaba de quedar en SUSP_READY).
+        sem_wait(&(contexto_global->sem_recursos_liberados));
+        barrer_suspendidos();
     }
     return NULL;
 }
@@ -274,6 +239,48 @@ void *hilo_contador_quantum(void *arg)
     return NULL;
 }
 
+// Lanza el hilo del quantum para la CPU (por su socket de dispatch) si el algoritmo lo requiere
+// (RR, o CMN cuya cola de la prioridad del proceso usa RR). Se usa tanto en el despacho normal
+// como en el re-despacho tras las syscalls de memoria (MEM_ALLOC/MEM_FREE).
+void lanzar_quantum_si_corresponde(int socket_dispatch, t_pcb *pcb)
+{
+    bool necesita_quantum = false;
+    t_algoritmo_tipo tipo = obtener_tipo_algoritmo(contexto_global->algoritmo);
+
+    if (tipo == RR) {
+        necesita_quantum = true;
+    } else if (tipo == CMN) {
+        if (string_starts_with(contexto_global->algoritmos_por_cola[pcb->prioridad], "RR")) {
+            necesita_quantum = true;
+        }
+    }
+
+    if (!necesita_quantum) return;
+
+    // Tomamos la generación vigente de la CPU que va a ejecutar esta ráfaga
+    uint32_t generacion = 0;
+    bool encontrada = false;
+    pthread_mutex_lock(&(contexto_global->m_cpus));
+    for (int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
+        t_cpu_informacion *cpu = list_get(contexto_global->cpus_conectadas, i);
+        if (cpu->socket_dispatch == socket_dispatch) {
+            generacion = cpu->quantum_generacion;
+            encontrada = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&(contexto_global->m_cpus));
+
+    if (!encontrada) return;
+
+    pthread_t hilo_quantum;
+    t_quantum_arg *qarg = malloc(sizeof(t_quantum_arg));
+    qarg->pid = pcb->pid;
+    qarg->generacion = generacion;
+    pthread_create(&hilo_quantum, NULL, hilo_contador_quantum, (void *)qarg);
+    pthread_detach(hilo_quantum);
+}
+
 void chequear_desalojo_por_prioridad(t_pcb *pcb_recien_llegado)
 {
     if (strcmp(contexto_global->algoritmo, "CMN") != 0 || !contexto_global->preemption_enabled)
@@ -370,29 +377,7 @@ void *planificador_corto_plazo(void *arg)
 
         enviar_pcb(cpu_destino->socket_dispatch, pcb, PCB_DISPATCH);
 
-        bool necesita_quantum = false;
-        t_algoritmo_tipo tipo = obtener_tipo_algoritmo(ctx->algoritmo);
-
-        if (tipo == RR) {
-            necesita_quantum = true;
-        } else if (tipo == CMN) {
-            
-            if (string_starts_with(ctx->algoritmos_por_cola[pcb->prioridad], "RR")) {
-                necesita_quantum = true;
-            }
-        }
-
-        if (necesita_quantum)
-        {
-            pthread_t hilo_quantum;
-            t_quantum_arg *qarg = malloc(sizeof(t_quantum_arg));
-            qarg->pid = pcb->pid;
-            pthread_mutex_lock(&(ctx->m_cpus));
-            qarg->generacion = cpu_destino->quantum_generacion; // generación de esta ráfaga
-            pthread_mutex_unlock(&(ctx->m_cpus));
-            pthread_create(&hilo_quantum, NULL, hilo_contador_quantum, (void *)qarg);
-            pthread_detach(hilo_quantum);
-        }
+        lanzar_quantum_si_corresponde(cpu_destino->socket_dispatch, pcb);
     }
 }
 

@@ -280,9 +280,12 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             send(contexto_global->socket_km_operaciones, &(pcb_recibido->pid), sizeof(uint32_t), 0);
             recibir_operacion(contexto_global->socket_km_operaciones); // Esperamos confirmación
             pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
-            
+
+            // El proceso finalizó y liberó su memoria: reevaluar los procesos suspendidos
+            sem_post(&(contexto_global->sem_recursos_liberados));
+
             // Liberar Mutexes (si el proceso tenía alguno tomado)
-            liberar_mutexes_proceso(pcb_recibido->pid); 
+            liberar_mutexes_proceso(pcb_recibido->pid);
 
             // Herencia (Lo sacamos del diccionario porque el proceso muere)
             char pid_str[15];

@@ -67,9 +67,6 @@ void terminar_programa(int señal) {
 
         if (contexto_global->cola_pedidos != NULL)
             queue_destroy_and_destroy_elements(contexto_global->cola_pedidos, destruir_pedido);
-            
-        if (contexto_global->buzon_procesos_finalizados_espera != NULL)
-            queue_destroy_and_destroy_elements(contexto_global->buzon_procesos_finalizados_espera, destruir_pcb);
 
         // 4. Limpieza Estructuras Multinivel (CMN)
         if (contexto_global->colas_ready != NULL) {
@@ -102,14 +99,12 @@ void terminar_programa(int señal) {
         pthread_mutex_destroy(&(contexto_global->m_cpus));
         pthread_mutex_destroy(&(contexto_global->m_diccionario_io));
         pthread_mutex_destroy(&(contexto_global->m_susp_ready));
-        pthread_mutex_destroy(&(contexto_global->m_buzon_eventos));
         pthread_mutex_destroy(&(contexto_global->m_pausa_planificacion));
         
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
         sem_destroy(&(contexto_global->sem_procesos_new));
         sem_destroy(&(contexto_global->sem_compactacion));
-        sem_destroy(&(contexto_global->sem_evento_en_buzon));
         sem_destroy(&(contexto_global->sem_recursos_liberados));
 
         // 7. Liberar el contenedor principal 
