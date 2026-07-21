@@ -8,6 +8,7 @@
 #include <commons/collections/list.h>
 #include "../../utils/src/utils/protocolo.h"
 #include <commons/bitarray.h>
+#include <pthread.h>
 // Representa un bloque de memoria (Hoyo o Segmento ocupado)
 typedef struct {
     uint32_t base;
@@ -45,4 +46,6 @@ extern int socket_swap;
 
 extern int instruction_delay;
 extern int compaction_delay;
+
+extern pthread_mutex_t m_memoria;
 #endif

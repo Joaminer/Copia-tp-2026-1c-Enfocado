@@ -28,8 +28,10 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
             }
                 
-            case HANDSHAKE_MS_MEMORIA: 
+            case HANDSHAKE_MS_MEMORIA:
+                pthread_mutex_lock(&m_memoria);
                 registrar_memory_stick(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 return NULL;
                 break;
 
@@ -46,7 +48,8 @@ void* manejar_cliente_memoria(void* arg) {
                 log_info(logger, "¡Se conectó el módulo SWAP!");
                 
                 
-                socket_swap = socket_cliente; 
+                pthread_mutex_lock(&m_memoria);
+                socket_swap = socket_cliente;
 
                 // 1. Recibir de tu SWAP el tamaño de bloque y tamaño total
                 recv(socket_cliente, &tam_bloque_swap, sizeof(int), MSG_WAITALL);
@@ -60,6 +63,7 @@ void* manejar_cliente_memoria(void* arg) {
                 void* puntero = malloc(bytes);
                 memset(puntero, 0, bytes);
                 bitmap_swap = bitarray_create_with_mode(puntero, bytes, LSB_FIRST);
+                pthread_mutex_unlock(&m_memoria);
                 return NULL;
                 break;
                 
@@ -68,26 +72,33 @@ void* manejar_cliente_memoria(void* arg) {
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pc, sizeof(uint32_t), MSG_WAITALL);
                 char pid_str[15]; sprintf(pid_str, "%d", pid);
+                pthread_mutex_lock(&m_memoria);
                 char* path_archivo = dictionary_get(diccionario_rutas, pid_str);
-                if (path_archivo == NULL) break;
+                if (path_archivo == NULL) {
+                    pthread_mutex_unlock(&m_memoria);
+                    break;
+                }
                 char ruta_completa[512];
                 sprintf(ruta_completa, "%s/%s", basepath_scripts, path_archivo);
+                pthread_mutex_unlock(&m_memoria);
                 obtener_y_enviar_instruccion(socket_cliente, pid, ruta_completa, pc, logger);
                 break;
             }
             
             case CREAR_PROCESO: {
+                pthread_mutex_lock(&m_memoria);
                 uint32_t tam_buffer, pid, tam_path;
                 recv(socket_cliente, &tam_buffer, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
                 recv(socket_cliente, &tam_path, sizeof(uint32_t), MSG_WAITALL);
                 char* path_script = malloc(tam_path + 1);
                 recv(socket_cliente, path_script, tam_path, MSG_WAITALL);
-                path_script[tam_path] = '\0'; 
+                path_script[tam_path] = '\0';
                 char pid_str[15]; sprintf(pid_str, "%d", pid);
                 dictionary_put(diccionario_rutas, pid_str, strdup(path_script));
                 crear_proceso_en_memoria(socket_cliente, pid, logger);
                 free(path_script);
+                pthread_mutex_unlock(&m_memoria);
                 break;
             }
             
@@ -96,34 +107,50 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
 
             case CREACION_SEGMENTO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_creacion_segmento(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
 
             case ELIMINACION_SEGMENTO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_eliminacion_segmento(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
-                
+
             case LECTURA_MEMORIA:
             case LECTURA_IO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_lectura_memoria(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
-                
+
             case ESCRITURA_MEMORIA:
             case ESCRITURA_IO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_escritura_memoria(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
-                
-            case PEDIDO_MARCO: 
+
+            case PEDIDO_MARCO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_pedido_marco(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
             case EJECUTAR_COMPACTACION:
+                pthread_mutex_lock(&m_memoria);
                 ejecutar_compactacion(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
-            case PEDIDO_TABLA_SEGMENTOS: 
+            case PEDIDO_TABLA_SEGMENTOS:
+                pthread_mutex_lock(&m_memoria);
                 enviar_tabla_segmentos(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
             case DES_SUSPENDER_PROCESO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_des_suspension(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
             
             case FINALIZAR_PROCESO: {
@@ -132,12 +159,14 @@ void* manejar_cliente_memoria(void* arg) {
 
                 char pid_key[20];
                 sprintf(pid_key, "%d", pid_a_finalizar);
+                pthread_mutex_lock(&m_memoria);
                 t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
-                
+
                 // --- VALIDACIÓN CORREGIDA ---
                 if (ctx == NULL) {
                     log_error(logger, "Intento de finalizar PID %d inexistente.", pid_a_finalizar);
                     enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+                    pthread_mutex_unlock(&m_memoria);
                     break; // Usamos break en lugar de return para no desconectar al Scheduler
                 }
                 // ----------------------------
@@ -167,10 +196,13 @@ void* manejar_cliente_memoria(void* arg) {
 
                 log_info(logger, "## PID: %d - Estructuras de memoria liberadas", pid_a_finalizar);
                 enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+                pthread_mutex_unlock(&m_memoria);
                 break;
             }
             case SUSPENDER_PROCESO:
+                pthread_mutex_lock(&m_memoria);
                 procesar_suspension_proceso(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
                 break;
 
             default:

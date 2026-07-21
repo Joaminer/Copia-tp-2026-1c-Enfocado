@@ -22,6 +22,7 @@ char* algoritmo_asignacion = NULL;
 int socket_swap = -1;
 int instruction_delay = 0;
 int compaction_delay = 0;
+pthread_mutex_t m_memoria;
 // Funcion temporal para testeo
 void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
     log_info(logger, "--- ESTADO ACTUAL DE LA MEMORIA ---");
@@ -71,7 +72,8 @@ int main(int argc, char* argv[]) {
     diccionario_rutas = dictionary_create();
     
     // TUYO (Equipo 1)
-    mapa_memoria = list_create(); 
+    mapa_memoria = list_create();
+    pthread_mutex_init(&m_memoria, NULL);
 
     // Inicia el servidor de escucha para atender a CPU y Scheduler (Mejora del Equipo 2)
     int servidor = iniciar_servidor(NULL, puerto_escucha, logger);
