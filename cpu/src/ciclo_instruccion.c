@@ -406,7 +406,19 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 
                 if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
                     void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_copiar);
-                    
+
+                    if (tamanio_a_copiar == 1) {
+                        uint8_t valor_final_8bits = 0;
+                        memcpy(&valor_final_8bits, buffer_leido, 1);
+                        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica_origen, valor_final_8bits);
+                        log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica_destino, valor_final_8bits);
+                    } else {
+                        uint32_t valor_final_32bits = 0;
+                        memcpy(&valor_final_32bits, buffer_leido, tamanio_a_copiar < 4 ? tamanio_a_copiar : 4);
+                        log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica_origen, valor_final_32bits);
+                        log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica_destino, valor_final_32bits);
+                    }
+
                     // 2. Escribir en destino
                     t_list* accesos_destino = list_create();
                     t_acceso_memoria* acc_destino = malloc(sizeof(t_acceso_memoria));
