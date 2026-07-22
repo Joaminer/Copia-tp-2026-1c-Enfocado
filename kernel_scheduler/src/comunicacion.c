@@ -52,8 +52,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
     
     while(1) {
         int cod = recibir_operacion(args->socket_cliente);
-        log_info(args->logger, "DEBUG: Recibí código de operación: %d", cod); 
-
 
         if (cod == -1) {
             log_warning(args->logger, "%s desconectada", id_cpu);

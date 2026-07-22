@@ -319,9 +319,6 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
             b->pid = 0; 
             b->id_segmento = -1;
 
-            log_info(logger, "DEBUG - Bloque en Base %d de %d bytes marcado como LIBRE", b->base, b->tamanio);
-
-            
             // Miramos si el bloque que le sigue también está libre
             if (i + 1 < list_size(mapa_memoria)) {
                 t_bloque* sig = list_get(mapa_memoria, i + 1);
@@ -338,11 +335,6 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger) {
         if (i - 1 >= 0) {
             t_bloque* ant = list_get(mapa_memoria, i - 1);
             if (ant->esta_libre) {
-                // 1. PRIMERO IMPRIMIMOS (Mientras 'b' sigue vivo)
-                log_info(logger, "DEBUG - Coalescencia IZQUIERDA: Uniendo base %d (%d bytes) con base %d (%d bytes)", 
-                    ant->base, ant->tamanio, b->base, b->tamanio);
-                    
-                
                 ant->tamanio += b->tamanio;
                 free(list_remove(mapa_memoria, i)); 
             }
@@ -691,8 +683,6 @@ void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger) {
             b->pid = 0; 
             b->id_segmento = -1;
 
-            log_info(logger, "DEBUG - Bloque en Base %d de %d bytes liberado de la RAM", b->base, b->tamanio);
-
             // --- COALESCENCIA DERECHA ---
             // Miramos si el bloque que le sigue en la memoria también está libre
             if (i + 1 < list_size(mapa_memoria)) {
@@ -711,7 +701,6 @@ void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger) {
                 if (ant->esta_libre) {
                     ant->tamanio += b->tamanio; // El anterior absorbe nuestro espacio
                     free(list_remove(mapa_memoria, i)); // Nos eliminamos a nosotros mismos de la lista
-                    log_info(logger, "DEBUG - Coalescencia IZQUIERDA exitosa. Unido con base %d", ant->base);
                 }
             }
             

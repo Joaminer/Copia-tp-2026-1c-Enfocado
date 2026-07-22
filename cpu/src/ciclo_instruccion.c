@@ -66,16 +66,13 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
     while (seguir_ejecutando) { 
         log_info(logger, "## PID: %d - FETCH - Program Counter: %d", pcb_actual->pid, pcb_actual->program_counter);
         // --- 1. FETCH ---
-        log_info(logger, "DEBUG CPU: Enviando OpCode %d", PEDIDO_INSTRUCCION);
-        enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION); 
+        enviar_codigo_operacion(conexion_memoria, PEDIDO_INSTRUCCION);
         send(conexion_memoria, &(pcb_actual->pid), sizeof(uint32_t), 0);
         send(conexion_memoria, &(pcb_actual->program_counter), sizeof(uint32_t), 0);
         
-        int opcode_respuesta=recibir_operacion(conexion_memoria); // Drena el OK
-        log_info(logger, "DEBUG: Recibí respuesta de Memoria OpCode: %d", opcode_respuesta);
+        recibir_operacion(conexion_memoria); // Drena el OK
         char* instruccion_completa = recibir_instruccion(conexion_memoria);
         string_trim(&instruccion_completa);
-        log_info(logger, "DEBUG: Instrucción leída de Memoria: '%s'", instruccion_completa);
         // --- 2. DECODE ---
         char** tokens = string_split(instruccion_completa, " ");
         char* opcode = tokens[0];
@@ -112,7 +109,6 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             
             pcb_actual->estado_actual = BLOCK;
             seguir_ejecutando = 0;
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", IO_SYSCALL);
             enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
             uint32_t len_sleep = strlen("SLEEP") + 1;
             send(conexion_dispatch, &len_sleep, sizeof(uint32_t), 0);
@@ -144,7 +140,6 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             } else {
                 pcb_actual->estado_actual = BLOCK;
                 seguir_ejecutando = 0;
-                log_info(logger, "DEBUG CPU: Enviando OpCode %d con Dir Fisica: %d", IO_SYSCALL, dir_fisica);
                 enviar_codigo_operacion(conexion_dispatch, IO_SYSCALL);
                 
                 uint32_t len_opcode = strlen(opcode) + 1;
@@ -196,10 +191,12 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t dest = get_valor_registro(pcb_actual, tokens[1]);
             uint32_t orig = get_valor_registro(pcb_actual, tokens[2]);
             set_valor_registro(pcb_actual, tokens[1], dest - orig);
+            log_info(logger, "## PID: %d - Ejecutando: SUB - Destino: %s - Origen: %s", pcb_actual->pid, tokens[1], tokens[2]);
             pcb_actual->program_counter++;
         }
         else if (strcmp(opcode, "JNZ") == 0) {
             uint32_t valor = get_valor_registro(pcb_actual, tokens[1]);
+            log_info(logger, "## PID: %d - Ejecutando: JNZ - Reg: %s - Destino: %s", pcb_actual->pid, tokens[1], tokens[2]);
             if (valor != 0) {
                 pcb_actual->program_counter = atoi(tokens[2]); // Modifica el PC dinámicamente
             } else {
@@ -210,8 +207,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             log_info(logger, "## PID: %u - Ejecutando: MEM_FREE - ID: %u", pcb_actual->pid, id_segmento);
             
             // --- ENVÍO DE LA SYSCALL ---
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_FREE);
-            enviar_codigo_operacion(conexion_dispatch, MEM_FREE); 
+            enviar_codigo_operacion(conexion_dispatch, MEM_FREE);
             send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
             
             // IMPORTANTE: No mandar el PCB acá, el Kernel Scheduler lo tiene en su buffer
@@ -228,7 +224,6 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             else if(strcmp(opcode, "MUTEX_LOCK") == 0) codigo_syscall = MUTEX_LOCK;
             else codigo_syscall = MUTEX_UNLOCK;
             
-            log_info(logger, "DEBUG CPU: Enviando Syscall Mutex OpCode %d", codigo_syscall);
             enviar_codigo_operacion(conexion_dispatch, codigo_syscall);
             
             uint32_t len_recurso = strlen(recurso) + 1;
@@ -243,7 +238,6 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t tamanio = (uint32_t)atoi(tokens[2]);
             log_info(logger, "## PID: %u - Ejecutando: MEM_ALLOC - ID: %u - Tamaño: %u", pcb_actual->pid, id_segmento, tamanio);
             
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", MEM_ALLOC);
             enviar_codigo_operacion(conexion_dispatch, MEM_ALLOC);
             send(conexion_dispatch, &id_segmento, sizeof(uint32_t), 0);
             send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
@@ -256,7 +250,6 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             uint32_t prioridad = (uint32_t)atoi(tokens[2]);
             log_info(logger, "## PID: %u - Ejecutando: INIT_PROC - Path: %s - Prioridad: %u", pcb_actual->pid, path, prioridad);
             
-            log_info(logger, "DEBUG CPU: Enviando OpCode %d", INIT_PROC);
             enviar_codigo_operacion(conexion_dispatch, INIT_PROC);
             
             uint32_t len_path = strlen(path) + 1;

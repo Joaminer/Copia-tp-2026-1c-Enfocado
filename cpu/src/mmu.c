@@ -14,8 +14,6 @@ int mmu_traducir(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio_a_leer_escrib
     int num_segmento = dir_logica / tam_max_segmento;
     int desplazamiento = dir_logica % tam_max_segmento;
 
-    log_info(logger, "DEBUG MMU: Traduciendo Dir. Lógica %u -> Seg: %d, Offset: %d", dir_logica, num_segmento, desplazamiento);
-
     // 2. Buscamos el segmento en la tabla del proceso
     t_segmento* segmento_encontrado = NULL;
     
