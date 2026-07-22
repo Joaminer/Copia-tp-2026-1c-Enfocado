@@ -64,5 +64,4 @@ dkms.conf
 swap/tmp/*.bin
 
 # Deploy (archivos generados en cada maquina, no se versionan)
-deploy/.estado
 memory_stick/config/ms_*.config

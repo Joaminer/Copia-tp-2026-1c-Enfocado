@@ -3,10 +3,12 @@
 Corre en **≥2 máquinas** (requisito duro). La topología la decide el ayudante el día D:
 puede pedir 2 máquinas o un módulo por PC. **El sistema soporta cualquier reparto.**
 
-> **Relación con `so-deploy`**: la cátedra recomienda (no obliga) `so-deploy` para automatizar el
-> deploy. Estos scripts hacen lo mismo que pide la guía — llenar los `.config` con las IPs/puertos
-> y levantar los módulos — pero además dejan los parámetros exactos de cada prueba. El `git clone`
-> + `make` (Paso 0) va aparte, con so-deploy o a mano; después alcanza con `ips.sh` y `correr.sh`.
+> **Relación con `so-deploy`** (día de la entrega): las IPs las podés poner con **so-deploy** (que
+> además clona y compila). `correr.sh` **solo aplica los parámetros de la prueba** — NO toca las IPs.
+> Así no se pisan: so-deploy (o `ips.sh`) es dueño de las IPs; `correr.sh` de los parámetros.
+> Flujo del día D por máquina:  **so-deploy** (clone + compile + IPs)  →  `correr.sh <PRUEBA> <rol>`.
+>
+> Para practicar sin so-deploy, usá `ips.sh` (más simple que los `-c=` de so-deploy) y listo.
 
 ## La idea: solo hay 3 IPs
 

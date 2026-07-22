@@ -1,6 +1,6 @@
 #!/bin/bash
-# correr.sh - Configura una prueba y arranca los modulos de ESTA maquina, en un solo paso.
-# Requiere haber corrido antes (una vez):  bash deploy/ips.sh --km=.. --ks=.. --yo=..
+# correr.sh - Aplica los PARAMETROS de una prueba y arranca los modulos de ESTA maquina.
+# Las IPs las setea antes (una vez) ips.sh o so-deploy; correr.sh NO las toca.
 #
 # Uso:
 #   bash deploy/correr.sh <PRUEBA> <rol> [args]
@@ -60,24 +60,19 @@ if [ $# -gt 0 ] && [ "${@: -1}" = "manual" ]; then
   set -- "${@:1:$#-1}"
 fi
 
-if [ ! -f "$DEPLOY/.estado" ]; then
-  echo "faltan las IPs. Corre primero:  bash deploy/ips.sh --km=IP --ks=IP --yo=IP" >&2
-  exit 1
-fi
-. "$DEPLOY/.estado"                       # -> KM KS YO
-
 PDIR="$DEPLOY/pruebas/$PRUEBA"
 if [ ! -d "$PDIR" ]; then
   echo "prueba desconocida: $PRUEBA  (BASE|PCP|MEMORIA|MEMORIA_WORST|PMP|PHP)" >&2
   exit 1
 fi
 
-# 1) Configurar la prueba en esta maquina (config de la prueba + IPs + sticks).
-bash "$DEPLOY/config_maquina.sh" --km-ip="$KM" --ks-ip="$KS" --self-ip="$YO" --prueba="$PRUEBA"
+# 1) Aplicar los PARAMETROS de la prueba (algoritmo, quantum, memoria, sticks). No toca IPs:
+#    esas ya las dejo ips.sh o so-deploy.
+bash "$DEPLOY/config_maquina.sh" --prueba="$PRUEBA"
 
 # 2) Si el rol necesita un script (.prc) y no lo pasaron, usar el de la prueba.
 PRC=""
-. "$PDIR/prueba.env"                      # -> PRC (puede tener 1 o 2 scripts)
+eval "$(sed 's/\r$//' "$PDIR/prueba.env" | grep -E '^PRC=')"   # -> PRC (1 o 2 scripts)
 DEFSCRIPT="${PRC%% *}"                     # el primero
 
 # Prepara los args de arrancar segun el rol (inyecta el script de la prueba, N de CPUs,
