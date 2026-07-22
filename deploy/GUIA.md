@@ -66,6 +66,15 @@ solo lo que le pediste. El `.prc` lo elige solo según la prueba; no hace falta 
 | Una vez | `ips.sh --km=..101 --ks=..101 --yo=..101` | `ips.sh --km=..101 --ks=..101 --yo=..102` |
 | Correr | `correr.sh BASE kernels` | `correr.sh BASE cpu-mem 1` |
 
+## Todo en una sola PC (para practicar sin las VMs)
+Levanta TODOS los módulos localmente con un comando:
+```bash
+bash deploy/ips.sh --local          # usa 127.0.0.1
+bash deploy/correr.sh BASE todo     # KM+KS+SWAP+IO+Sticks+CPU
+bash deploy/correr.sh BASE todo 4   # ...con 4 CPUs
+```
+Sirve para cualquier prueba (`correr.sh PMP todo`, etc.). Para el STDIN a mano: `correr.sh PMP todo manual` + `stdin.sh`.
+
 ## Cambiar de prueba
 `matar.sh` en TODAS las máquinas → `correr.sh <OTRA> <rol>` en cada una. Las IPs quedan puestas
 (no se vuelve a correr `ips.sh`).

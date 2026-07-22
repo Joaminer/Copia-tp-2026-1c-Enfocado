@@ -75,6 +75,16 @@ case "$MODO" in
     start_sticks; sleep 1
     for id in $(seq 1 "${2:-1}"); do start_cpu "$id"; done
     ;;
+  todo)
+    # Todo en una sola maquina.  args: $2=N_CPUS  $3=SCRIPT  $4=IO_TYPES
+    echo "== todo (una PC): KM -> KS(${3:-PLANI_PRE_0.prc}) -> SWAP -> IO -> Sticks -> ${2:-1} CPU(s) =="
+    start_km;  sleep 2
+    start_ks "${3:-}"; sleep 1
+    start_swap; sleep 1
+    start_io "${4:-}"; sleep 1
+    start_sticks; sleep 1
+    for id in $(seq 1 "${2:-1}"); do start_cpu "$id"; done
+    ;;
   km)     start_km ;;
   ks)     start_ks "${2:-}" ;;
   swap)   start_swap ;;
@@ -82,7 +92,7 @@ case "$MODO" in
   sticks) start_sticks ;;
   cpu)    start_cpu "${2:-1}" ;;
   *)
-    echo "uso: bash deploy/arrancar.sh <kernels|cpu-mem|km|ks|swap|io|sticks|cpu> [args]" >&2
+    echo "uso: bash deploy/arrancar.sh <todo|kernels|cpu-mem|km|ks|swap|io|sticks|cpu> [args]" >&2
     exit 1 ;;
 esac
 

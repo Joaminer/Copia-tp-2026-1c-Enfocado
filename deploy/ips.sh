@@ -9,12 +9,14 @@
 #
 # Uso:
 #   bash deploy/ips.sh --km=192.168.56.101 --ks=192.168.56.101 --yo=192.168.56.101
+#   bash deploy/ips.sh --local          (todo en una PC: usa 127.0.0.1)
 
 set -euo pipefail
 
 KM=""; KS=""; YO=""
 for arg in "$@"; do
   case "$arg" in
+    --local) KM=127.0.0.1; KS=127.0.0.1; YO=127.0.0.1 ;;
     --km=*) KM="${arg#*=}" ;;
     --ks=*) KS="${arg#*=}" ;;
     --yo=*) YO="${arg#*=}" ;;

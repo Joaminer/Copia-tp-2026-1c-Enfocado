@@ -7,8 +7,9 @@
 #
 #   <PRUEBA>: BASE | PCP | MEMORIA | MEMORIA_WORST | PMP | PHP
 #
-#   <rol> = QUE corre ESTA PC (lo decide el ayudante). Puede ser un modulo suelto
-#           (un modulo por PC) o un atajo para 2 PCs:
+#   <rol> = QUE corre ESTA PC (lo decide el ayudante). Puede ser todo junto, un modulo
+#           suelto, o un atajo para 2 PCs:
+#     todo [N_CPUS]                               -> TODO en una sola PC (con N cpus)
 #     km | ks | swap | io | sticks | cpu <id>     -> un modulo (topologia libre)
 #     kernels | cpu-mem [N_CPUS]                  -> atajos para 2 maquinas
 #
@@ -30,6 +31,10 @@
 # Ejemplos (2 maquinas):
 #   bash deploy/correr.sh BASE kernels      (KM + KS + SWAP + IO)
 #   bash deploy/correr.sh BASE cpu-mem 1    (Memory Sticks + 1 CPU)
+#
+# Ejemplo (todo en una PC, previo:  bash deploy/ips.sh --local):
+#   bash deploy/correr.sh BASE todo         (todo + 1 CPU)
+#   bash deploy/correr.sh BASE todo 4       (todo + 4 CPUs)
 #
 # Segunda corrida de BASE (mismo config, otro script):
 #   bash deploy/correr.sh BASE kernels MEMORIA_PRE_0.prc
@@ -74,18 +79,30 @@ bash "$DEPLOY/config_maquina.sh" --km-ip="$KM" --ks-ip="$KS" --self-ip="$YO" --p
 PRC=""
 . "$PDIR/prueba.env"                      # -> PRC (puede tener 1 o 2 scripts)
 DEFSCRIPT="${PRC%% *}"                     # el primero
-case "$ROL" in
-  kernels|ks) [ $# -gt 0 ] || set -- "$DEFSCRIPT" ;;
-esac
 
-# Modo manual: IO sin STDIN (se tipea aparte con stdin.sh en otra terminal).
-if [ "$MANUAL" = 1 ]; then
-  case "$ROL" in
-    kernels) set -- "${1:-$DEFSCRIPT}" "SLEEP STDOUT" ;;
-    io)      set -- "SLEEP STDOUT" ;;
-    *) echo "'manual' es solo para roles con IO (kernels o io)" >&2; exit 1 ;;
-  esac
-fi
+# Prepara los args de arrancar segun el rol (inyecta el script de la prueba, N de CPUs,
+# y el modo 'manual' = IO sin STDIN, que se tipea aparte con stdin.sh).
+case "$ROL" in
+  todo)
+    NCPUS="${1:-1}"
+    if [ "$MANUAL" = 1 ]; then set -- "$NCPUS" "$DEFSCRIPT" "SLEEP STDOUT"
+    else                       set -- "$NCPUS" "$DEFSCRIPT"; fi
+    ;;
+  kernels)
+    [ $# -gt 0 ] || set -- "$DEFSCRIPT"
+    [ "$MANUAL" = 1 ] && set -- "${1:-$DEFSCRIPT}" "SLEEP STDOUT"
+    ;;
+  ks)
+    [ $# -gt 0 ] || set -- "$DEFSCRIPT"
+    [ "$MANUAL" = 1 ] && { echo "'manual' es para roles con IO (todo|kernels|io)" >&2; exit 1; }
+    ;;
+  io)
+    [ "$MANUAL" = 1 ] && set -- "SLEEP STDOUT"
+    ;;
+  *)
+    [ "$MANUAL" = 1 ] && { echo "'manual' es para roles con IO (todo|kernels|io)" >&2; exit 1; }
+    ;;
+esac
 
 # 3) Arrancar los modulos de esta PC.
 echo "== Arrancando '$ROL' para la prueba $PRUEBA =="
