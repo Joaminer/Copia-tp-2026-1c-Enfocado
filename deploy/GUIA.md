@@ -1,96 +1,108 @@
 # Deploy del TP — guía rápida (para la entrega)
 
 Corre en **≥2 máquinas** (requisito duro). La topología la decide el ayudante el día D:
-puede pedir 2 máquinas, o una por módulo. **El sistema soporta cualquier reparto.**
+puede pedir 2 máquinas o un módulo por PC. **El sistema soporta cualquier reparto.**
 
-## La idea (vale para 2 o para N máquinas)
+> **Relación con `so-deploy`**: la cátedra recomienda (no obliga) `so-deploy` para automatizar el
+> deploy. Estos scripts hacen lo mismo que pide la guía — llenar los `.config` con las IPs/puertos
+> y levantar los módulos — pero además dejan los parámetros exactos de cada prueba. El `git clone`
+> + `make` (Paso 0) va aparte, con so-deploy o a mano; después alcanza con `ips.sh` y `correr.sh`.
 
-Sin importar cuántas PCs, solo hay **3 anclas de IP**:
-- dónde corre **KM** (Kernel Memory)
-- dónde corre **KS** (Kernel Scheduler)
-- la IP **propia** de cada máquina (para los Memory Sticks que corran ahí)
+## La idea: solo hay 3 IPs
 
-Todo se maneja con 3 scripts en `deploy/`: `config_maquina.sh` (setea IPs), `arrancar.sh`
-(levanta módulos con logs), `matar.sh` (frena todo).
+Sin importar cuántas PCs, solo importan 3 IPs: dónde corre **KM**, dónde corre **KS**, y la
+IP **propia** de cada máquina (para los sticks que corran ahí).
 
-## Paso 1 — Clonar y compilar (en CADA máquina)
+## Solo 2 comandos por máquina
+
+```
+ips.sh   (una vez)  →  correr.sh <PRUEBA> <lo-que-corre-esta-PC>   (cada prueba)
+```
+
+### Paso 0 — Clonar y compilar (en CADA máquina, una vez)
 ```bash
-git clone https://github.com/sisoputnfrba/tp-2026-1c-Enfocado.git    # usuario + PAT
+git clone https://github.com/sisoputnfrba/tp-2026-1c-Enfocado.git   # usuario + PAT
 cd tp-2026-1c-Enfocado && git checkout fix/logs-y-mejoras
 make -C utils && for m in kernel_memory kernel_scheduler memory_stick swap cpu io; do make -C $m clean && make -C $m; done
 ```
 
-## Paso 2 — Configurar (en CADA máquina)
-Mismo `--km-ip` y `--ks-ip` en todas; cambia `--self-ip` (la IP de esa máquina). El
-`--prueba` deja **todos los parámetros de esa prueba** (algoritmo, quantum, colas,
-`SEGMENT_MAX_SIZE`, `ALLOCATION_STRATEGY`, delays y sticks) — no hay que tocar ningún
-`.config` a mano:
+### Paso 1 — IPs (una vez por máquina)
+Mismo `--km` y `--ks` en todas; `--yo` es la IP de ESA máquina:
 ```bash
-bash deploy/config_maquina.sh --km-ip=IP_KM --ks-ip=IP_KS --self-ip=IP_ESTA_PC --prueba=BASE
-```
-Pruebas válidas: `BASE`, `PCP`, `MEMORIA`, `MEMORIA_WORST`, `PMP`, `PHP`. Al terminar te
-imprime el `.prc` que va en Kernel Scheduler. Si querés otros sticks, `--sticks="16 32"` pisa
-los de la prueba.
-
-## Paso 3 — Arrancar (KM y KS PRIMERO; cuando levanten, el resto)
-
-### 2 máquinas (lo más común)
-```bash
-# Máquina 1 (KM+KS+SWAP+IO):
-bash deploy/arrancar.sh kernels PLANI_PRE_0.prc "SLEEP STDOUT STDIN"
-# Máquina 2 (Sticks + N CPUs):
-bash deploy/arrancar.sh cpu-mem 1
+bash deploy/ips.sh --km=IP_KM --ks=IP_KS --yo=IP_ESTA_PC
 ```
 
-### 3, 5 o más máquinas (un módulo por PC)
-Cada PC configura las IPs (Paso 2) y levanta SOLO su módulo:
+### Paso 2 — Correr una prueba (configura + arranca, en un comando)
+El 2º argumento es **qué corre ESTA PC** (lo decide el ayudante). Arrancar **KM y KS primero**.
 ```bash
-bash deploy/arrancar.sh km                    # PC de Kernel Memory
-bash deploy/arrancar.sh ks PLANI_PRE_0.prc    # PC de Kernel Scheduler
-bash deploy/arrancar.sh swap                  # PC de SWAP
-bash deploy/arrancar.sh io "SLEEP STDOUT STDIN"   # PC de IO
-bash deploy/arrancar.sh sticks                # PC de los Memory Sticks
-bash deploy/arrancar.sh cpu 1                 # PC de una CPU (id 1)
-bash deploy/arrancar.sh cpu 2                 # otra PC con otra CPU -> id DISTINTO
+bash deploy/correr.sh BASE km        # esta PC: solo Kernel Memory
+bash deploy/correr.sh BASE ks        # esta PC: solo Kernel Scheduler
+bash deploy/correr.sh BASE swap      # esta PC: solo SWAP
+bash deploy/correr.sh BASE io        # esta PC: solo IO
+bash deploy/correr.sh BASE sticks    # esta PC: los Memory Sticks
+bash deploy/correr.sh BASE cpu 1     # esta PC: una CPU (otra PC -> cpu 2, id DISTINTO)
 ```
-> Reglas: arrancar **KM y KS primero**. Si hay varias CPUs en distintas PCs, cada una con un
-> **id distinto** (`cpu 1`, `cpu 2`, …). Los sticks van todos en la(s) PC(s) que pusieron en su `--self-ip`.
+Atajos para **2 máquinas**:
+```bash
+bash deploy/correr.sh BASE kernels     # KM + KS + SWAP + IO juntos
+bash deploy/correr.sh BASE cpu-mem 1   # Memory Sticks + 1 CPU
+```
 
-Logs: `tail -f deploy/logs/*.log`  ·  Parar todo (en cada PC): `bash deploy/matar.sh`
+`correr.sh` deja la config exacta de la prueba (algoritmo, quantum, memoria, sticks) y arranca
+solo lo que le pediste. El `.prc` lo elige solo según la prueba; no hace falta tipearlo.
+
+### Ejemplo: el ayudante pide 5 PCs (un módulo por PC), prueba PCP
+| PC | Una vez | Correr |
+|---|---|---|
+| PC1 (KM) | `ips.sh --km=IP1 --ks=IP2 --yo=IP1` | `correr.sh PCP km` |
+| PC2 (KS) | `ips.sh --km=IP1 --ks=IP2 --yo=IP2` | `correr.sh PCP ks` |
+| PC3 (SWAP) | `ips.sh --km=IP1 --ks=IP2 --yo=IP3` | `correr.sh PCP swap` |
+| PC4 (sticks) | `ips.sh --km=IP1 --ks=IP2 --yo=IP4` | `correr.sh PCP io` + `correr.sh PCP sticks` |
+| PC5 (CPU) | `ips.sh --km=IP1 --ks=IP2 --yo=IP5` | `correr.sh PCP cpu 1` |
+
+### Ejemplo: 2 máquinas, prueba BASE
+| | VM kernels (.101) | VM cpu-mem (.102) |
+|---|---|---|
+| Una vez | `ips.sh --km=..101 --ks=..101 --yo=..101` | `ips.sh --km=..101 --ks=..101 --yo=..102` |
+| Correr | `correr.sh BASE kernels` | `correr.sh BASE cpu-mem 1` |
+
+## Cambiar de prueba
+`matar.sh` en TODAS las máquinas → `correr.sh <OTRA> <rol>` en cada una. Las IPs quedan puestas
+(no se vuelve a correr `ips.sh`).
+
+## Tabla de pruebas
+Cada prueba tiene su config versionada en `deploy/pruebas/<PRUEBA>/` (idéntica al documento).
+`correr.sh` la aplica sola; el `.prc` también.
+
+| `<PRUEBA>` | Sticks que arma | Nota |
+|---|---|---|
+| `BASE` | 256 | Son **2 corridas**: `correr.sh BASE <rol>` y luego, cambiando el script del KS, `correr.sh BASE kernels MEMORIA_PRE_0.prc` |
+| `PCP` | 256 | Hay procesos infinitos a propósito (loop) |
+| `MEMORIA` | 16 32 64 128 | Repetir con `MEMORIA_WORST` |
+| `MEMORIA_WORST` | 16 32 64 128 | `ALLOCATION_STRATEGY=WORST` (compacta) |
+| `PMP` | 16 16 32 64 | Ingresar texto en cada pedido de STDIN; tarda (sleeps largos) |
+| `PHP` | 16 16 | Esperar a que solo queden los procesos de PHP_3 (infinitos) |
 
 ## Qué revisar que ande
 - `swap.log` → `## Conectado a Kernel Memory`
 - `ms_8001.log` → `## CPU 1 Conectada`
-- `cpu_1.log` → `Conectada al Memory Stick 0 (IP:puerto)`  ← la CPU hablando directo con el stick
-- `kernel_scheduler.log` → procesos corriendo y `finalizó su ejecución con motivo de SUCCESS`
-- **`htop`** en cada máquina → sin esperas activas (nada al 100% ocioso). Sin memory leaks.
+- `cpu_1.log` → `Conectada al Memory Stick 0 (IP:puerto)`  ← la CPU habla **directo** con el stick
+- `kernel_scheduler.log` → procesos corriendo y finalizando (`SUCCESS`, y según el script `SEG_FAULT`/`OUT_OF_MEMORY`)
+- **`htop`** en cada máquina → sin esperas activas, sin memory leaks.
 
-## Tabla de pruebas
-Cada prueba tiene su set de configs **versionado** en `deploy/pruebas/<PRUEBA>/` (idénticos al
-documento de pruebas — se pueden mostrar/auditar). `--prueba` los copia y les superpone las IPs;
-solo tenés que arrancar KS con el/los `.prc` de la fila:
-
-| `--prueba=` | Script(s) para `ks`/`kernels` | Sticks que arma |
-|---|---|---|
-| `BASE` | `PLANI_PRE_0.prc` **y** `MEMORIA_PRE_0.prc` (dos corridas) | 256 |
-| `PCP` | `PCP.prc` | 256 |
-| `MEMORIA` | `PLANI_MEM.prc` | 16 32 64 128 |
-| `MEMORIA_WORST` | `PLANI_MEM.prc` (misma prueba, `ALLOCATION_STRATEGY=WORST`) | 16 32 64 128 |
-| `PMP` | `PMP.prc` (ingresar texto en cada pedido de STDIN) | 16 16 32 64 |
-| `PHP` | `PHP.prc` | 16 16 |
-
-Al configurar, `config_maquina.sh` te imprime el/los `.prc` a usar. Para cambiar de prueba:
-`matar.sh` en todas → `config_maquina.sh --prueba=…` en cada máquina → `arrancar.sh` de nuevo.
+Logs en vivo: `tail -f deploy/logs/*.log`  ·  Parar todo (en cada PC): `bash deploy/matar.sh`
 
 > **Motivos de finalización**: es normal que un proceso termine con `SEG_FAULT` u `OUT_OF_MEMORY`
-> si su script lo provoca a propósito (BASE termina con SUCCESS **y** SEG_FAULT). No es un error:
-> el enunciado pide que finalicen "de acuerdo a las diversas condiciones".
+> si su script lo provoca (p. ej. BASE termina con SUCCESS **y** SEG_FAULT). No es un error.
 
 ## Gotchas (para no perder tiempo el día D)
 - **PAT de GitHub** listo antes de entrar (que expire al día siguiente).
 - **`utils` compila primero** (los módulos linkean `libutils.a`).
 - Puertos de los módulos **siempre > 1024** (usamos 8000+). SSH por 22.
-- `config_maquina.sh --prueba=…` ya deja los parámetros de cada prueba (algoritmo, quantum,
-  `SEGMENT_MAX_SIZE`, sticks…). No hace falta editar `.config` a mano.
-- `arrancar.sh` ya crea `swap/tmp` (si falta, swap se cae).
-- Si usan una PC con **VPN/Tailscale**, apagarla (bloquea el tráfico entre máquinas).
+- `correr.sh` ya crea `swap/tmp` (si falta, swap se cae).
+- Si una PC tiene **VPN/Tailscale**, apagarla (bloquea el tráfico entre máquinas).
+
+---
+`ips.sh` y `correr.sh` son la interfaz. Por debajo usan `config_maquina.sh` (config + IPs) y
+`arrancar.sh` (lanza módulos); podés usarlos sueltos si hace falta, pero para la entrega alcanza
+con estos dos.
