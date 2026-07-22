@@ -14,6 +14,16 @@ static bool ya_conectado(int id_stick) {
     return false;
 }
 
+// Un send/recv sobre el socket directo de un Memory Stick falló: se cayó el stick.
+// Le avisamos a Kernel Memory por el canal de operaciones para que dispare el BSOD.
+static void avisar_memory_stick_caido(void) {
+    log_error(logger, "Se cayó la conexión con un Memory Stick. Avisando a Kernel Memory...");
+    memory_stick_caido = true;
+    if (socket_km_operaciones != -1) {
+        enviar_codigo_operacion(socket_km_operaciones, MEMORY_STICK_DESCONECTADO);
+    }
+}
+
 // Busca a qué Memory Stick pertenece una dirección física global
 static t_conexion_stick* stick_de_direccion(uint32_t direccion) {
     for (int i = 0; i < list_size(lista_sticks); i++) {
@@ -42,10 +52,19 @@ bool leer_desde_sticks(uint32_t dir_fisica, uint32_t tamanio, void* buffer_desti
         if (bytes_a_leer > espacio_disponible) bytes_a_leer = espacio_disponible;
 
         enviar_codigo_operacion(stick->socket, LECTURA_MEMORIA);
-        send(stick->socket, &offset_interno, sizeof(uint32_t), 0);
-        send(stick->socket, &bytes_a_leer, sizeof(uint32_t), 0);
-        recibir_operacion(stick->socket); // OK del Memory Stick
-        recv(stick->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL);
+        if (send(stick->socket, &offset_interno, sizeof(uint32_t), 0) <= 0 ||
+            send(stick->socket, &bytes_a_leer, sizeof(uint32_t), 0) <= 0) {
+            avisar_memory_stick_caido();
+            return false;
+        }
+        if (recibir_operacion(stick->socket) == -1) { // OK del Memory Stick
+            avisar_memory_stick_caido();
+            return false;
+        }
+        if (recv(stick->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL) <= 0) {
+            avisar_memory_stick_caido();
+            return false;
+        }
 
         bytes_procesados += bytes_a_leer;
         direccion_actual += bytes_a_leer;
@@ -70,10 +89,16 @@ bool escribir_en_sticks(uint32_t dir_fisica, uint32_t tamanio, void* buffer_orig
         if (bytes_a_escribir > espacio_disponible) bytes_a_escribir = espacio_disponible;
 
         enviar_codigo_operacion(stick->socket, ESCRITURA_MEMORIA);
-        send(stick->socket, &offset_interno, sizeof(uint32_t), 0);
-        send(stick->socket, &bytes_a_escribir, sizeof(uint32_t), 0);
-        send(stick->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0);
-        recibir_operacion(stick->socket); // OK del Memory Stick
+        if (send(stick->socket, &offset_interno, sizeof(uint32_t), 0) <= 0 ||
+            send(stick->socket, &bytes_a_escribir, sizeof(uint32_t), 0) <= 0 ||
+            send(stick->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0) <= 0) {
+            avisar_memory_stick_caido();
+            return false;
+        }
+        if (recibir_operacion(stick->socket) == -1) { // OK del Memory Stick
+            avisar_memory_stick_caido();
+            return false;
+        }
 
         bytes_procesados += bytes_a_escribir;
         direccion_actual += bytes_a_escribir;

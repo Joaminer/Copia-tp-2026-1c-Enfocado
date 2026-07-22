@@ -46,6 +46,7 @@ extern int tam_bloque_swap;
 
 extern int socket_swap;
 extern int socket_ks_alertas;
+extern bool memoria_corrupta_notificada; // Para no emitir MEMORIA_CORRUPTA más de una vez
 
 extern int instruction_delay;
 extern int compaction_delay;

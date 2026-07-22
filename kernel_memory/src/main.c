@@ -2,6 +2,7 @@
 #include "../include/comunicacion_memoria.h"
 #include <stdlib.h>
 #include <stdio.h>
+#include <signal.h>
 #include "../../utils/src/utils/sockets.h"
 #include "../include/globales_memoria.h"
 
@@ -21,6 +22,7 @@ t_list* mapa_memoria = NULL;
 char* algoritmo_asignacion = NULL;
 int socket_swap = -1;
 int socket_ks_alertas = -1; // Socket del canal de alertas hacia el Kernel Scheduler
+bool memoria_corrupta_notificada = false; // Para no emitir MEMORIA_CORRUPTA más de una vez
 int instruction_delay = 0;
 int compaction_delay = 0;
 pthread_mutex_t m_memoria;
@@ -41,6 +43,9 @@ void imprimir_estado_memoria(t_list* lista_bloques, t_log* logger) {
  * Inicializa las estructuras globales y levanta el servidor de red.
  */
 int main(int argc, char* argv[]) {
+    // Ignoramos SIGPIPE para que un send() a un Memory Stick caído no mate a Kernel Memory
+    signal(SIGPIPE, SIG_IGN);
+
     if (argc < 2) {
         printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
         return EXIT_FAILURE;

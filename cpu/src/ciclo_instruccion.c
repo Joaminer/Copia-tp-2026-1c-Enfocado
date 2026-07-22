@@ -410,9 +410,14 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
             log_error(logger, "Instrucción desconocida o mal formateada: %s", opcode);
             pcb_actual->estado_actual = EXIT;
             
-            seguir_ejecutando = 0; 
+            seguir_ejecutando = 0;
         }
-    
+
+        // Si se cayó un Memory Stick durante un acceso directo (MOV_IN/MOV_OUT/COPY_MEM),
+        // cortamos el ciclo del proceso: ya avisamos a Kernel Memory y el BSOD está en camino.
+        if (memory_stick_caido) {
+            seguir_ejecutando = 0;
+        }
 
         // --- 4. CHECK INTERRUPT ---
         if (seguir_ejecutando) {
@@ -436,8 +441,15 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
         free(instruccion_completa);
     }
     
+    // Si perdimos un Memory Stick, no devolvemos el PCB para que el Scheduler no re-planifique
+    // un proceso muerto; el BSOD va a finalizar todo enseguida.
+    if (memory_stick_caido) {
+        destruir_pcb(pcb_actual);
+        return;
+    }
+
     // Retorna el contexto actualizado al Kernel Scheduler
     log_info(logger, "Devolviendo el PCB %d al Scheduler...", pcb_actual->pid);
-    enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH); 
-    destruir_pcb(pcb_actual); 
+    enviar_pcb(conexion_dispatch, pcb_actual, PCB_DISPATCH);
+    destruir_pcb(pcb_actual);
 }

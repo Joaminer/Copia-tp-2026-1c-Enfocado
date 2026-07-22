@@ -480,6 +480,16 @@ void procesar_pedido_marco(int socket_cliente, t_log* logger) {
     send(socket_cliente, &base_fisica, sizeof(int), 0);
 }
 
+// Le avisa una única vez al Kernel Scheduler que la memoria quedó corrupta (se cayó un
+// Memory Stick), para que finalice todos los procesos con BSOD. Se asume tomado m_memoria.
+void notificar_memoria_corrupta(void) {
+    if (memoria_corrupta_notificada) return;
+    memoria_corrupta_notificada = true;
+    if (socket_ks_alertas != -1) {
+        enviar_codigo_operacion(socket_ks_alertas, MEMORIA_CORRUPTA);
+    }
+}
+
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger) {
     uint32_t bytes_procesados = 0;
     uint32_t direccion_actual = dir_fisica_global;
@@ -512,11 +522,19 @@ void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total,
 
         // Protocolo hacia el Memory Stick (Le pedimos que lea)
         enviar_codigo_operacion(stick_destino->socket, LECTURA_MEMORIA);
-        send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0);
-        send(stick_destino->socket, &bytes_a_leer, sizeof(uint32_t), 0);
-        recibir_operacion(stick_destino->socket);
+        if (send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0) <= 0 ||
+            send(stick_destino->socket, &bytes_a_leer, sizeof(uint32_t), 0) <= 0 ||
+            recibir_operacion(stick_destino->socket) == -1) {
+            log_error(logger, "Se cayó el Memory Stick ID %d durante una lectura", stick_destino->id);
+            notificar_memoria_corrupta();
+            return;
+        }
         // Recibimos los bytes del Memory Stick y los acomodamos directamente en nuestro buffer
-        recv(stick_destino->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL);
+        if (recv(stick_destino->socket, buffer_destino + bytes_procesados, bytes_a_leer, MSG_WAITALL) <= 0) {
+            log_error(logger, "Se cayó el Memory Stick ID %d durante una lectura", stick_destino->id);
+            notificar_memoria_corrupta();
+            return;
+        }
 
         bytes_procesados += bytes_a_leer;
         direccion_actual += bytes_a_leer;
@@ -554,13 +572,15 @@ void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_tota
 
         // Protocolo hacia el Memory Stick (Le mandamos a escribir)
         enviar_codigo_operacion(stick_destino->socket, ESCRITURA_MEMORIA);
-        send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0);
-        send(stick_destino->socket, &bytes_a_escribir, sizeof(uint32_t), 0);
-        
-        // Enviamos la porción de datos exacta
-        send(stick_destino->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0);
-        recibir_operacion(stick_destino->socket);
-        
+        if (send(stick_destino->socket, &offset_interno, sizeof(uint32_t), 0) <= 0 ||
+            send(stick_destino->socket, &bytes_a_escribir, sizeof(uint32_t), 0) <= 0 ||
+            // Enviamos la porción de datos exacta
+            send(stick_destino->socket, buffer_origen + bytes_procesados, bytes_a_escribir, 0) <= 0 ||
+            recibir_operacion(stick_destino->socket) == -1) {
+            log_error(logger, "Se cayó el Memory Stick ID %d durante una escritura", stick_destino->id);
+            notificar_memoria_corrupta();
+            return;
+        }
 
         bytes_procesados += bytes_a_escribir;
         direccion_actual += bytes_a_escribir;

@@ -6,13 +6,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <signal.h>
 
 t_log* logger = NULL;
 t_config* config = NULL;
 uint32_t variable_global_tam_max_segmento = 0;
 t_list* lista_sticks = NULL;
+int socket_km_operaciones = -1;
+bool memory_stick_caido = false;
 
 int main(int argc, char* argv[]) {
+    // Ignoramos SIGPIPE para que un send() a un Memory Stick caído no mate la CPU
+    signal(SIGPIPE, SIG_IGN);
+
     if (argc < 3) {
         printf("Uso:./bin/cpu [Archivo Config] [Identificador]\n");
         return EXIT_FAILURE;
@@ -64,6 +70,7 @@ int main(int argc, char* argv[]) {
     
     int conexion_memoria = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_memoria != -1) {
+        socket_km_operaciones = conexion_memoria;
         log_info(logger, "Conectado exitosamente al Kernel Memory");
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
         send(conexion_memoria, &id_cpu, sizeof(int), 0);

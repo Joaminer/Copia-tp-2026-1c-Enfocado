@@ -214,6 +214,15 @@ void* manejar_cliente_memoria(void* arg) {
                 pthread_mutex_unlock(&m_memoria);
                 break;
 
+            case MEMORY_STICK_DESCONECTADO:
+                // Una CPU detectó que se le cayó un Memory Stick en un acceso directo.
+                // Notificamos al Kernel Scheduler para que dispare el BSOD.
+                log_error(logger, "Una CPU avisó la caída de un Memory Stick");
+                pthread_mutex_lock(&m_memoria);
+                notificar_memoria_corrupta();
+                pthread_mutex_unlock(&m_memoria);
+                break;
+
             default:
                 log_warning(logger, "Operación desconocida: %d", codigo_operacion);
                 break;

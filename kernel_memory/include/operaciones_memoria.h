@@ -31,4 +31,5 @@ void enviar_tabla_segmentos(int socket_cliente, t_log* logger);
 
 void procesar_suspension_proceso(int socket_cliente, t_log* logger);
 void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger);
+void notificar_memoria_corrupta(void);
 #endif
