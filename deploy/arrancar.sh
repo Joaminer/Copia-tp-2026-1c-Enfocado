@@ -53,8 +53,8 @@ case "$ROL" in
     ;;
 
   cpu-mem)
-    ID_CPU="${2:-1}"
-    echo "== cpu-mem: Memory Sticks -> CPU($ID_CPU) =="
+    N_CPUS="${2:-1}"                          # cantidad de CPUs a levantar (ids 1..N)
+    echo "== cpu-mem: Memory Sticks -> $N_CPUS CPU(s) =="
     shopt -s nullglob
     encontrados=0
     for cfg in "$REPO"/memory_stick/config/ms_*_*.config; do
@@ -69,7 +69,9 @@ case "$ROL" in
       exit 1
     fi
     sleep 1
-    lanzar cpu "$REPO/cpu" ./bin/cpu config/cpu.config "$ID_CPU"
+    for id in $(seq 1 "$N_CPUS"); do
+      lanzar "cpu_${id}" "$REPO/cpu" ./bin/cpu config/cpu.config "$id"
+    done
     ;;
 
   *)
