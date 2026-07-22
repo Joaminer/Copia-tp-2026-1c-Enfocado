@@ -61,6 +61,9 @@ set_cfg() {
 
 echo "== Configurando | KM=$KM_IP | KS=$KS_IP | self=$SELF_IP =="
 
+# --- Kernel Memory: ruta de los scripts .prc (los lee de aca, en la maquina de KM) ---
+set_cfg "$REPO/kernel_memory/config/kernel_memory.config" SCRIPTS_BASEPATH "$REPO/scripts"
+
 # --- Anclas de red (se setean en TODOS los configs que las contengan) ---
 # Clientes de Kernel Memory:
 set_cfg "$REPO/kernel_scheduler/config/kernel_scheduler.config" IP_KERNEL_MEMORY "$KM_IP"
@@ -78,12 +81,12 @@ if [ -n "$STICKS" ]; then
   port=8001
   echo "  -- generando configs de sticks locales (puerto : tamano) --"
   for size in $STICKS; do
-    out="$REPO/memory_stick/config/ms_${port}.config"
+    out="$REPO/memory_stick/config/ms_${port}_${size}.config"   # el tamano va en el nombre: lo usa arrancar.sh
     cp "$base" "$out"
     set_cfg "$out" PUERTO_ESCUCHA    "$port"
     set_cfg "$out" IP_ESCUCHA        "$SELF_IP"
     set_cfg "$out" IP_KERNEL_MEMORY  "$KM_IP"
-    echo "     stick ${port} (${size}) -> ./bin/memory_stick config/ms_${port}.config ${size}"
+    echo "     stick ${port} (${size}) -> config/ms_${port}_${size}.config"
     port=$((port+1))
   done
 fi
