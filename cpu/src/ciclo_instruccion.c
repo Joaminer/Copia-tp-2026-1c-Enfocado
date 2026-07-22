@@ -349,10 +349,70 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                     free(buffer_leido);
                     pcb_actual->program_counter++;
                 }
+            }
+        }else if (strcmp(opcode, "MOV_IN") == 0) {
+            if (cant_tokens < 2) {
+                log_error(logger, "Error de sintaxis en el script: faltan parámetros en MOV_IN");
+                pcb_actual->estado_actual = EXIT;
+                seguir_ejecutando = 0; 
             } else {
-                log_error(logger, "Error en MOV_IN: Registros no válidos.");
-                pcb_actual->estado_actual = EXIT; 
-                seguir_ejecutando = 0;            
+                // Enunciado: MOV_IN RegistroDatos (Dirección lógica implícita en SI)
+                char* reg_datos = tokens[1];
+                char* reg_direccion = "SI"; 
+                
+                void* ptr_datos = obtener_puntero_registro(pcb_actual, reg_datos);
+                void* ptr_direccion = obtener_puntero_registro(pcb_actual, reg_direccion);
+                int tamanio_a_leer = obtener_tamanio_registro(reg_datos);
+                
+                if (ptr_datos != NULL && ptr_direccion != NULL) {
+                    // Extraemos la dirección lógica a consultar
+                    uint32_t dir_logica = *(uint32_t*)ptr_direccion;
+                    
+                    log_info(logger, "## PID: %d - Ejecutando: MOV_IN - Reg_Datos: %s - Reg_Dir (Implícito): %s", pcb_actual->pid, reg_datos, reg_direccion);
+                    
+                    int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tamanio_a_leer, variable_global_tam_max_segmento);
+                    
+                    if (dir_fisica == -1) {
+                        log_error(logger, "Segmentation Fault en MOV_IN para PID %d", pcb_actual->pid);
+                        pcb_actual->estado_actual = EXIT; 
+                        pcb_actual->motivo_exit = MOTIVO_SEG_FAULT;
+                        seguir_ejecutando = 0;
+                    } else {
+                        t_list* accesos = list_create();
+                        t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
+                        acceso->direccion_fisica = dir_fisica;
+                        acceso->tamanio = tamanio_a_leer;
+                        list_add(accesos, acceso);
+                        send_memory_read_request(conexion_memoria, pcb_actual->pid, accesos, tamanio_a_leer);
+                        
+                        if(recibir_operacion(conexion_memoria) == RESPUESTA_OK) {
+                            void* buffer_leido = recv_memory_buffer(conexion_memoria, tamanio_a_leer);
+                            
+                            // Guardamos el valor dependiendo del tamaño
+                            if (tamanio_a_leer == 1) {
+                                uint8_t valor_final_8bits = 0;
+                                memcpy(&valor_final_8bits, buffer_leido, 1);
+                                memcpy(ptr_datos, &valor_final_8bits, 1);
+                                log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_final_8bits);
+                            } else {
+                                uint32_t valor_final_32bits = 0;
+                                memcpy(&valor_final_32bits, buffer_leido, 4);
+                                memcpy(ptr_datos, &valor_final_32bits, 4);
+                                log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %d - Valor: %u", pcb_actual->pid, dir_fisica, valor_final_32bits);
+                            }
+                            
+                            free(buffer_leido);
+                        } else {
+                            log_error(logger, "La Memoria rechazó la lectura.");
+                        }
+                        list_destroy_and_destroy_elements(accesos, free);
+                        pcb_actual->program_counter++;
+                    }
+                } else {
+                    log_error(logger, "Error en MOV_IN: Registros no válidos.");
+                    pcb_actual->estado_actual = EXIT; 
+                    seguir_ejecutando = 0;            
+                }
             }
         }
         else if (strcmp(opcode, "COPY_MEM") == 0) {

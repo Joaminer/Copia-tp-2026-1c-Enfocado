@@ -5,7 +5,7 @@ SCRIPT_A_EJECUTAR=$1
 
 if [ -z "$SCRIPT_A_EJECUTAR" ]; then
     echo "❌ Error: Te olvidaste de indicar qué script probar."
-    echo "💡 Uso correcto: ./testear_todo.sh padre.txt"
+    echo "💡 Uso correcto: ./testear_todo.sh PMP.prc"
     exit 1
 fi
 
@@ -41,10 +41,12 @@ gnome-terminal --title="Kernel Scheduler" -- bash -c "cd kernel_scheduler && ./b
 echo "⏳ Esperando 2 segundos para que los Kernels escuchen..."
 sleep 2
 
-# --- MODIFICACIÓN PARA PRUEBA CORTO PLAZO ---
-gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 256 2>&1 | tee /media/sf_Logs/memory_stick_1.txt; exec bash"
-# La segunda memoria queda comentada para levantar solo 1 módulo
-# gnome-terminal --title="Memory Stick 2" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick2.config 128 2>&1 | tee /media/sf_Logs/memory_stick_2.txt; exec bash"
+# --- MODIFICACIÓN PARA PRUEBA MEDIANO PLAZO (4 MEMORY STICKS) ---
+gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 16 2>&1 | tee /media/sf_Logs/memory_stick_1.txt; exec bash"
+gnome-terminal --title="Memory Stick 2" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8003.config 16 2>&1 | tee /media/sf_Logs/memory_stick_2.txt; exec bash"
+gnome-terminal --title="Memory Stick 3" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8004.config 32 2>&1 | tee /media/sf_Logs/memory_stick_3.txt; exec bash"
+gnome-terminal --title="Memory Stick 4" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8005.config 64 2>&1 | tee /media/sf_Logs/memory_stick_4.txt; exec bash"
+
 gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config 2>&1 | tee /media/sf_Logs/swap.txt; exec bash"
 
 echo "⏳ Esperando 2 segundos para que la Memoria atienda..."
