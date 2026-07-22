@@ -453,3 +453,98 @@ int agregar_proceso_a_ready_al_frente(t_informacion_planificador *ctx, t_pcb *pc
     chequear_desalojo_por_prioridad(pcb);
     return 0;
 }
+
+// --- HERENCIA DE PRIORIDADES (MUTEX) ---
+// PRECONDICION: el llamador YA sostiene m_mutexes. Estas funciones NO lo re-adquieren.
+
+uint32_t recalcular_prioridad_heredada(uint32_t pid_duenio, uint32_t prioridad_original)
+{
+    uint32_t mejor = prioridad_original;
+
+    t_list *mutexes = dictionary_elements(contexto_global->diccionario_mutexes);
+    for (int i = 0; i < list_size(mutexes); i++)
+    {
+        t_mutex_simulado *m = list_get(mutexes, i);
+        if (m->pid_duenio != pid_duenio) continue;
+
+        // Recorremos TODA la cola de bloqueados de este mutex (no solo el frente FIFO)
+        t_list *esperantes = m->cola_bloqueados->elements;
+        for (int j = 0; j < list_size(esperantes); j++)
+        {
+            t_pcb *esperando = list_get(esperantes, j);
+            if (esperando->prioridad < mejor) mejor = esperando->prioridad;
+        }
+    }
+    list_destroy(mutexes); // shallow: los mutex siguen vivos en el diccionario
+
+    // En CMN el valor se usa como índice de colas_ready[]: lo topamos igual que
+    // agregar_proceso_a_ready, porque prioridad_original puede venir fuera de rango.
+    if (obtener_tipo_algoritmo(contexto_global->algoritmo) == CMN
+        && contexto_global->cantidad_prioridades > 0
+        && mejor >= (uint32_t)contexto_global->cantidad_prioridades)
+    {
+        mejor = contexto_global->cantidad_prioridades - 1;
+    }
+
+    return mejor;
+}
+
+void reubicar_en_cola_ready(t_pcb *pcb, uint32_t prioridad_vieja, uint32_t prioridad_nueva)
+{
+    if (obtener_tipo_algoritmo(contexto_global->algoritmo) != CMN) return;
+    if (prioridad_vieja == prioridad_nueva) return;
+
+    // Lo sacamos (por puntero) de su cola vieja
+    bool estaba = false;
+    pthread_mutex_lock(&contexto_global->m_colas_ready[prioridad_vieja]);
+    for (int i = 0; i < list_size(contexto_global->colas_ready[prioridad_vieja]); i++)
+    {
+        if (list_get(contexto_global->colas_ready[prioridad_vieja], i) == pcb)
+        {
+            list_remove(contexto_global->colas_ready[prioridad_vieja], i);
+            estaba = true;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&contexto_global->m_colas_ready[prioridad_vieja]);
+
+    // Si estaba, lo metemos en la cola nueva (mismo objeto)
+    if (estaba)
+    {
+        pthread_mutex_lock(&contexto_global->m_colas_ready[prioridad_nueva]);
+        list_add(contexto_global->colas_ready[prioridad_nueva], pcb);
+        pthread_mutex_unlock(&contexto_global->m_colas_ready[prioridad_nueva]);
+    }
+}
+
+void aplicar_efecto_por_estado(t_pcb *pcb, uint32_t prioridad_vieja, uint32_t prioridad_nueva)
+{
+    switch (pcb->estado_actual)
+    {
+    case EXEC:
+        // El proceso corre: actualizamos la prioridad que ve el corto plazo para desalojos
+        pthread_mutex_lock(&(contexto_global->m_cpus));
+        for (int i = 0; i < list_size(contexto_global->cpus_conectadas); i++)
+        {
+            t_cpu_informacion *cpu = list_get(contexto_global->cpus_conectadas, i);
+            if (!cpu->esta_libre && cpu->pid_ejecutando == pcb->pid)
+            {
+                cpu->prioridad_ejecutando = prioridad_nueva;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&(contexto_global->m_cpus));
+        break;
+
+    case READY:
+        // Lo movemos a la cola que corresponde a su nueva prioridad y reevaluamos desalojos
+        reubicar_en_cola_ready(pcb, prioridad_vieja, prioridad_nueva);
+        chequear_desalojo_por_prioridad(pcb);
+        break;
+
+    default:
+        // BLOCK / SUSP_BLOCK / SUSP_READY (y cualquier otro): solo el numero, que ya lo
+        // cambio el llamador. Nada mas que hacer.
+        break;
+    }
+}

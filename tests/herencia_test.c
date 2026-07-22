@@ -63,10 +63,15 @@ static void restaurar_prioridad(t_pcb* pcb, t_list* otros_mutexes_poseidos) {
 
     for (int i = 0; i < list_size(otros_mutexes_poseidos); i++) {
         t_mutex_simulado* m = list_get(otros_mutexes_poseidos, i);
-        if (m->pid_duenio == pcb->pid && !queue_is_empty(m->cola_bloqueados)) {
-            t_pcb* esperando = queue_peek(m->cola_bloqueados);
-            if (esperando->prioridad < mejor) {
-                mejor = esperando->prioridad;
+        if (m->pid_duenio == pcb->pid) {
+            // Recorremos TODA la cola de bloqueados (no solo el frente FIFO): el
+            // proceso hereda la prioridad MAXIMA de entre todos los que esperan.
+            t_list* esperantes = m->cola_bloqueados->elements;
+            for (int j = 0; j < list_size(esperantes); j++) {
+                t_pcb* esperando = list_get(esperantes, j);
+                if (esperando->prioridad < mejor) {
+                    mejor = esperando->prioridad;
+                }
             }
         }
     }
@@ -289,6 +294,37 @@ void test_restauracion_con_otros_mutexes() {
         destruir_mutex(mx_a); destruir_mutex(mx_b);
     }
     test_pass("Dos mutexes con prio 3 y 1: se queda en prio 1");
+
+    /* 9 - Un mutex con VARIOS bloqueados y el frente FIFO NO es el mas prioritario */
+    test_total++;
+    {
+        t_pcb* pcb = hacer_pcb(1, 5);
+        pcb->prioridad = 0;
+
+        t_mutex_simulado* mx = hacer_mutex("MX_D");
+        mx->valor = 0;
+        mx->pid_duenio = 1;
+
+        // El frente de la cola es el de prio 4 (menos prioritario) y detras el de prio 1.
+        // Si solo se mirara queue_peek se heredaria mal (4); hay que recorrer toda la cola.
+        t_pcb* esp_frente = hacer_pcb(20, 4);
+        t_pcb* esp_fondo = hacer_pcb(21, 1);
+        queue_push(mx->cola_bloqueados, esp_frente);
+        queue_push(mx->cola_bloqueados, esp_fondo);
+
+        t_list* mutexes = list_create();
+        list_add(mutexes, mx);
+
+        restaurar_prioridad(pcb, mutexes);
+
+        // Debe heredar 1 (el del fondo), NO 4 (el del frente)
+        assert(pcb->prioridad == 1);
+
+        list_destroy(mutexes);
+        free(pcb); free(esp_frente); free(esp_fondo);
+        destruir_mutex(mx);
+    }
+    test_pass("Cola con frente prio 4 y fondo prio 1: se queda en prio 1");
 }
 
 void test_flujo_completo() {

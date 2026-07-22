@@ -199,28 +199,30 @@ void atender_mutex_lock(t_args_cliente* args) {
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
 
+    // Sostenemos m_mutexes sobre TODA la sección crítica (no lo soltamos tras el get):
+    // así el mutex y la herencia de prioridad se manipulan sin race.
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
-    pthread_mutex_unlock(&(contexto_global->m_mutexes));
 
     if (mutex == NULL) {
+        pthread_mutex_unlock(&(contexto_global->m_mutexes));
         log_error(args->logger, "Error: El mutex %s no existe.", nombre_mutex);
         agregar_proceso_a_ready(contexto_global, pcb);
         sem_post(&(contexto_global->sem_procesos_ready));
         sem_post(&(contexto_global->sem_cpu_libre));
         free(nombre_mutex);
-        return; 
+        return;
     }
 
     if (mutex->valor == 1) {
-        mutex->valor = 0;          
-        mutex->pid_duenio = pcb->pid; 
-        
+        mutex->valor = 0;
+        mutex->pid_duenio = pcb->pid;
+
         log_info(args->logger, "## (%d) Toma el Mutex %s", pcb->pid, nombre_mutex);
 
         agregar_proceso_a_ready(contexto_global, pcb);
         sem_post(&(contexto_global->sem_procesos_ready));
-    } 
+    }
     else {
         log_info(args->logger, "## (%d) - Bloqueado por: %s", pcb->pid, nombre_mutex);
         pcb->estado_actual = BLOCK;
@@ -230,24 +232,21 @@ void atender_mutex_lock(t_args_cliente* args) {
         sprintf(pid_duenio_str, "%d", mutex->pid_duenio);
         t_pcb* pcb_duenio = dictionary_get(contexto_global->diccionario_pcbs, pid_duenio_str);
 
-        if (pcb_duenio != NULL && pcb->prioridad < pcb_duenio->prioridad) {
-            log_info(args->logger, "## Inversión de prioridad: PID %d hereda prioridad %d del PID %d", 
-            pcb_duenio->pid, pcb->prioridad, pcb->pid);
-            
-            log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_duenio->pid, pcb_duenio->prioridad, pcb->prioridad);
-            pcb_duenio->prioridad = pcb->prioridad;
-
-            pthread_mutex_lock(&(contexto_global->m_cpus));
-            for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
-                t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
-                if (!cpu->esta_libre && cpu->pid_ejecutando == pcb_duenio->pid) {
-                    cpu->prioridad_ejecutando = pcb_duenio->prioridad;
-                    break;
-                }
+        if (pcb_duenio != NULL) {
+            // Recalculamos la prioridad heredada mirando TODOS los mutex del dueño (un solo nivel).
+            uint32_t nueva = recalcular_prioridad_heredada(pcb_duenio->pid, pcb_duenio->prioridad_original);
+            if (nueva != pcb_duenio->prioridad) {
+                uint32_t vieja = pcb_duenio->prioridad;
+                log_info(args->logger, "## Inversión de prioridad: PID %d hereda prioridad %d del PID %d",
+                    pcb_duenio->pid, nueva, pcb->pid);
+                log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_duenio->pid, vieja, nueva);
+                pcb_duenio->prioridad = nueva;
+                aplicar_efecto_por_estado(pcb_duenio, vieja, nueva);
             }
-            pthread_mutex_unlock(&(contexto_global->m_cpus));
         }
     }
+
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
 
     marcar_cpu_libre(args->socket_cliente);
     sem_post(&(contexto_global->sem_cpu_libre));
@@ -264,11 +263,13 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", pcb_llamador->pid);
 
+    // Sostenemos m_mutexes sobre TODA la sección crítica (reasignación de dueño + recálculo
+    // de herencia), y lo soltamos recién antes de encolar al llamador.
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
-    pthread_mutex_unlock(&(contexto_global->m_mutexes));
 
     if (mutex == NULL || mutex->pid_duenio != pcb_llamador->pid) {
+        pthread_mutex_unlock(&(contexto_global->m_mutexes));
         log_error(args->logger, "Error: PID %d no es dueño de %s o no existe.", pcb_llamador->pid, nombre_mutex);
         agregar_proceso_a_ready(contexto_global, pcb_llamador);
         sem_post(&(contexto_global->sem_procesos_ready));
@@ -282,25 +283,38 @@ void atender_mutex_unlock(t_args_cliente* args) {
     if (!queue_is_empty(mutex->cola_bloqueados)) {
         t_pcb* pcb_despierto = queue_pop(mutex->cola_bloqueados);
         mutex->pid_duenio = pcb_despierto->pid;
-        
+
         log_info(args->logger, "## (%d) Toma el Mutex %s", pcb_despierto->pid, nombre_mutex);
+
+        // El nuevo dueño puede heredar prioridad de los que sigan esperando (este u otros mutex).
+        // Recalculamos ANTES de encolar, así entra directo a la cola correcta con un solo
+        // chequeo de desalojo (igual que el llamador); no hace falta reubicar.
+        uint32_t nueva_nd = recalcular_prioridad_heredada(pcb_despierto->pid, pcb_despierto->prioridad_original);
+        if (nueva_nd != pcb_despierto->prioridad) {
+            log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_despierto->pid, pcb_despierto->prioridad, nueva_nd);
+            pcb_despierto->prioridad = nueva_nd;
+        }
 
         agregar_proceso_a_ready(contexto_global, pcb_despierto);
         sem_post(&(contexto_global->sem_procesos_ready));
-    } 
+    }
     else {
         mutex->valor = 1;
         mutex->pid_duenio = -1;
         log_info(args->logger, "Mutex %s queda libre.", nombre_mutex);
     }
 
-    if (pcb_llamador->prioridad != pcb_llamador->prioridad_original) {
-        log_info(args->logger, "## PID %d restaura su prioridad original a %d", 
-                 pcb_llamador->pid, pcb_llamador->prioridad_original);
-        log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_llamador->pid, pcb_llamador->prioridad, pcb_llamador->prioridad_original);
-        pcb_llamador->prioridad = pcb_llamador->prioridad_original;
+    // Recalculamos la prioridad del que LIBERA con los mutex que TODAVÍA conserva (no volvemos
+    // ciego a prioridad_original: puede seguir heredando de otros mutex que aún posee).
+    uint32_t nueva_ll = recalcular_prioridad_heredada(pcb_llamador->pid, pcb_llamador->prioridad_original);
+    if (nueva_ll != pcb_llamador->prioridad) {
+        log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_llamador->pid, pcb_llamador->prioridad, nueva_ll);
+        pcb_llamador->prioridad = nueva_ll;
     }
 
+    pthread_mutex_unlock(&(contexto_global->m_mutexes));
+
+    // El llamador se encola DESPUÉS de recalcular, así entra directo a la cola correcta.
     agregar_proceso_a_ready(contexto_global, pcb_llamador);
     marcar_cpu_libre(args->socket_cliente);
 
