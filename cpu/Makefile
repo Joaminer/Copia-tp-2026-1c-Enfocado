@@ -30,6 +30,6 @@ clean:
 
 # Regla exigida por so-deploy
 release: CFLAGS = -Wall -Wextra -O3 -I./include -I../utils/src
-release: $(TARGET)
+release: directories $(TARGET)
 
 .PHONY: all clean directories
