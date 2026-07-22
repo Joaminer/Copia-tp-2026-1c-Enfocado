@@ -12,6 +12,11 @@
 #     km | ks | swap | io | sticks | cpu <id>     -> un modulo (topologia libre)
 #     kernels | cpu-mem [N_CPUS]                  -> atajos para 2 maquinas
 #
+#   Agregar 'manual' al final (solo roles con IO: kernels | io) levanta el IO SIN el
+#   STDIN automatico, para tipear el texto a mano con stdin.sh (util en PMP):
+#     bash deploy/correr.sh PMP kernels manual   -> KM+KS+SWAP+IO(sleep,stdout)
+#     bash deploy/stdin.sh                        -> (en otra terminal) STDIN interactivo
+#
 # Regla de oro: arrancar KM y KS PRIMERO; cuando levanten, el resto de las PCs.
 #
 # Ejemplos (un modulo por PC):
@@ -43,6 +48,13 @@ PRUEBA="$1"; shift
 ROL="$1"; shift
 # lo que quede en "$@" son args para arrancar.sh (script .prc, N de cpus, id de cpu)
 
+# Modo STDIN manual: si el ultimo arg es 'manual', lo saco y prendo el IO sin STDIN auto.
+MANUAL=0
+if [ $# -gt 0 ] && [ "${@: -1}" = "manual" ]; then
+  MANUAL=1
+  set -- "${@:1:$#-1}"
+fi
+
 if [ ! -f "$DEPLOY/.estado" ]; then
   echo "faltan las IPs. Corre primero:  bash deploy/ips.sh --km=IP --ks=IP --yo=IP" >&2
   exit 1
@@ -66,6 +78,19 @@ case "$ROL" in
   kernels|ks) [ $# -gt 0 ] || set -- "$DEFSCRIPT" ;;
 esac
 
+# Modo manual: IO sin STDIN (se tipea aparte con stdin.sh en otra terminal).
+if [ "$MANUAL" = 1 ]; then
+  case "$ROL" in
+    kernels) set -- "${1:-$DEFSCRIPT}" "SLEEP STDOUT" ;;
+    io)      set -- "SLEEP STDOUT" ;;
+    *) echo "'manual' es solo para roles con IO (kernels o io)" >&2; exit 1 ;;
+  esac
+fi
+
 # 3) Arrancar los modulos de esta PC.
 echo "== Arrancando '$ROL' para la prueba $PRUEBA =="
 bash "$DEPLOY/arrancar.sh" "$ROL" "$@"
+
+if [ "$MANUAL" = 1 ]; then
+  echo "== STDIN manual: en OTRA terminal de esta maquina corre:  bash deploy/stdin.sh =="
+fi

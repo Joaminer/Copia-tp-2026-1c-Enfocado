@@ -70,6 +70,15 @@ solo lo que le pediste. El `.prc` lo elige solo según la prueba; no hace falta 
 `matar.sh` en TODAS las máquinas → `correr.sh <OTRA> <rol>` en cada una. Las IPs quedan puestas
 (no se vuelve a correr `ips.sh`).
 
+## STDIN a mano (PMP: "ingresar un texto en cada pedido")
+Por defecto el STDIN se alimenta solo (para correr sin atender). Si querés tipearlo vos, agregá
+`manual` y usá `stdin.sh` en otra terminal de la máquina del IO:
+```bash
+bash deploy/correr.sh PMP kernels manual   # levanta todo menos el STDIN automático
+bash deploy/stdin.sh                        # (otra terminal) pide el texto y lo escribís vos
+```
+Igual sirve con `io`: `correr.sh PMP io manual` + `stdin.sh`.
+
 ## Tabla de pruebas
 Cada prueba tiene su config versionada en `deploy/pruebas/<PRUEBA>/` (idéntica al documento).
 `correr.sh` la aplica sola; el `.prc` también.
@@ -80,7 +89,7 @@ Cada prueba tiene su config versionada en `deploy/pruebas/<PRUEBA>/` (idéntica 
 | `PCP` | 256 | Hay procesos infinitos a propósito (loop) |
 | `MEMORIA` | 16 32 64 128 | Repetir con `MEMORIA_WORST` |
 | `MEMORIA_WORST` | 16 32 64 128 | `ALLOCATION_STRATEGY=WORST` (compacta) |
-| `PMP` | 16 16 32 64 | Ingresar texto en cada pedido de STDIN; tarda (sleeps largos) |
+| `PMP` | 16 16 32 64 | STDIN a mano (ver abajo); tarda (sleeps largos) |
 | `PHP` | 16 16 | Esperar a que solo queden los procesos de PHP_3 (infinitos) |
 
 ## Qué revisar que ande
