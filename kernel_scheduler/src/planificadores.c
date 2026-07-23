@@ -1,6 +1,6 @@
 #include "../include/planificadores.h"
-#include "../include/syscalls_cpu.h" // Porque ahí están las definiciones de los hilos IO
-#include "../include/comunicacion.h" // Para usar enviar_pcb() y enviar_solicitud_creacion()
+#include "../include/syscalls_cpu.h"
+#include "../include/comunicacion.h"
 #include "../include/limpieza.h"
 #include "../include/globales.h"
 #include "../../utils/src/utils/protocolo.h"
@@ -40,8 +40,7 @@ t_cpu_informacion *obtener_y_ocupar_cpu_libre(t_informacion_planificador *ctx, u
 // stick nuevo o fin de compactación) recorre los procesos SUSP_READY por orden de prioridad y, a
 // igual prioridad, por antigüedad de suspensión (orden de inserción en la lista), des-suspendiendo
 // a los que entran en memoria SIN disparar una compactación. A los que no entran los saltea.
-void barrer_suspendidos(void)
-{
+void barrer_suspendidos(void){
     // Si hay una compactación en curso, esperamos a que termine (igual que el corto plazo)
     pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
     pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
@@ -145,7 +144,6 @@ void *planificador_largo_plazo(void *arg)
                 // 5. Transición NEW -> READY
                agregar_proceso_a_ready(contexto_global, pcb);
 
-                // --- LOG OBLIGATORIO: CAMBIO DE ESTADO (Pág 12) ---
                 log_info(logger_global, "## (%d) Pasa del estado NEW al estado READY", pcb->pid);
 
                 // Despertamos al Corto Plazo
@@ -163,7 +161,7 @@ void *planificador_largo_plazo(void *arg)
             destruir_pcb(pcb);
         }
 
-        // 6. Limpieza del pedido (el "ticket" de entrada)
+        // 6. Limpieza del pedido 
         free(pedido->path);
         free(pedido);
     }
@@ -189,7 +187,7 @@ t_pcb *crear_pcb(uint32_t pid, uint32_t prioridad, char *path)
 
     pcb->program_counter = 0;
     
-    // <-- INICIALIZACIÓN DE LA TABLA DE SEGMENTOS Y REGISTROS -->
+    // INICIALIZACIÓN DE LA TABLA DE SEGMENTOS Y REGISTROS
     pcb->tabla_segmentos = list_create();
     
     // El memset ya blanquea todos los registros (AX, BX, EAX, SI, DI, etc.) a 0
@@ -332,8 +330,7 @@ void *planificador_corto_plazo(void *arg)
         pthread_mutex_lock(&(ctx->m_pausa_planificacion));
         pthread_mutex_unlock(&(ctx->m_pausa_planificacion)); // Si hay compactacion, el hilo se queda trabado aca esperando que el protocolo termine
 
-        // 2. BUSCAR LA CPU: Si pasamos los semáforos, es GARANTÍA MATEMÁTICA
-        // de que al menos una CPU está libre. No hace falta while ni usleep.
+        // 2. BUSCAR LA CPU
         t_cpu_informacion *cpu_destino = NULL;
 
         pthread_mutex_lock(&(ctx->m_cpus));
@@ -342,7 +339,7 @@ void *planificador_corto_plazo(void *arg)
             t_cpu_informacion *cpu = list_get(ctx->cpus_conectadas, i);
             if (cpu->esta_libre)
             {
-                cpu->esta_libre = false; // La ocupamos atómicamente
+                cpu->esta_libre = false; 
                 cpu_destino = cpu;
                 break;
             }
@@ -454,7 +451,7 @@ int agregar_proceso_a_ready_al_frente(t_informacion_planificador *ctx, t_pcb *pc
     return 0;
 }
 
-// --- HERENCIA DE PRIORIDADES (MUTEX) ---
+//  HERENCIA DE PRIORIDADES (MUTEX) 
 // PRECONDICION: el llamador YA sostiene m_mutexes. Estas funciones NO lo re-adquieren.
 
 uint32_t recalcular_prioridad_heredada(uint32_t pid_duenio, uint32_t prioridad_original)

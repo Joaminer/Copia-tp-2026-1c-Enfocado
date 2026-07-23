@@ -29,7 +29,7 @@ void* hilo_escucha_alertas_memoria(void* arg) {
         }
 
         if (alerta == NOTIFICAR_MEMORIA_DISPONIBLE) {
-            // Se sumó un Memory Stick: despertamos el barrido de des-suspensión
+            // Se sumó un Memory Stick: despierta el barrido de des-suspensión
             sem_post(&(info->sem_recursos_liberados));
         }
     }

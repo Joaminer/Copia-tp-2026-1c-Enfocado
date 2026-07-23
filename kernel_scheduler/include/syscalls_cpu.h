@@ -18,8 +18,11 @@ void lanzar_hilo_io(void* io, void* task);
 void finalizar_y_replanificar_io(void* io, void* pcb);
 void* hilo_timer_suspension(void* arg); 
 
-//Manejo de pedidos
+// Manejo de pedidos de I/O 
+void* hilo_io_sleep(void* args);
 void* hilo_io_stdout(void* args);
 void* hilo_io_stdin(void* args);
-void reemplazar_pcb_viejo(t_pcb* pcb_nuevo);
+
+
+
 #endif

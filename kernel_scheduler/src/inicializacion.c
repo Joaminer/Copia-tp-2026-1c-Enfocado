@@ -41,8 +41,7 @@ t_kernel_info_inicial *inicializar_kernel(int argc, char *argv[])
  */
 t_kernel_info_inicial *cargar_info_inicial(char *argv[])
 {
-    t_kernel_info_inicial *ctx = malloc(sizeof(t_kernel_info_inicial));
-    // FALTA LA IPPPPPPPPPP
+    t_kernel_info_inicial *ctx = malloc(sizeof(t_kernel_info_inicial)); 
 
     ctx->logger = log_create("kernel_scheduler.log", "KERNEL", true, LOG_LEVEL_INFO);
 

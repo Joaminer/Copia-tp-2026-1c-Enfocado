@@ -70,7 +70,7 @@ void atender_init_proc(t_args_cliente* args) {
 
     log_info(args->logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_solicitante->pid);
 
-    // 3. Crear el "Pedido" 
+    // 3. Crear el Pedido
     t_pedido* pedido = malloc(sizeof(t_pedido));
     pedido->path = strdup(path_nuevo);
     pedido->prioridad = prioridad_nueva;
@@ -82,7 +82,7 @@ void atender_init_proc(t_args_cliente* args) {
 
     sem_post(&(contexto_global->sem_procesos_new));
 
-    // 5. CORRECCIÓN: El proceso solicitante vuelve a READY
+    // 5. El proceso solicitante vuelve a READY
     agregar_proceso_a_ready(contexto_global, pcb_solicitante);
 
     marcar_cpu_libre(args->socket_cliente);
@@ -95,14 +95,14 @@ void atender_init_proc(t_args_cliente* args) {
     free(path_nuevo);
 }
 
-//-------------------------------------------------------------------------
+
 void atender_exit(t_args_cliente* args) {
     // 1. Recibimos el PCB que mandó la CPU 
     t_pcb* pcb = recibir_pcb(args->socket_cliente);
     if (pcb == NULL) return;
     log_info(args->logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
 
-    // --- DESTRUCCIÓN DEL PCB VIEJO (CASO ESPECIAL EXIT) ---
+    //  DESTRUCCIÓN DEL PCB VIEJO (CASO ESPECIAL EXIT) 
     // Como el proceso muere, lo sacamos del diccionario pero NO volvemos a meter el nuevo.
     char pid_str[15];
     sprintf(pid_str, "%d", pcb->pid);
@@ -110,7 +110,7 @@ void atender_exit(t_args_cliente* args) {
     if (pcb_viejo != NULL) {
         destruir_pcb(pcb_viejo);
     }
-    // ------------------------------------------------------
+
 
     // 2. Cambio de estado oficial
     pcb->estado_actual = EXIT;
@@ -147,7 +147,7 @@ void atender_exit(t_args_cliente* args) {
 }
 
 
-// --- SINCRONIZACIÓN (MUTEX) ---
+//  SINCRONIZACIÓN (MUTEX) 
 
 void atender_mutex_create(t_args_cliente* args) {
     char* nombre_mutex = recv_string(args->socket_cliente);
@@ -326,11 +326,11 @@ void atender_mutex_unlock(t_args_cliente* args) {
 void destructor_segmento_completo(void* elemento) {
     t_segmento* s = (t_segmento*) elemento;
     if (s->bloques_swap != NULL) {
-        list_destroy(s->bloques_swap); // Borra la lista interna (son 16 bytes)
+        list_destroy(s->bloques_swap); // Borra la lista interna 
     }
-    free(s); // Ahora sí, libera el struct t_segmento principal
+    free(s); 
 }
-//-------------------------------------------------------------------------
+
 
 void atender_mem_alloc(t_args_cliente* args) {
     uint32_t id_segmento = recv_uint32(args->socket_cliente);
@@ -492,7 +492,7 @@ void atender_mem_free(t_args_cliente* args) {
     sem_post(&(contexto_global->sem_recursos_liberados));
 }
 
-//-------------------------------------------------------------------------
+
 void atender_io_syscall(t_args_cliente* args) {
     int socket_cpu = args->socket_cliente;
 
@@ -521,7 +521,7 @@ void atender_io_syscall(t_args_cliente* args) {
     if (io == NULL) {
         log_error(logger_global, "Interfaz %s no encontrada", nombre_interfaz);
         
-        // --- LIMPIEZA ADICIONAL SI FALLA LA IO ---
+        //  LIMPIEZA ADICIONAL SI FALLA LA IO 
         // Como falló la IO, el proceso crashea, lo mandamos a exit
         pcb->estado_actual = EXIT;
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
@@ -542,7 +542,7 @@ void atender_io_syscall(t_args_cliente* args) {
     sem_init(&(task->sem_fin_io), 0, 0);
     list_add(io->cola_bloqueados, task);
 
-    // --- LANZAMOS EL TIMER DE SUSPENSIÓN ---
+    //  LANZAMOS EL TIMER DE SUSPENSIÓN 
     pthread_create(&(task->timer_thread), NULL, hilo_timer_suspension, (void*)task);
 
     if (list_size(io->cola_bloqueados) == 1) {

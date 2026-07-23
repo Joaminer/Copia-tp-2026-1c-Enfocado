@@ -6,7 +6,6 @@
 #include "../../utils/src/utils/sockets.h"
 #include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/protocolo.h"
-#include "../include/syscalls_cpu.h"
 #include "../../utils/src/utils/estructuras.h"
 #include "../include/planificadores.h"
 
@@ -38,7 +37,6 @@ void *router_de_clientes(void *arg) {
 }
 
 
-// =========================================================================
 void manejar_cpu_dispatch(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -73,40 +71,37 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
         switch(cod) {
           
             case INIT_PROC:
-                atender_init_proc(args); //OK
+                atender_init_proc(args); 
                 break;
             case EXIT:
-                atender_exit(args);//OK
+                atender_exit(args);
                 break;
 
-            // --- SINCRONIZACIÓN (MUTEX) ---
+            //  SINCRONIZACIÓN (MUTEX)
             case MUTEX_CREATE:
-                atender_mutex_create(args);//OK
+                atender_mutex_create(args);
                 break;
             case MUTEX_LOCK:
-                atender_mutex_lock(args);//OK
+                atender_mutex_lock(args);
                 break;
             case MUTEX_UNLOCK:
-                atender_mutex_unlock(args);//ok
+                atender_mutex_unlock(args);
                 break;
 
-
-
-
-            // --- MEMORIA ---
+            //  MEMORIA 
             case MEM_ALLOC:
-                atender_mem_alloc(args);//ok
+                atender_mem_alloc(args);
                 break;
             case MEM_FREE:
-                atender_mem_free(args);//ok
+                atender_mem_free(args);
                 break;
 
-            // --- ENTRADA / SALIDA ---
+            //  ENTRADA / SALIDA 
             case IO_SYSCALL:   
                 atender_io_syscall(args);
                 break;
 
-            // --- CONTROL DE PLANIFICACIÓN ---
+            //  CONTROL DE PLANIFICACIÓN 
             case PCB_DISPATCH: 
                logica_proceso_devuelto(args); 
                break;
@@ -123,8 +118,6 @@ void manejar_cpu_dispatch(t_args_cliente* args) {
 }
 
 
-
-//AHORA TENGO QUE REPENSAR LA FUNCION DE ABAJOOOOO
 void manejar_cpu_interrupt(t_args_cliente* args) {
     int id_num;
     recv(args->socket_cliente, &id_num, sizeof(int), MSG_WAITALL);
@@ -191,8 +184,6 @@ void eliminar_cpu_de_listado(char* id, t_informacion_planificador* contexto_glob
     }
 }
 
-// --- FUNCIONES DE I/O CORREGIDAS (SIN DUPLICADOS) ---
-
 void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informacion_planificador* contexto_global) {
     t_io_informacion* nueva_io = malloc(sizeof(t_io_informacion));
     nueva_io->nombre = strdup(nombre);
@@ -200,7 +191,6 @@ void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informa
     nueva_io->socket = socket;
     nueva_io->cola_bloqueados = list_create(); 
     pthread_mutex_init(&(nueva_io->m_cola), NULL);
-    // pthread_mutex_init(&(nueva_io->m_uso_interfaz), NULL); // Cerrojo de uso
 
     pthread_mutex_lock(&(contexto_global->m_diccionario_io)); 
     dictionary_put(contexto_global->diccionario_io, nombre, nueva_io);
@@ -210,11 +200,11 @@ void registrar_io_en_diccionario(char* nombre, char* tipo, int socket, t_informa
 }
 
 void manejar_io(t_args_cliente* args) {
-    // 1. Drenamos el OpCode 'MENSAJE'
+    // 1. Drena el OpCode 'MENSAJE'
     int op = recibir_operacion(args->socket_cliente);
     if (op != MENSAJE) return;
 
-    // 2. Registramos la IO
+    // 2. REgistra la IO
     uint32_t size;
     recv(args->socket_cliente, &size, sizeof(uint32_t), MSG_WAITALL);
     char* nombre_io = malloc(size);
@@ -236,7 +226,7 @@ void liberar_mutexes_proceso(uint32_t pid) {
     for(int i = 0; i < list_size(lista_mutexes); i++) {
         t_mutex_simulado* m = list_get(lista_mutexes, i);
         if(m->pid_duenio == pid) {
-            // Liberamos el mutex (similar a la lógica de UNLOCK)
+            // Libera el mutex (similar a la lógica de UNLOCK)
             if(!queue_is_empty(m->cola_bloqueados)) {
                 t_pcb* pcb_despierto = queue_pop(m->cola_bloqueados);
                 m->pid_duenio = pcb_despierto->pid;
@@ -264,7 +254,7 @@ void logica_proceso_devuelto(t_args_cliente* args) {
 
     switch(pcb_recibido->estado_actual) {
         case EXIT: ;
-            // El motivo lo determina la CPU y viaja serializado en el PCB (no inferirlo del PC)
+            // El motivo lo determina la CPU y viaja serializado en el PCB 
             char* str_motivo = "SUCCESS";
             if (pcb_recibido->motivo_exit == MOTIVO_SEG_FAULT) {
                 str_motivo = "SEG_FAULT";
@@ -282,10 +272,10 @@ void logica_proceso_devuelto(t_args_cliente* args) {
             // El proceso finalizó y liberó su memoria: reevaluar los procesos suspendidos
             sem_post(&(contexto_global->sem_recursos_liberados));
 
-            // Liberar Mutexes (si el proceso tenía alguno tomado)
+            // Liberar Mutexe
             liberar_mutexes_proceso(pcb_recibido->pid);
 
-            // Herencia (Lo sacamos del diccionario porque el proceso muere)
+            // Herencia 
             char pid_str[15];
             sprintf(pid_str, "%d", pcb_recibido->pid);
             dictionary_remove(contexto_global->diccionario_pcbs, pid_str);

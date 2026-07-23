@@ -49,12 +49,7 @@ int main(int argc, char *argv[]) {
     pthread_create(&hilo_mediano, NULL, planificador_mediano_plazo, ctx->info_planificacion); 
     pthread_create(&hilo_corto, NULL, planificador_corto_plazo, ctx->info_planificacion);
 
-  
 
-
-     // ============================================================
-    // 2. INYECCIÓN DEL PROCESO INICIAL (PID 0)
-    // ============================================================
     t_pedido* pedido_inicial = malloc(sizeof(t_pedido));
     pedido_inicial->path = strdup(contexto_global->path_inicial);
     pedido_inicial->prioridad = 0; 
@@ -66,7 +61,6 @@ int main(int argc, char *argv[]) {
     
  
     sem_post(&(contexto_global->sem_procesos_new));
-    // ============================================================
 
     //ATIENDE A LA CPUS
     atender_clientes_multihilo(servidor, ctx->logger, ctx, router_de_clientes);
