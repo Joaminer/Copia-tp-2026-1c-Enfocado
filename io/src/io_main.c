@@ -68,11 +68,7 @@ void process_sleep() {
     log_info(logger, "## PID: %u - Fin de IO", pid);
     
     //Avisamos al Kernel que terminamos
-<<<<<<< Updated upstream:io/src/io_main.c
     enviar_codigo_operacion(kernel_socket, IO_FIN_OK); 
-=======
-    enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
->>>>>>> Stashed changes:io/src/main.c
     send(kernel_socket, &pid, sizeof(uint32_t), 0);
 }
 

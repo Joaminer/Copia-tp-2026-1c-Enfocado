@@ -114,7 +114,7 @@ void terminar_programa(int señal) {
 
     if (logger_global != NULL) log_destroy(logger_global);
     if (config_global != NULL) config_destroy(config_global);
-    
+    if (ctx_global != NULL) free(ctx_global);
     printf("Apagado completo. ¡Adiós!\n");
     exit(EXIT_SUCCESS); 
 }

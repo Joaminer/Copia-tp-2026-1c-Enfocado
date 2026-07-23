@@ -323,7 +323,13 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
     free(nombre_mutex);
 }
-
+void destructor_segmento_completo(void* elemento) {
+    t_segmento* s = (t_segmento*) elemento;
+    if (s->bloques_swap != NULL) {
+        list_destroy(s->bloques_swap); // Borra la lista interna (son 16 bytes)
+    }
+    free(s); // Ahora sí, libera el struct t_segmento principal
+}
 //-------------------------------------------------------------------------
 
 void atender_mem_alloc(t_args_cliente* args) {
@@ -383,7 +389,7 @@ void atender_mem_alloc(t_args_cliente* args) {
                 uint32_t cant;
                 recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
                 
-                list_clean_and_destroy_elements(p->tabla_segmentos, free);
+                list_clean_and_destroy_elements(p->tabla_segmentos, destructor_segmento_completo);
                 for (uint32_t j = 0; j < cant; j++) {
                     t_segmento* s = malloc(sizeof(t_segmento));
                     recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);

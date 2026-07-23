@@ -44,8 +44,8 @@ sleep 2
 # --- MODIFICACIÓN PARA PRUEBA MEDIANO PLAZO (4 MEMORY STICKS) ---
 gnome-terminal --title="Memory Stick 1" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick.config 16 2>&1 | tee /media/sf_Logs/memory_stick_1.txt; exec bash"
 gnome-terminal --title="Memory Stick 2" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8003.config 16 2>&1 | tee /media/sf_Logs/memory_stick_2.txt; exec bash"
-gnome-terminal --title="Memory Stick 3" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8004.config 32 2>&1 | tee /media/sf_Logs/memory_stick_3.txt; exec bash"
-gnome-terminal --title="Memory Stick 4" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8005.config 64 2>&1 | tee /media/sf_Logs/memory_stick_4.txt; exec bash"
+# gnome-terminal --title="Memory Stick 3" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8004.config 32 2>&1 | tee /media/sf_Logs/memory_stick_3.txt; exec bash"
+# gnome-terminal --title="Memory Stick 4" -- bash -c "cd memory_stick && ./bin/memory_stick config/memory_stick_8005.config 64 2>&1 | tee /media/sf_Logs/memory_stick_4.txt; exec bash"
 
 gnome-terminal --title="Swap" -- bash -c "cd swap && ./bin/swap config/swap.config 2>&1 | tee /media/sf_Logs/swap.txt; exec bash"
 

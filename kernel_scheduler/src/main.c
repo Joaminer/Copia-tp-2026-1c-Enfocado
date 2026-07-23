@@ -12,8 +12,7 @@
 t_informacion_planificador* contexto_global = NULL;
 t_log* logger_global = NULL;
 t_config* config_global = NULL;
-// uint32_t pid_en_ejecucion = -1; //porque -1?
-
+t_kernel_info_inicial* ctx_global = NULL;
 extern void terminar_programa(int señal); 
 
 
@@ -23,7 +22,7 @@ int main(int argc, char *argv[]) {
     signal(SIGINT, terminar_programa);
 
     t_kernel_info_inicial *ctx = inicializar_kernel(argc, argv);
-
+    ctx_global = ctx;
     if (ctx == NULL) {
         printf("Fallo crítico al inicializar el Kernel Scheduler. Cerrando...\n");
         return EXIT_FAILURE;
