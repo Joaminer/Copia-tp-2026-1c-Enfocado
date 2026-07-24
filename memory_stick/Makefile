@@ -33,8 +33,4 @@ clean:
 	@echo "Limpiando Memory Stick..."
 	rm -rf bin *.o
 
-# Regla exigida por so-deploy
-release: CFLAGS = -Wall -Wextra -O3 -I./include -I../utils/src
-release: directories $(TARGET)
-
 .PHONY: all clean directories

@@ -45,10 +45,6 @@ all: debug
 debug: CFLAGS = $(CDEBUG)
 debug: $(OUT)
 
-.PHONY: release
-release: CFLAGS = $(CRELEASE)
-release: $(OUT)
-
 .PHONY: clean
 clean:
 	-rm -rfv bin/ obj/
