@@ -16,7 +16,7 @@ int socket_km_operaciones = -1;
 bool memory_stick_caido = false;
 
 int main(int argc, char* argv[]) {
-    // Ignoramos SIGPIPE para que un send() a un Memory Stick caído no mate la CPU
+    // Ignoramos SIGPIPE para que un send() a un Memory Stick caido no mate la CPU
     signal(SIGPIPE, SIG_IGN);
 
     if (argc < 3) {
@@ -56,7 +56,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     
-    usleep(10000); // Pequeña pausa para asegurar sincronización en el Scheduler
+    usleep(10000); // pausa para asegurar sincronizacion con KS
     
     int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_interrupt != -1) {
@@ -96,7 +96,7 @@ int main(int argc, char* argv[]) {
             // Al recibir un PID nos aseguramos de estar conectados a todos los Memory Sticks
             actualizar_conexiones_sticks(conexion_memoria, id_cpu);
 
-            // Delegamos toda la lógica al nuevo módulo modularizado
+            // Delegamos toda la logica al nuevo modulo modularizado
             iniciar_ciclo_instruccion(pcb_actual, conexion_dispatch, conexion_memoria, conexion_interrupt);
             
         } else if (operacion == -1) {

@@ -3,7 +3,7 @@
 #include <stdlib.h>
 
 uint32_t get_valor_registro(t_pcb* pcb, char* registro) {
-    // Registros de 1 byte (los retornamos casteados a 32 bits para operar)
+    // Registros de 1 byte
     if(strcmp(registro, "AX") == 0) return (uint32_t)pcb->registros_cpu.AX;
     if(strcmp(registro, "BX") == 0) return (uint32_t)pcb->registros_cpu.BX;
     if(strcmp(registro, "CX") == 0) return (uint32_t)pcb->registros_cpu.CX;
@@ -17,12 +17,12 @@ uint32_t get_valor_registro(t_pcb* pcb, char* registro) {
     if(strcmp(registro, "SI") == 0) return pcb->registros_cpu.SI;
     if(strcmp(registro, "DI") == 0) return pcb->registros_cpu.DI;
 
-    // Si no es un registro, asumimos que es un valor numérico directo
+   
     return (uint32_t)atoi(registro); 
 }
 
 void set_valor_registro(t_pcb* pcb, char* registro, uint32_t valor) {
-    // Registros de 1 byte (casteamos el valor a 8 bits, truncando si hace falta)
+    // Registros de 1 byte
     if(strcmp(registro, "AX") == 0) pcb->registros_cpu.AX = (uint8_t)valor;
     else if(strcmp(registro, "BX") == 0) pcb->registros_cpu.BX = (uint8_t)valor;
     else if(strcmp(registro, "CX") == 0) pcb->registros_cpu.CX = (uint8_t)valor;
