@@ -1,14 +1,3 @@
-<<<<<<< Updated upstream
-[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Memoria inicializada con 1024 bytes
-[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): ## Conectado a Kernel Memory
-[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7347): ## CPU Conectada
-[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Servidor levantado correctamente en el puerto 8001
-[0m[INFO] 18:35:52:085 MEMORY_STICK/(7345:7345): Memory Stick listo escuchando a las CPUs en el puerto 8001
-[0m[33m[WARNING] 18:36:05:076 MEMORY_STICK/(7345:7347): La CPU se desconectó.
-=======
-[INFO] 00:10:31:898 MEMORY_STICK/(23842:23842): Memoria inicializada con 1024 bytes
-[0m[INFO] 00:10:31:913 MEMORY_STICK/(23842:23842): ## Conectado a Kernel Memory
-[0m[INFO] 00:10:31:913 MEMORY_STICK/(23842:23842): Servidor levantado correctamente en el puerto 8001
-[0m[INFO] 00:10:31:913 MEMORY_STICK/(23842:23842): Memory Stick listo escuchando a las CPUs en el puerto 8001
->>>>>>> Stashed changes
+[INFO] 14:33:42:110 MEMORY_STICK/(41673:41673): Memoria inicializada con 1024 bytes
+[0m[INFO] 14:33:42:112 MEMORY_STICK/(41673:41673): ## Conectado a Kernel Memory
 [0m

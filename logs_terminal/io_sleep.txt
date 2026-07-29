@@ -1,17 +1,1 @@
-<<<<<<< Updated upstream
-[INFO] 18:35:54:566 SLEEP/(7402:7402): ## Conectado a Kernel Scheduler
-[0m[INFO] 18:35:54:566 SLEEP/(7402:7402): Módulo de IO (SLEEP) listo y a la espera de peticiones.
-=======
-[INFO] 00:10:35:619 SLEEP/(23887:23887): ## Conectado a Kernel Scheduler
-[0m[INFO] 00:10:35:622 SLEEP/(23887:23887): Módulo de IO (SLEEP) listo y a la espera de peticiones.
-[0m[INFO] 00:10:38:497 SLEEP/(23887:23887): ## PID: 0 Inicio de IO
-[0m[INFO] 00:10:38:497 SLEEP/(23887:23887): ## PID: 0 Haciendo sleep por 1000 milisegundos.
-[0m[INFO] 00:10:39:498 SLEEP/(23887:23887): ## PID: 0 Fin de IO
-[0m[INFO] 00:10:39:499 SLEEP/(23887:23887): ## PID: 1 Inicio de IO
-[0m[INFO] 00:10:39:499 SLEEP/(23887:23887): ## PID: 1 Haciendo sleep por 1000 milisegundos.
-[0m[INFO] 00:10:40:500 SLEEP/(23887:23887): ## PID: 1 Fin de IO
-[0m[INFO] 00:10:40:500 SLEEP/(23887:23887): ## PID: 2 Inicio de IO
-[0m[INFO] 00:10:40:500 SLEEP/(23887:23887): ## PID: 2 Haciendo sleep por 1000 milisegundos.
-[0m[INFO] 00:10:41:500 SLEEP/(23887:23887): ## PID: 2 Fin de IO
->>>>>>> Stashed changes
-[0m
+bash: line 1: ./bin/io: No such file or directory

@@ -1,8 +1,1 @@
-<<<<<<< Updated upstream
-[INFO] 18:35:54:436 STDOUT/(7387:7387): ## Conectado a Kernel Scheduler
-[0m[INFO] 18:35:54:436 STDOUT/(7387:7387): Módulo de IO (STDOUT) listo y a la espera de peticiones.
-=======
-[INFO] 00:10:35:205 STDOUT/(23878:23878): ## Conectado a Kernel Scheduler
-[0m[INFO] 00:10:35:220 STDOUT/(23878:23878): Módulo de IO (STDOUT) listo y a la espera de peticiones.
->>>>>>> Stashed changes
-[0m
+bash: line 1: ./bin/io: No such file or directory
