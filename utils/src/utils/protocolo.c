@@ -638,10 +638,20 @@ void destruir_pcb(void* elemento) {
  * @param socket_destino El socket por el cual enviar.
  * @param string El string a enviar.
  */
-void enviar_string(int socket_destino, char *string) //Contraparte de recv_string 
+void enviar_string(int socket_destino, char *string) //Contraparte de recv_string
+
+
+
+
+
+
+
+
+
+
 {
     uint32_t size = strlen(string) + 1; 
-    envía primero el tamaño y después los bytes (incluyendo el '\0')
+    
     send(socket_destino, &size, sizeof(uint32_t), 0);
     send(socket_destino, string, size, 0); //Envía primero el tamaño y después los bytes (incluyendo el '\0')
 }

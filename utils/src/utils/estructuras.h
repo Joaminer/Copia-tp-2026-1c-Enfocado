@@ -38,7 +38,7 @@ typedef enum
     RESERVAR_ESPACIO_SWAP, //Reservar "n" bloues para un proceso nuevo
     ESCRIBIR_BLOQUE_SWAP,  //El Kernel Memory manda la info de la RAM para guardarla en un archivo ".bin"
     LEER_BLOQUE_SWAP,      //Recuperar info del ".bin" para volver a meterla en la RAM
-    LIBERAR_ESPACIO_SWAP   //Aviso que un proceso murio y podemos limpiar el Bitmap
+    LIBERAR_ESPACIO_SWAP,   //Aviso que un proceso murio y podemos limpiar el Bitmap
 
     //OpCodes para CPU
     PEDIDO_INSTRUCCION, 

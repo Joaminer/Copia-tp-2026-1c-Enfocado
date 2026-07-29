@@ -1,9 +1,1 @@
-<<<<<<< Updated upstream
-[INFO] 18:35:54:332 STDIN/(7377:7377): ## Conectado a Kernel Scheduler
-[0m[INFO] 18:35:54:332 STDIN/(7377:7377): Módulo de IO (STDIN) listo y a la espera de peticiones.
-[0m[31m[ERROR] 18:36:05:077 STDIN/(7377:7377): Desconexión inesperada del Kernel Scheduler. Cerrando módulo...
-=======
-[INFO] 00:10:34:859 STDIN/(23869:23869): ## Conectado a Kernel Scheduler
-[0m[INFO] 00:10:34:911 STDIN/(23869:23869): Módulo de IO (STDIN) listo y a la espera de peticiones.
->>>>>>> Stashed changes
-[0m
+bash: line 1: ./bin/io: No such file or directory

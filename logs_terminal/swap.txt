@@ -1,2 +1,3 @@
-[INFO] 18:35:52:186 SWAP/(7356:7356): ## Conectado a Kernel Memory
+[INFO] 14:33:42:540 SWAP/(41689:41689): ## Conectado a Kernel Memory
+[0m[31m[ERROR] 14:33:47:825 SWAP/(41689:41689): Desconexión del Kernel Memory.
 [0m
