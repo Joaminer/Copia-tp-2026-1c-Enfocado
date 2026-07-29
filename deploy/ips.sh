@@ -24,7 +24,14 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 set_cfg() {
   local f="$1" k="$2" v="$3"
   [ -f "$f" ] || return 0
-  grep -qE "^\s*$k\s*=" "$f" && sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
+  if grep -qE "^\s*$k\s*=" "$f"; then
+    sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
+  else
+    # si la clave no esta, la agregamos: antes fallaba en silencio y el modulo
+    # arrancaba con el valor en NULL (paso con IP_ESCUCHA del memory_stick).
+    [ -n "$(tail -c 1 "$f")" ] && echo "" >> "$f"
+    echo "$k=$v" >> "$f"
+  fi
 }
 
 set_cfg "$REPO/kernel_scheduler/config/kernel_scheduler.config" IP_KERNEL_MEMORY "$KM"

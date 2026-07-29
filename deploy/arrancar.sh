@@ -7,6 +7,12 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 LOGDIR="$REPO/deploy/logs"
 mkdir -p "$LOGDIR"
 
+# compilar SIEMPRE antes de levantar: si no, se corren los binarios de la vez pasada
+# y las pruebas no prueban el codigo actual. SKIP_BUILD=1 para saltearlo.
+if [ "${SKIP_BUILD:-0}" != "1" ]; then
+  bash "$REPO/deploy/compilar.sh" || exit 1
+fi
+
 lanzar() {
   local nombre="$1"; shift
   local dir="$1"; shift

@@ -60,12 +60,12 @@ void process_sleep() {
     uint32_t pid = recv_uint32(kernel_socket);
     uint32_t sleep_ms = recv_uint32(kernel_socket);
 
-    log_info(logger, "## PID: %u Inicio de IO", pid);
-    log_info(logger, "## PID: %u Haciendo sleep por %u milisegundos.", pid, sleep_ms);
+    log_info(logger, "## PID: %u - Inicio de IO", pid);
+    log_info(logger, "## PID: %u - Haciendo sleep por %u milisegundos.", pid, sleep_ms);
 
     usleep(sleep_ms * 1000); //usleep trabaja con microsegundos tenemos que pasarlo a milisegundos
 
-    log_info(logger, "## PID: %u Fin de IO", pid);
+    log_info(logger, "## PID: %u - Fin de IO", pid);
     
     //Avisamos al Kernel que terminamos
     enviar_codigo_operacion(kernel_socket, IO_FIN_OK); 
@@ -76,8 +76,8 @@ void process_stdin() {
     uint32_t pid = recv_uint32(kernel_socket);
     uint32_t size_to_read = recv_uint32(kernel_socket);
 
-    log_info(logger, "## PID: %u Inicio de IO", pid);
-    log_info(logger, "## PID: %u Ingrese %u caracteres:", pid, size_to_read);
+    log_info(logger, "## PID: %u - Inicio de IO", pid);
+    log_info(logger, "## PID: %u - Ingrese %u caracteres:", pid, size_to_read);
 
     char* input_buffer = calloc(1, size_to_read + 2); 
 
@@ -92,7 +92,7 @@ void process_stdin() {
     send(kernel_socket, &length, sizeof(uint32_t), 0);
     send(kernel_socket, input_buffer, length, 0);
 
-    log_info(logger, "## PID: %u Fin de IO", pid);
+    log_info(logger, "## PID: %u - Fin de IO", pid);
     free(input_buffer);
 }
 
@@ -103,9 +103,9 @@ void process_stdout() {
 
     char* content = recv_string(kernel_socket);
 
-    log_info(logger, "## PID: %u Inicio de IO", pid);
-    log_info(logger, "## PID: %u %s", pid, content);
-    log_info(logger, "## PID: %u Fin de IO", pid);
+    log_info(logger, "## PID: %u - Inicio de IO", pid);
+    log_info(logger, "## PID: %u - %s", pid, content);
+    log_info(logger, "## PID: %u - Fin de IO", pid);
 
     enviar_codigo_operacion(kernel_socket, RESPUESTA_OK);
     

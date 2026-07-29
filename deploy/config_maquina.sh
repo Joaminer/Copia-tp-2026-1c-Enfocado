@@ -24,7 +24,14 @@ MS_CFG="$REPO/memory_stick/config/memory_stick.config"
 set_cfg() {
   local f="$1" k="$2" v="$3"
   [ -f "$f" ] || return 0
-  grep -qE "^\s*$k\s*=" "$f" && sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
+  if grep -qE "^\s*$k\s*=" "$f"; then
+    sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
+  else
+    # si la clave no esta, la agregamos: antes fallaba en silencio y el modulo
+    # arrancaba con el valor en NULL (paso con IP_ESCUCHA del memory_stick).
+    [ -n "$(tail -c 1 "$f")" ] && echo "" >> "$f"
+    echo "$k=$v" >> "$f"
+  fi
 }
 # toma el valor de la clave del config de la prueba y lo pone en el config vivo
 copiar_param() {
