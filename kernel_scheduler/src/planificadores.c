@@ -75,6 +75,12 @@ void barrer_suspendidos(void){
             pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
             if (respuesta == RESPUESTA_OK) {
+                // KM acaba de traer los segmentos de SWAP y les asignó bases nuevas, pero
+                // solo en su copia. Hay que releer la tabla ANTES de que el proceso vuelva a
+                // ejecutar: si no, la MMU traduce con la base vieja (o con el centinela -1
+                // que KM deja al suspender) y el proceso lee/escribe fuera de su segmento.
+                refrescar_tabla_segmentos(pcb);
+
                 pthread_mutex_lock(&(contexto_global->m_susp_ready));
                 list_remove_element(contexto_global->lista_susp_ready, pcb);
                 pthread_mutex_unlock(&(contexto_global->m_susp_ready));

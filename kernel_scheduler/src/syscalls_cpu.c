@@ -326,9 +326,43 @@ void atender_mutex_unlock(t_args_cliente* args) {
 void destructor_segmento_completo(void* elemento) {
     t_segmento* s = (t_segmento*) elemento;
     if (s->bloques_swap != NULL) {
-        list_destroy(s->bloques_swap); // Borra la lista interna 
+        list_destroy(s->bloques_swap); // Borra la lista interna
     }
-    free(s); 
+    free(s);
+}
+
+/*
+ * Vuelve a pedirle a Kernel Memory la tabla de segmentos de un Proceso y la deja
+ * actualizada en su PCB.
+ * Hace falta cada vez que KM reubica los segmentos: tanto al compactar como al
+ * des-suspender. KM actualiza su propia copia y responde OK, pero la base física que
+ * quedó en el PCB sigue siendo la vieja; si no se refresca, la MMU traduce con una
+ * base incorrecta (y si el proceso venía suspendido, con la base centinela -1).
+ * Toma m_socket_km_operaciones: el que llama NO debe tenerlo tomado.
+ */
+void refrescar_tabla_segmentos(t_pcb* pcb) {
+    if (pcb == NULL) return;
+    if (pcb->tabla_segmentos == NULL) pcb->tabla_segmentos = list_create();
+
+    pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
+    enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
+    send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
+
+    if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
+        uint32_t cant;
+        recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
+
+        list_clean_and_destroy_elements(pcb->tabla_segmentos, destructor_segmento_completo);
+        for (uint32_t j = 0; j < cant; j++) {
+            t_segmento* s = malloc(sizeof(t_segmento));
+            recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);
+            recv(contexto_global->socket_km_operaciones, &(s->base_fisica), sizeof(uint32_t), MSG_WAITALL);
+            recv(contexto_global->socket_km_operaciones, &(s->tamanio), sizeof(uint32_t), MSG_WAITALL);
+            s->bloques_swap = list_create();
+            list_add(pcb->tabla_segmentos, s);
+        }
+    }
+    pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 }
 
 
@@ -377,29 +411,10 @@ void atender_mem_alloc(t_args_cliente* args) {
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
         log_info(logger_global, "## Fin de compactación");
 
+        // La compactación movió todos los segmentos: cada PCB necesita su tabla al día.
         t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
         for (int i = 0; i < list_size(todos_los_pcbs); i++) {
-            t_pcb* p = list_get(todos_los_pcbs, i);
-            
-            pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-            enviar_codigo_operacion(contexto_global->socket_km_operaciones, PEDIDO_TABLA_SEGMENTOS);
-            send(contexto_global->socket_km_operaciones, &(p->pid), sizeof(uint32_t), 0);
-            
-            if (recibir_operacion(contexto_global->socket_km_operaciones) == RESPUESTA_OK) {
-                uint32_t cant;
-                recv(contexto_global->socket_km_operaciones, &cant, sizeof(uint32_t), MSG_WAITALL);
-                
-                list_clean_and_destroy_elements(p->tabla_segmentos, destructor_segmento_completo);
-                for (uint32_t j = 0; j < cant; j++) {
-                    t_segmento* s = malloc(sizeof(t_segmento));
-                    recv(contexto_global->socket_km_operaciones, &(s->id_segmento), sizeof(int), MSG_WAITALL);
-                    recv(contexto_global->socket_km_operaciones, &(s->base_fisica), sizeof(uint32_t), MSG_WAITALL);
-                    recv(contexto_global->socket_km_operaciones, &(s->tamanio), sizeof(uint32_t), MSG_WAITALL);
-                    s->bloques_swap = list_create(); 
-                    list_add(p->tabla_segmentos, s);
-                }
-            }
-            pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
+            refrescar_tabla_segmentos(list_get(todos_los_pcbs, i));
         }
         list_destroy(todos_los_pcbs);
 
@@ -654,6 +669,17 @@ void* hilo_io_stdin(void* args) {
     if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
         char* texto_leido = recv_string(thread_data->io->socket);
 
+        // El modulo de IO devuelve solo lo que se tipeo, que puede ser menos que los
+        // 'tamanio' bytes que pidio el proceso (recv_string reserva justo lo que llego).
+        // Copiamos a un buffer del tamaño pedido y completamos con ceros: escribir
+        // 'tamanio' bytes tomandolos del buffer chico seria leer fuera de sus limites.
+        char* datos = calloc(1, tamanio);
+        if (texto_leido != NULL) {
+            size_t recibidos = strlen(texto_leido) + 1; // el IO siempre manda el '\0'
+            if (recibidos > tamanio) recibidos = tamanio;
+            memcpy(datos, texto_leido, recibidos);
+        }
+
         t_list* accesos = list_create();
         t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
         acceso->direccion_fisica = dir_fisica;
@@ -661,7 +687,7 @@ void* hilo_io_stdin(void* args) {
         list_add(accesos, acceso);
 
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-        send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, texto_leido, tamanio);
+        send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, datos, tamanio);
         int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones); 
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
@@ -678,6 +704,7 @@ void* hilo_io_stdin(void* args) {
         }
         
         list_destroy_and_destroy_elements(accesos, free);
+        free(datos);
         free(texto_leido);
     } else {
         log_error(logger_global, "Error STDIN: Llegó OpCode %d inesperado", respuesta_io);

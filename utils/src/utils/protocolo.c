@@ -616,20 +616,34 @@ void enviar_pedido_escritura_io(int socket, uint32_t pid, uint32_t dir_logica, u
 }
 
 /**
+ * @brief Libera un t_segmento junto con su lista interna de bloques de SWAP.
+ * Con un free() pelado se pierde la lista de bloques_swap (16 bytes por segmento).
+ */
+static void destruir_segmento_de_pcb(void* elemento) {
+    t_segmento* seg = (t_segmento*) elemento;
+
+    if (seg->bloques_swap != NULL) {
+        list_destroy(seg->bloques_swap);
+    }
+
+    free(seg);
+}
+
+/**
  * @brief Libera la memoria ocupada por un PCB.
  * @param elemento Puntero al PCB a destruir.
  */
 void destruir_pcb(void* elemento) {
     t_pcb* pcb = (t_pcb*) elemento;
-    
+
     if (pcb->path_script != NULL) {
         free(pcb->path_script);
     }
-    
+
     if (pcb->tabla_segmentos != NULL) {
-        list_destroy_and_destroy_elements(pcb->tabla_segmentos, free);
+        list_destroy_and_destroy_elements(pcb->tabla_segmentos, destruir_segmento_de_pcb);
     }
-    
+
     free(pcb);
 }
 

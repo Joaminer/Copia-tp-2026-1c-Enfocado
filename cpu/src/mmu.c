@@ -29,6 +29,15 @@ int mmu_traducir(t_pcb* pcb, uint32_t dir_logica, uint32_t tamanio_a_leer_escrib
         return -1;
     }
 
+    // Kernel Memory marca con -1 la base de los segmentos que no están en memoria (proceso
+    // suspendido). Si llega uno así, la tabla del PCB quedó desactualizada. Sin este chequeo
+    // la suma desborda (0xFFFFFFFF + 16 = 15) y devuelve una dirección plausible pero
+    // equivocada: en vez de fallar, se corrompe memoria de otro proceso en silencio.
+    if (segmento_encontrado->base_fisica == UINT32_MAX) {
+        log_error(logger, "SEG_FAULT: PID %d - el segmento %d no está cargado en memoria (base inválida)", pcb->pid, num_segmento);
+        return -1;
+    }
+
     if ((desplazamiento + tamanio_a_leer_escribir) > segmento_encontrado->tamanio) {
         log_error(logger, "SEG_FAULT: PID %d offset %d + tam %u supera el limite %d del segmento %d", pcb->pid, desplazamiento, tamanio_a_leer_escribir, segmento_encontrado->tamanio, num_segmento);
         return -1; 
