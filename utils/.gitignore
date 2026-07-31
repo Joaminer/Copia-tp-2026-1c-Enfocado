@@ -2,7 +2,7 @@
 lib/
 obj/
 *.log
-
+*.a
 # Eclipse files
 .settings/
 .cproject
