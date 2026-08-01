@@ -653,25 +653,13 @@ void* hilo_io_sleep(void* args) {
     free(task); free(thread_data);
     return NULL;
 }
+
 void* hilo_io_stdin(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    
-    // 1. Extraemos los parámetros de la estructura
-    uint32_t dir_logica = thread_data->task->p1;
-    uint32_t tamanio = thread_data->task->p2; 
-    
-    // 2. Pasamos por la MMU para obtener los accesos físicos
-    t_list* accesos = translate_logical_to_list(pcb, dir_logica, tamanio);
-    
-    // 3. Validación de Segmentation Fault
-    if (accesos == NULL) {
-        finalizar_y_replanificar_io(thread_data->io, pcb);
-        sem_destroy(&(thread_data->task->sem_fin_io));
-        free(thread_data->task);
-        free(thread_data);
-        return NULL;
-    }
+    uint32_t dir_fisica = thread_data->task->p1; 
+    uint32_t tamanio = thread_data->task->p2;
+
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
     send(thread_data->io->socket, &tamanio, sizeof(uint32_t), 0); 
