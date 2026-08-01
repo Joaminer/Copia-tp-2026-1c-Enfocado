@@ -11,13 +11,9 @@
 #include <commons/collections/queue.h>
 #include <commons/collections/dictionary.h>
 
-// Las estructuras compartidas con otros módulos (PCB, op_codes, etc)
 #include "../../utils/src/utils/estructuras.h"
 #include "../../utils/src/utils/protocolo.h"
 
-// ============================================================
-// 1. ESTRUCTURAS PROPIAS DEL SCHEDULER
-// ============================================================
 typedef struct
 {
     int quantum;
@@ -52,7 +48,7 @@ typedef struct
     sem_t sem_procesos_ready;
     sem_t sem_cpu_libre;
 
-    int socket_km_alertas; // Solo para BSOD
+    int socket_km_alertas;
     int tam_pagina;
 
     uint32_t proximo_pid;
@@ -67,10 +63,8 @@ typedef struct
     pthread_mutex_t m_susp_ready;
     sem_t sem_recursos_liberados;
 
-    //HERENCIA
     t_dictionary* diccionario_pcbs;
 
-    //COMPACTACION
     bool planificacion_pausada;
     pthread_mutex_t m_pausa_planificacion;
     sem_t sem_compactacion;
@@ -84,34 +78,33 @@ typedef struct
     bool esta_libre;
     uint32_t pid_ejecutando;
     uint32_t prioridad_ejecutando;
-    uint32_t quantum_generacion; // Se incrementa cada vez que el proceso deja EXEC (syscall/retorno),
-                                 // para que un quantum viejo no desaloje una ráfaga que ya terminó.
+    uint32_t quantum_generacion;
 } t_cpu_informacion;
 
 typedef struct
 {
-    char *nombre; // "SLEEP", "STDIN", "STDOUT"
+    char *nombre;
     int socket;
-    char *tipo;              // SLEEP, STDIN, STDOUT
-    t_list *cola_bloqueados; // Lista de PCBs esperando esta interfaz
-    pthread_mutex_t m_cola;  // Mutex para proteger la lista
-    uint32_t pid_usando;     // PID que tiene el recurso ahora (0 si está libre)
+    char *tipo;
+    t_list *cola_bloqueados;
+    pthread_mutex_t m_cola;
+    uint32_t pid_usando;
 } t_io_informacion;
 
 typedef struct
 {
-    t_pcb *pcb;                  // El proceso que está esperando
-    uint32_t p1;                 // Parámetro 1: Puede ser Tiempo (ms) o Dirección Lógica
-    uint32_t p2;                 // Parámetro 2: Puede ser el Tamaño (bytes)
-    t_list *direcciones_fisicas; // (Opcional) Lista de t_acceso_memoria ya traducidos
-    pthread_t timer_thread;      // Hilo del timer de suspension
-    sem_t sem_fin_io;            // Avisa al timer que la IO terminó antes del timeout
+    t_pcb *pcb;
+    uint32_t p1;
+    uint32_t p2;
+    t_list *direcciones_fisicas;
+    pthread_t timer_thread;
+    sem_t sem_fin_io;
 } t_io_generico_args;
 
 typedef struct
 {
-    t_io_informacion *io;     // Para saber con qué socket hablar
-    t_io_generico_args *task; // Los datos del proceso
+    t_io_informacion *io;
+    t_io_generico_args *task;
 } t_io_thread_args;
 typedef struct
 {
@@ -142,19 +135,16 @@ typedef struct
 {
     char *path;
     uint32_t prioridad;
-} t_pedido; // NUEVO
+} t_pedido;
 
 typedef struct
 {
     char *nombre;
-    int valor;                // 1: Libre, 0: Ocupado
-    uint32_t pid_duenio;      // PID del proceso que lo tiene
-    t_queue *cola_bloqueados; // Procesos esperando este mutex
+    int valor;
+    uint32_t pid_duenio;
+    t_queue *cola_bloqueados;
 } t_mutex_simulado;
 
-// ============================================================
-// 2. VARIABLES GLOBALES
-// ============================================================
 extern t_informacion_planificador *contexto_global;
 extern t_log *logger_global;
 extern t_config *config_global;

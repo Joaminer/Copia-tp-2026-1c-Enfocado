@@ -1,7 +1,4 @@
 #!/bin/bash
-# aplica los parametros de una prueba a los config (no toca las ip, eso lo hace ips.sh).
-# uso: config_maquina.sh --prueba=BASE
-# lo usa correr.sh, no hace falta llamarlo a mano.
 set -euo pipefail
 
 PRUEBA=""
@@ -27,13 +24,10 @@ set_cfg() {
   if grep -qE "^\s*$k\s*=" "$f"; then
     sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
   else
-    # si la clave no esta, la agregamos: antes fallaba en silencio y el modulo
-    # arrancaba con el valor en NULL (paso con IP_ESCUCHA del memory_stick).
     [ -n "$(tail -c 1 "$f")" ] && echo "" >> "$f"
     echo "$k=$v" >> "$f"
   fi
 }
-# toma el valor de la clave del config de la prueba y lo pone en el config vivo
 copiar_param() {
   local live="$1" ref="$2" k="$3" v
   v="$(sed -n "s/^$k=//p" "$ref" | head -1 | tr -d '\r')"
@@ -52,7 +46,6 @@ STICKS=""; MEMORY_DELAY=""
 eval "$(sed 's/\r$//' "$PDIR/prueba.env" | grep -E '^(STICKS|MEMORY_DELAY)=')"
 [ -n "${MEMORY_DELAY:-}" ] && set_cfg "$MS_CFG" MEMORY_DELAY "$MEMORY_DELAY"
 
-# un config por stick de la prueba. hereda las ip del memory_stick.config, solo cambia el puerto.
 if [ -n "${STICKS:-}" ]; then
   rm -f "$REPO"/memory_stick/config/ms_*.config
   port=8001

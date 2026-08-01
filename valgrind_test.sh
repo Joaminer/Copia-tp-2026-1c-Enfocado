@@ -29,6 +29,3 @@ PID_KS=$!
 
 sleep 2
 cd "$BASEDIR"
-# start cpu and IO maybe if needed? Oh wait, testear_headless didn't start CPU and IO manually?
-# wait, testear_headless.sh starts CPU, swap, IO!
-# Let me look at testear_headless.sh to see how it starts them.

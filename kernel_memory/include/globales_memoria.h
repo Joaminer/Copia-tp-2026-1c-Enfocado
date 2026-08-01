@@ -9,16 +9,14 @@
 #include "../../utils/src/utils/protocolo.h"
 #include <commons/bitarray.h>
 #include <pthread.h>
-// Representa un bloque de memoria (Hoyo o Segmento ocupado)
 typedef struct {
     uint32_t base;
     uint32_t tamanio;
     bool esta_libre;
-    uint32_t pid;        // 0 si está libre
-    int id_segmento;     // -1 si está libre
+    uint32_t pid;
+    int id_segmento;
 } t_bloque;
 
-// Representa el hardware físico (Memory Stick)
 typedef struct {
     int id;
     int socket;
@@ -37,16 +35,15 @@ extern int contador_ms;
 extern t_dictionary* diccionario_rutas;
 extern char* basepath_scripts;
 
-// --- ADMINISTRACIÓN DINÁMICA ---
-extern t_list* mapa_memoria;       // La lista de t_bloque
-extern char* algoritmo_asignacion; // "BEST" o "WORST"
+extern t_list* mapa_memoria;
+extern char* algoritmo_asignacion;
 
 extern t_bitarray* bitmap_swap;
 extern int tam_bloque_swap;
 
 extern int socket_swap;
 extern int socket_ks_alertas;
-extern bool memoria_corrupta_notificada; // Para no emitir MEMORIA_CORRUPTA más de una vez
+extern bool memoria_corrupta_notificada;
 
 extern int instruction_delay;
 extern int compaction_delay;

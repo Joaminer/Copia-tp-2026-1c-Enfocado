@@ -1,14 +1,10 @@
 #!/bin/bash
-# levanta los modulos en segundo plano con log en deploy/logs/. lo llama correr.sh.
-# rol: todo|kernels|cpu-mem|km|ks|swap|io|sticks|cpu
 set -u
 MODO="${1:-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 LOGDIR="$REPO/deploy/logs"
 mkdir -p "$LOGDIR"
 
-# compilar SIEMPRE antes de levantar: si no, se corren los binarios de la vez pasada
-# y las pruebas no prueban el codigo actual. SKIP_BUILD=1 para saltearlo.
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   bash "$REPO/deploy/compilar.sh" || exit 1
 fi
@@ -61,7 +57,6 @@ case "$MODO" in
     for id in $(seq 1 "${2:-1}"); do start_cpu "$id"; done
     ;;
   todo)
-    # $2=n_cpus $3=script $4=io
     start_km;  sleep 2
     start_ks "${3:-}"; sleep 1
     start_swap; sleep 1

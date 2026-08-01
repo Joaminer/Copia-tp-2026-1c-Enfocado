@@ -1,7 +1,7 @@
 #!/bin/bash
 
 echo "========================================"
-echo "🔨 COMPILANDO MÓDULOS..."
+echo "COMPILANDO MÓDULOS..."
 echo "========================================"
 
 for modulo in utils kernel_memory kernel_scheduler memory_stick swap cpu io; do
@@ -10,9 +10,9 @@ for modulo in utils kernel_memory kernel_scheduler memory_stick swap cpu io; do
     make -C $modulo > /dev/null
 done
 
-echo "✅ ¡Todo compilado con éxito!"
+echo "¡Todo compilado con éxito!"
 echo "========================================"
-echo "🚀 LEVANTANDO EL SISTEMA (IO STDIN en Valgrind)..."
+echo "LEVANTANDO EL SISTEMA (IO STDIN en Valgrind)..."
 echo "========================================"
 
 gnome-terminal --title="Kernel Memory" -- bash -c "cd kernel_memory && ./bin/kernel_memory config/kernel_memory.config; exec bash"
@@ -27,11 +27,9 @@ sleep 2
 
 gnome-terminal --title="CPU" -- bash -c "cd cpu && ./bin/cpu config/cpu.config 1; exec bash"
 
-#Levantamos STDOUT y SLEEP normales
 gnome-terminal --title="IO - STDOUT" -- bash -c "cd io && ./bin/io config/io.config STDOUT; exec bash"
 gnome-terminal --title="IO - SLEEP" -- bash -c "cd io && ./bin/io config/io.config SLEEP; exec bash"
 
-#Inyectamos Valgrind en el IO STDIN
 gnome-terminal --title="IO - STDIN (VALGRIND)" -- bash -c "cd io && valgrind --leak-check=full --track-origins=yes --show-leak-kinds=all ./bin/io config/io.config STDIN; exec bash"
 
-echo "🎉 ¡Sistema levantado! Supervisando STDIN por Memory Leaks..."
+echo "¡Sistema levantado! Supervisando STDIN por Memory Leaks..."

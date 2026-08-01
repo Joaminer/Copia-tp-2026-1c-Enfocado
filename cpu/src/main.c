@@ -16,7 +16,6 @@ int socket_km_operaciones = -1;
 bool memory_stick_caido = false;
 
 int main(int argc, char* argv[]) {
-    // Ignoramos SIGPIPE para que un send() a un Memory Stick caido no mate la CPU
     signal(SIGPIPE, SIG_IGN);
 
     if (argc < 3) {
@@ -25,7 +24,7 @@ int main(int argc, char* argv[]) {
     }
 
     char* path_config = argv[1];
-    int id_cpu = atoi(argv[2]); 
+    int id_cpu = atoi(argv[2]);
 
     char log_name[30];
     sprintf(log_name, "cpu_%d.log", id_cpu);
@@ -45,7 +44,6 @@ int main(int argc, char* argv[]) {
     char* ip_kernel_memory = config_get_string_value(config, "IP_KERNEL_MEMORY");
     char* puerto_kernel_memory = config_get_string_value(config, "PUERTO_KERNEL_MEMORY");
 
-    // --- CONEXIONES ---
     int conexion_dispatch = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_dispatch != -1) {
         log_info(logger, "Conectado al Scheduler (Puerto Dispatch)");
@@ -55,9 +53,9 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo al conectar Dispatch con Scheduler");
         return EXIT_FAILURE;
     }
-    
-    usleep(10000); // pausa para asegurar sincronizacion con KS
-    
+
+    usleep(10000);
+
     int conexion_interrupt = crear_conexion(ip_kernel_scheduler, puerto_kernel_scheduler);
     if (conexion_interrupt != -1) {
         log_info(logger, "Conectado al Scheduler (Puerto Interrupt)");
@@ -67,7 +65,7 @@ int main(int argc, char* argv[]) {
         log_error(logger, "Fallo al conectar Interrupt con Scheduler");
         return EXIT_FAILURE;
     }
-    
+
     int conexion_memoria = crear_conexion(ip_kernel_memory, puerto_kernel_memory);
     if (conexion_memoria != -1) {
         socket_km_operaciones = conexion_memoria;
@@ -75,37 +73,32 @@ int main(int argc, char* argv[]) {
         enviar_codigo_operacion(conexion_memoria, HANDSHAKE_CPU_MEMORIA);
         send(conexion_memoria, &id_cpu, sizeof(int), 0);
 
-        // Esperamos que la memoria nos mande el tamaño maximo de segmento
         recv(conexion_memoria, &variable_global_tam_max_segmento, sizeof(uint32_t), MSG_WAITALL);
         log_info(logger, "Tamaño maximo de segmento recibido: %u", variable_global_tam_max_segmento);
-        
+
     } else {
         log_error(logger, "Fallo al conectar con Kernel Memory...");
         return EXIT_FAILURE;
     }
 
-    // --- BUCLE PRINCIPAL ---
-    while (1) { 
+    while (1) {
         log_info(logger, "Esperando que el Scheduler me mande un PCB...");
         int operacion = recibir_operacion(conexion_dispatch);
-        
+
         if (operacion == PCB_DISPATCH) {
             t_pcb* pcb_actual = recibir_pcb(conexion_dispatch);
             if(pcb_actual == NULL) break;
 
-            // Al recibir un PID nos aseguramos de estar conectados a todos los Memory Sticks
             actualizar_conexiones_sticks(conexion_memoria, id_cpu);
 
-            // Delegamos toda la logica al nuevo modulo modularizado
             iniciar_ciclo_instruccion(pcb_actual, conexion_dispatch, conexion_memoria, conexion_interrupt);
-            
+
         } else if (operacion == -1) {
             log_error(logger, "El Kernel Scheduler se desconectó.");
             break;
         }
     }
 
-    // --- LIMPIEZA ---
     if(conexion_dispatch != -1) liberar_conexion(conexion_dispatch);
     if(conexion_interrupt != -1) liberar_conexion(conexion_interrupt);
     if(conexion_memoria != -1) liberar_conexion(conexion_memoria);

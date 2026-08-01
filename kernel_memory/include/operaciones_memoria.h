@@ -4,11 +4,9 @@
 #include <commons/log.h>
 #include <stdint.h>
 
-
-// Estructura auxiliar temporal para la función de escritura
-typedef struct { 
-    uint32_t dir; 
-    uint32_t tam; 
+typedef struct {
+    uint32_t dir;
+    uint32_t tam;
 } t_acceso_temp;
 
 void procesar_des_suspension(int socket_cliente, t_log* logger);
@@ -26,8 +24,8 @@ void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_tota
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger);
 
 int buscar_indice_bloque_libre(uint32_t tamanio_buscado);
-void ejecutar_compactacion(int socket_cliente, t_log* logger); 
-void enviar_tabla_segmentos(int socket_cliente, t_log* logger); 
+void ejecutar_compactacion(int socket_cliente, t_log* logger);
+void enviar_tabla_segmentos(int socket_cliente, t_log* logger);
 
 void procesar_suspension_proceso(int socket_cliente, t_log* logger);
 void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger);

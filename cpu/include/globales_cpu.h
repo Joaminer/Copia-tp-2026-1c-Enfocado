@@ -8,7 +8,7 @@
 #include <stdbool.h>
 extern t_log* logger;
 extern t_config* config;
-extern uint32_t variable_global_tam_max_segmento; 
+extern uint32_t variable_global_tam_max_segmento;
 
 typedef struct {
     int id;
@@ -17,7 +17,7 @@ typedef struct {
     uint32_t limite_fisico;
 } t_conexion_stick;
 
-extern t_list* lista_sticks; 
+extern t_list* lista_sticks;
 extern int socket_km_operaciones;
-extern bool memory_stick_caido;   
+extern bool memory_stick_caido;
 #endif

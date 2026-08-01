@@ -1,6 +1,4 @@
 #!/bin/bash
-# setea las ip en los config. una vez por maquina.
-# uso: ips.sh --km=IP --ks=IP --yo=IP   /   ips.sh --local
 set -euo pipefail
 
 KM=""; KS=""; YO=""
@@ -27,8 +25,6 @@ set_cfg() {
   if grep -qE "^\s*$k\s*=" "$f"; then
     sed -i "s|^\(\s*$k\s*=\).*|\1$v|" "$f"
   else
-    # si la clave no esta, la agregamos: antes fallaba en silencio y el modulo
-    # arrancaba con el valor en NULL (paso con IP_ESCUCHA del memory_stick).
     [ -n "$(tail -c 1 "$f")" ] && echo "" >> "$f"
     echo "$k=$v" >> "$f"
   fi

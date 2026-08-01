@@ -5,7 +5,6 @@
 #include <stdbool.h>
 #include <sys/socket.h>
 
-// ¿La CPU ya está conectada a este Memory Stick?
 static bool ya_conectado(int id_stick) {
     for (int i = 0; i < list_size(lista_sticks); i++) {
         t_conexion_stick* conexion = list_get(lista_sticks, i);
@@ -14,8 +13,6 @@ static bool ya_conectado(int id_stick) {
     return false;
 }
 
-// Un send/recv sobre el socket directo de un Memory Stick falló: se cayó el stick.
-// Le avisamos a Kernel Memory por el canal de operaciones para que dispare el BSOD.
 static void avisar_memory_stick_caido(void) {
     log_error(logger, "Se cayó la conexión con un Memory Stick. Avisando a Kernel Memory...");
     memory_stick_caido = true;
@@ -24,7 +21,6 @@ static void avisar_memory_stick_caido(void) {
     }
 }
 
-// Busca a qué Memory Stick pertenece una dirección física global
 static t_conexion_stick* stick_de_direccion(uint32_t direccion) {
     for (int i = 0; i < list_size(lista_sticks); i++) {
         t_conexion_stick* conexion = list_get(lista_sticks, i);
@@ -57,7 +53,7 @@ bool leer_desde_sticks(uint32_t dir_fisica, uint32_t tamanio, void* buffer_desti
             avisar_memory_stick_caido();
             return false;
         }
-        if (recibir_operacion(stick->socket) == -1) { // OK del Memory Stick
+        if (recibir_operacion(stick->socket) == -1) {
             avisar_memory_stick_caido();
             return false;
         }
@@ -95,7 +91,7 @@ bool escribir_en_sticks(uint32_t dir_fisica, uint32_t tamanio, void* buffer_orig
             avisar_memory_stick_caido();
             return false;
         }
-        if (recibir_operacion(stick->socket) == -1) { // OK del Memory Stick
+        if (recibir_operacion(stick->socket) == -1) {
             avisar_memory_stick_caido();
             return false;
         }
@@ -107,16 +103,14 @@ bool escribir_en_sticks(uint32_t dir_fisica, uint32_t tamanio, void* buffer_orig
 }
 
 void actualizar_conexiones_sticks(int conexion_memoria, int id_cpu) {
-    // 1. Le pedimos la lista de sticks a Kernel Memory
     enviar_codigo_operacion(conexion_memoria, PEDIDO_LISTA_STICKS);
 
-    recibir_operacion(conexion_memoria); // Drena el op_code de la respuesta
+    recibir_operacion(conexion_memoria);
     uint32_t size;
     recv(conexion_memoria, &size, sizeof(uint32_t), MSG_WAITALL);
     t_buffer* buffer = buffer_create(size);
     recv(conexion_memoria, buffer->stream, size, MSG_WAITALL);
 
-    // 2. Deserializamos y nos conectamos a los sticks que todavía no tengamos
     uint32_t cantidad = buffer_read_uint32(buffer);
     for (uint32_t i = 0; i < cantidad; i++) {
         int id_stick = buffer_read_uint32(buffer);
@@ -130,7 +124,6 @@ void actualizar_conexiones_sticks(int conexion_memoria, int id_cpu) {
         if (!ya_conectado(id_stick)) {
             int socket_stick = crear_conexion(ip, puerto);
             if (socket_stick != -1) {
-                // Nos presentamos: el stick loguea "## CPU <ID> Conectada"
                 enviar_codigo_operacion(socket_stick, HANDSHAKE_CPU_MEMORY_STICK);
                 send(socket_stick, &id_cpu, sizeof(int), 0);
 

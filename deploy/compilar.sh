@@ -1,7 +1,4 @@
 #!/bin/bash
-# compila los 7 modulos de esta maquina. lo llama arrancar.sh antes de levantar nada.
-# utils va primero: los demas linkean contra libutils.a
-# uso: compilar.sh [--limpio]     (--limpio fuerza make clean antes de cada modulo)
 set -u
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

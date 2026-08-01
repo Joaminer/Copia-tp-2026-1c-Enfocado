@@ -1,7 +1,5 @@
 include settings.mk
 
-################################################################################
-
 outname = bin/$(1)
 
 define compile_out
@@ -12,8 +10,6 @@ define compile_objs
 	$(CC) $(CFLAGS) -c -o "$@" $< $(IDIRS:%=-I%)
 endef
 
-################################################################################
-
 NAME=$(shell pwd | xargs -I{} basename "{}")
 CC=gcc
 AR=ar
@@ -23,15 +19,12 @@ MAKE=make --no-print-directory
 SRCS_C += $(shell find src -iname "*.c")
 SRCS_H += $(shell find src -iname "*.h")
 
-# --- CORRECCIÓN DE RUTAS DE LIBRERÍAS ---
 DEPS = $(foreach SHL,$(SHARED_LIBPATHS),$(SHL:%=%/lib/lib$(notdir $(SHL)).so)) \
 	$(foreach STL,$(STATIC_LIBPATHS),$(STL:%=%/lib$(notdir $(STL)).a))
 
-# --- CORRECCIÓN DE HEADERS ---
 IDIRS += $(addsuffix /src,$(SHARED_LIBPATHS) $(STATIC_LIBPATHS) .) \
          $(addsuffix /src/utils,$(STATIC_LIBPATHS)) /usr/local/include
 
-# --- CORRECCIÓN DE DIRECTORIOS (Buscamos en la raíz de utils) ---
 LIBDIRS = $(SHARED_LIBPATHS:%=%/lib) $(STATIC_LIBPATHS) /usr/local/lib
 
 RUNDIRS = $(SHARED_LIBPATHS:%=$(shell pwd)/%/lib)

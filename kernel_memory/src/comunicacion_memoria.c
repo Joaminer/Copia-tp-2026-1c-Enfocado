@@ -9,16 +9,15 @@ void* manejar_cliente_memoria(void* arg) {
     t_args_cliente* args = (t_args_cliente*)arg;
     int socket_cliente = args->socket_cliente;
     t_log* logger = args->logger;
-    free(args); 
+    free(args);
 
-    while (1) { 
+    while (1) {
         int codigo_operacion = recibir_operacion(socket_cliente);
 
-        if (codigo_operacion == -1) break; 
+        if (codigo_operacion == -1) break;
 
         switch (codigo_operacion) {
             case RESPUESTA_OK:
-                // El hilo principal ataja la confirmación del SWAP y la descarta silenciosamente
                 break;
             case HANDSHAKE_CPU_MEMORIA: {
                 int id_cpu;
@@ -27,7 +26,7 @@ void* manejar_cliente_memoria(void* arg) {
                 send(socket_cliente, &segment_max_size, sizeof(uint32_t), 0);
                 break;
             }
-                
+
             case HANDSHAKE_MS_MEMORIA:
                 pthread_mutex_lock(&m_memoria);
                 registrar_memory_stick(socket_cliente, logger);
@@ -35,7 +34,6 @@ void* manejar_cliente_memoria(void* arg) {
                 return NULL;
                 break;
 
-            // --- ESTO ARREGLA LOS WARNINGS 5 Y 6 ---
             case HANDSHAKE_KM_OPERACIONES:
                 log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
                 break;
@@ -45,31 +43,28 @@ void* manejar_cliente_memoria(void* arg) {
                 pthread_mutex_unlock(&m_memoria);
                 log_debug(logger, "Scheduler conectado (Puerto Alertas)");
                 break;
-            // ---------------------------------------
 
             case HANDSHAKE_SWAP_MEMORIA:
                 log_info(logger, "¡Se conectó el módulo SWAP!");
-                
-                
+
                 pthread_mutex_lock(&m_memoria);
                 socket_swap = socket_cliente;
 
-                // 1. Recibir de tu SWAP el tamaño de bloque y tamaño total
                 recv(socket_cliente, &tam_bloque_swap, sizeof(int), MSG_WAITALL);
                 int tam_total_swap;
                 recv(socket_cliente, &tam_total_swap, sizeof(int), MSG_WAITALL);
-            
+
                 int cant_bloques = tam_total_swap / tam_bloque_swap;
                 size_t bytes = cant_bloques / 8;
                 if (cant_bloques % 8 != 0) bytes++;
-                
+
                 void* puntero = malloc(bytes);
                 memset(puntero, 0, bytes);
                 bitmap_swap = bitarray_create_with_mode(puntero, bytes, LSB_FIRST);
                 pthread_mutex_unlock(&m_memoria);
                 return NULL;
                 break;
-                
+
             case PEDIDO_INSTRUCCION: {
                 uint32_t pid, pc;
                 recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
@@ -87,7 +82,7 @@ void* manejar_cliente_memoria(void* arg) {
                 obtener_y_enviar_instruccion(socket_cliente, pid, ruta_completa, pc, logger);
                 break;
             }
-            
+
             case CREAR_PROCESO: {
                 pthread_mutex_lock(&m_memoria);
                 uint32_t tam_buffer, pid, tam_path;
@@ -104,7 +99,7 @@ void* manejar_cliente_memoria(void* arg) {
                 pthread_mutex_unlock(&m_memoria);
                 break;
             }
-            
+
             case PEDIDO_TAM_PAGINA:
                 send(socket_cliente, &segment_max_size, sizeof(uint32_t), 0);
                 break;
@@ -161,7 +156,7 @@ void* manejar_cliente_memoria(void* arg) {
                 procesar_des_suspension(socket_cliente, logger);
                 pthread_mutex_unlock(&m_memoria);
                 break;
-            
+
             case FINALIZAR_PROCESO: {
                 uint32_t pid_a_finalizar;
                 recv(socket_cliente, &pid_a_finalizar, sizeof(uint32_t), MSG_WAITALL);
@@ -171,25 +166,21 @@ void* manejar_cliente_memoria(void* arg) {
                 pthread_mutex_lock(&m_memoria);
                 t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
 
-                // --- VALIDACIÓN CORREGIDA ---
                 if (ctx == NULL) {
                     log_error(logger, "Intento de finalizar PID %d inexistente.", pid_a_finalizar);
                     enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
                     pthread_mutex_unlock(&m_memoria);
-                    break; // Usamos break en lugar de return para no desconectar al Scheduler
+                    break;
                 }
-                // ----------------------------
 
                 if (ctx != NULL) {
                     for(int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
                         t_segmento* s = list_get(ctx->tabla_segmentos, i);
-                        
-                        // 1. Limpieza de RAM (Usando la función unificada de Fase 1)
+
                         if (s->base_fisica != -1) {
                             liberar_espacio_fisico_memoria(pid_a_finalizar, s->id_segmento, logger);
                         }
-                        
-                        // 2. Limpieza de SWAP (Poner en 0 los bits del Bitmap administrativo)
+
                         if (s->bloques_swap != NULL) {
                             for(int j = 0; j < list_size(s->bloques_swap); j++) {
                                 int num_bloque = (int)(intptr_t)list_get(s->bloques_swap, j);
@@ -215,8 +206,6 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
 
             case MEMORY_STICK_DESCONECTADO:
-                // Una CPU detectó que se le cayó un Memory Stick en un acceso directo.
-                // Notificamos al Kernel Scheduler para que dispare el BSOD.
                 log_error(logger, "Una CPU avisó la caída de un Memory Stick");
                 pthread_mutex_lock(&m_memoria);
                 notificar_memoria_corrupta();
@@ -227,6 +216,6 @@ void* manejar_cliente_memoria(void* arg) {
                 log_warning(logger, "Operación desconocida: %d", codigo_operacion);
                 break;
         }
-    } 
+    }
     return NULL;
 }

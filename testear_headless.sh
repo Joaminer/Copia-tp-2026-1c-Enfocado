@@ -1,5 +1,4 @@
 #!/bin/bash
-# Script headless para correr Pruebas Automáticas en WSL
 
 set -e
 
@@ -21,16 +20,13 @@ echo "========================================"
 echo "  PREPARANDO PRUEBA: $PRUEBA"
 echo "========================================"
 
-# Copiar configuraciones
 cp "$BASEDIR/pruebas_config/$PRUEBA/kernel_scheduler.config" "$BASEDIR/kernel_scheduler/config/"
 cp "$BASEDIR/pruebas_config/$PRUEBA/kernel_memory.config" "$BASEDIR/kernel_memory/config/"
 cp "$BASEDIR/pruebas_config/$PRUEBA/memory_stick.config" "$BASEDIR/memory_stick/config/"
 
-# Limpiar logs
 mkdir -p "$LOGDIR"
 rm -f "$LOGDIR"/*.log "$LOGDIR"/*.txt
 
-# Matar procesos previos
 pkill -f "bin/kernel_memory" 2>/dev/null || true
 pkill -f "bin/kernel_scheduler" 2>/dev/null || true
 pkill -f "bin/memory_stick" 2>/dev/null || true
@@ -45,7 +41,6 @@ cd "$BASEDIR/kernel_memory"
 PID_KM=$!
 sleep 2
 
-# Determinar script lanzador y tamaños de memoria
 case "$PRUEBA" in
     "BASE")
         SCRIPT_PRUEBA="PLANI_PRE_0.prc"
@@ -93,7 +88,7 @@ for size in "${MS_SIZES[@]}"; do
     PIDS_MS="$PIDS_MS $!"
     PORT_INC=$((PORT_INC + 1))
     if [ $PORT -eq 8001 ]; then
-        PORT_INC=2 # Si el siguiente es 8003
+        PORT_INC=2
     fi
 done
 sleep 1

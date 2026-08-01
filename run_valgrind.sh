@@ -70,4 +70,3 @@ echo "Valgrind memcheck finalizado. Resultados:"
 grep "definitely lost:" "$LOGDIR/memcheck_ks.txt" || true
 grep "indirectly lost:" "$LOGDIR/memcheck_ks.txt" || true
 grep "ERROR SUMMARY:" "$LOGDIR/memcheck_ks.txt" || true
-

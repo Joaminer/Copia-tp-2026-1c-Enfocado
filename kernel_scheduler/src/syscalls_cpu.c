@@ -4,39 +4,32 @@
 #include <time.h>
 #include <errno.h>
 
-#include "../include/limpieza.h"         
-#include "../include/planificadores.h"        
+#include "../include/limpieza.h"
+#include "../include/planificadores.h"
 
 void* hilo_io_sleep(void* args);
 void* hilo_io_stdin(void* args);
 void* hilo_io_stdout(void* args);
 
-
 void reemplazar_pcb_viejo(t_pcb* pcb_nuevo) {
     if (pcb_nuevo == NULL) return;
-    
+
     char pid_str[15];
     sprintf(pid_str, "%d", pcb_nuevo->pid);
-    
-    // 1. Sacamos el PCB viejo del diccionario global
+
     t_pcb* pcb_viejo = (t_pcb*) dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
 
-    // 2. Lo destruimos completamente para liberar sus 520 bytes
     if (pcb_viejo != NULL) {
-        // La CPU no serializa los campos que administra el Scheduler (prioridad, quantum,
-        // path_script), por lo que el PCB que vuelve los trae en 0/NULL. Los conservamos del
-        // PCB viejo para no perder la prioridad (y la herencia) tras cada syscall/desalojo.
         pcb_nuevo->prioridad = pcb_viejo->prioridad;
         pcb_nuevo->prioridad_original = pcb_viejo->prioridad_original;
         pcb_nuevo->quantum = pcb_viejo->quantum;
         if (pcb_nuevo->path_script == NULL && pcb_viejo->path_script != NULL) {
-            pcb_nuevo->path_script = pcb_viejo->path_script; // transferimos la propiedad
-            pcb_viejo->path_script = NULL; // evitamos el doble free
+            pcb_nuevo->path_script = pcb_viejo->path_script;
+            pcb_viejo->path_script = NULL;
         }
         destruir_pcb(pcb_viejo);
     }
-    
-    // 4. Guardamos el PCB nuevo y completo en el diccionario
+
     dictionary_put(contexto_global->diccionario_pcbs, pid_str, pcb_nuevo);
 }
 
@@ -45,65 +38,53 @@ void marcar_cpu_libre(int socket_dispatch) {
     for(int i = 0; i < list_size(contexto_global->cpus_conectadas); i++) {
         t_cpu_informacion* cpu = list_get(contexto_global->cpus_conectadas, i);
         if(cpu->socket_dispatch == socket_dispatch) {
-            cpu->esta_libre = true; 
+            cpu->esta_libre = true;
             cpu->pid_ejecutando = -1;
             break;
         }
     }
     pthread_mutex_unlock(&(contexto_global->m_cpus));
 
-    // Le avisamos a la barrera de compactacion que una CPU se libero
     if (contexto_global->planificacion_pausada) {
         sem_post(&(contexto_global->sem_compactacion));
     }
 }
 
 void atender_init_proc(t_args_cliente* args) {
-    // 1. Recibir los parámetros 
     char* path_nuevo = recv_string(args->socket_cliente);
     uint32_t prioridad_nueva = recv_uint32(args->socket_cliente);
     int opcode_desalojo = recibir_operacion(args->socket_cliente);
-    
-    // 2. Recibir el PCB del solicitante (Desalojo)
+
     t_pcb* pcb_solicitante = recibir_pcb(args->socket_cliente);
     reemplazar_pcb_viejo(pcb_solicitante);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: INIT_PROC", pcb_solicitante->pid);
 
-    // 3. Crear el Pedido
     t_pedido* pedido = malloc(sizeof(t_pedido));
     pedido->path = strdup(path_nuevo);
     pedido->prioridad = prioridad_nueva;
 
-    // 4. Meter en cola y avisar al Largo Plazo (Igual)
     pthread_mutex_lock(&(contexto_global->m_pedidos));
     queue_push(contexto_global->cola_pedidos, pedido);
     pthread_mutex_unlock(&(contexto_global->m_pedidos));
 
     sem_post(&(contexto_global->sem_procesos_new));
 
-    // 5. El proceso solicitante vuelve a READY
     agregar_proceso_a_ready(contexto_global, pcb_solicitante);
 
     marcar_cpu_libre(args->socket_cliente);
 
-    // 6. AVISAR A LOS PLANIFICADORES
-    sem_post(&(contexto_global->sem_procesos_ready)); 
-    sem_post(&(contexto_global->sem_cpu_libre));      
+    sem_post(&(contexto_global->sem_procesos_ready));
+    sem_post(&(contexto_global->sem_cpu_libre));
 
-    // Limpieza
     free(path_nuevo);
 }
 
-
 void atender_exit(t_args_cliente* args) {
-    // 1. Recibimos el PCB que mandó la CPU 
     t_pcb* pcb = recibir_pcb(args->socket_cliente);
     if (pcb == NULL) return;
     log_info(args->logger, "## (%d) - Solicitó syscall: EXIT", pcb->pid);
 
-    //  DESTRUCCIÓN DEL PCB VIEJO (CASO ESPECIAL EXIT) 
-    // Como el proceso muere, lo sacamos del diccionario pero NO volvemos a meter el nuevo.
     char pid_str[15];
     sprintf(pid_str, "%d", pcb->pid);
     t_pcb* pcb_viejo = (t_pcb*) dictionary_remove(contexto_global->diccionario_pcbs, pid_str);
@@ -111,11 +92,8 @@ void atender_exit(t_args_cliente* args) {
         destruir_pcb(pcb_viejo);
     }
 
-
-    // 2. Cambio de estado oficial
     pcb->estado_actual = EXIT;
 
-    // 3. LOG OBLIGATORIO DINÁMICO
     char* str_motivo = "SUCCESS";
     if (pcb->motivo_exit == MOTIVO_SEG_FAULT) {
         str_motivo = "SEG_FAULT";
@@ -125,29 +103,22 @@ void atender_exit(t_args_cliente* args) {
 
     log_info(args->logger, "## (%d) finalizó su ejecución con motivo de %s", pcb->pid, str_motivo);
 
-    // 4. Avisar a Kernel Memory que el proceso ya no existe
     pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
     recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-    // 5. Mover el PCB (el nuevo) a la cola de EXIT global
     pthread_mutex_lock(&(contexto_global->m_cola_exit));
     queue_push(contexto_global->cola_exit, pcb);
     pthread_mutex_unlock(&(contexto_global->m_cola_exit));
-    
+
     marcar_cpu_libre(args->socket_cliente);
 
-    // 7. LIBERAR LA CPU
     sem_post(&(contexto_global->sem_cpu_libre));
 
-    // El proceso finalizó y liberó su memoria: reevaluar los procesos suspendidos
     sem_post(&(contexto_global->sem_recursos_liberados));
 }
-
-
-//  SINCRONIZACIÓN (MUTEX) 
 
 void atender_mutex_create(t_args_cliente* args) {
     char* nombre_mutex = recv_string(args->socket_cliente);
@@ -159,7 +130,7 @@ void atender_mutex_create(t_args_cliente* args) {
         free(nombre_mutex);
         return;
     }
-    
+
     reemplazar_pcb_viejo(pcb);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", pcb->pid);
@@ -175,7 +146,7 @@ void atender_mutex_create(t_args_cliente* args) {
         nuevo_mutex->pid_duenio = -1;
         nuevo_mutex->cola_bloqueados = queue_create();
         dictionary_put(contexto_global->diccionario_mutexes, nombre_mutex, nuevo_mutex);
-        
+
         log_info(args->logger, "Mutex %s registrado en el sistema.", nombre_mutex);
     }
 
@@ -185,7 +156,7 @@ void atender_mutex_create(t_args_cliente* args) {
     marcar_cpu_libre(args->socket_cliente);
 
     sem_post(&(contexto_global->sem_procesos_ready));
-    sem_post(&(contexto_global->sem_cpu_libre)); 
+    sem_post(&(contexto_global->sem_cpu_libre));
 
     free(nombre_mutex);
 }
@@ -199,8 +170,6 @@ void atender_mutex_lock(t_args_cliente* args) {
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", pcb->pid);
 
-    // Sostenemos m_mutexes sobre TODA la sección crítica (no lo soltamos tras el get):
-    // así el mutex y la herencia de prioridad se manipulan sin race.
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
 
@@ -233,7 +202,6 @@ void atender_mutex_lock(t_args_cliente* args) {
         t_pcb* pcb_duenio = dictionary_get(contexto_global->diccionario_pcbs, pid_duenio_str);
 
         if (pcb_duenio != NULL) {
-            // Recalculamos la prioridad heredada mirando TODOS los mutex del dueño (un solo nivel).
             uint32_t nueva = recalcular_prioridad_heredada(pcb_duenio->pid, pcb_duenio->prioridad_original);
             if (nueva != pcb_duenio->prioridad) {
                 uint32_t vieja = pcb_duenio->prioridad;
@@ -257,14 +225,12 @@ void atender_mutex_lock(t_args_cliente* args) {
 void atender_mutex_unlock(t_args_cliente* args) {
     char* nombre_mutex = recv_string(args->socket_cliente);
     int opcode_desalojo = recibir_operacion(args->socket_cliente);
-    t_pcb* pcb_llamador = recibir_pcb(args->socket_cliente); 
+    t_pcb* pcb_llamador = recibir_pcb(args->socket_cliente);
 
     reemplazar_pcb_viejo(pcb_llamador);
 
     log_info(args->logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", pcb_llamador->pid);
 
-    // Sostenemos m_mutexes sobre TODA la sección crítica (reasignación de dueño + recálculo
-    // de herencia), y lo soltamos recién antes de encolar al llamador.
     pthread_mutex_lock(&(contexto_global->m_mutexes));
     t_mutex_simulado* mutex = dictionary_get(contexto_global->diccionario_mutexes, nombre_mutex);
 
@@ -286,9 +252,6 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
         log_info(args->logger, "## (%d) Toma el Mutex %s", pcb_despierto->pid, nombre_mutex);
 
-        // El nuevo dueño puede heredar prioridad de los que sigan esperando (este u otros mutex).
-        // Recalculamos ANTES de encolar, así entra directo a la cola correcta con un solo
-        // chequeo de desalojo (igual que el llamador); no hace falta reubicar.
         uint32_t nueva_nd = recalcular_prioridad_heredada(pcb_despierto->pid, pcb_despierto->prioridad_original);
         if (nueva_nd != pcb_despierto->prioridad) {
             log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_despierto->pid, pcb_despierto->prioridad, nueva_nd);
@@ -304,8 +267,6 @@ void atender_mutex_unlock(t_args_cliente* args) {
         log_info(args->logger, "Mutex %s queda libre.", nombre_mutex);
     }
 
-    // Recalculamos la prioridad del que LIBERA con los mutex que TODAVÍA conserva (no volvemos
-    // ciego a prioridad_original: puede seguir heredando de otros mutex que aún posee).
     uint32_t nueva_ll = recalcular_prioridad_heredada(pcb_llamador->pid, pcb_llamador->prioridad_original);
     if (nueva_ll != pcb_llamador->prioridad) {
         log_info(args->logger, "## %d Cambio de prioridad: %d - %d", pcb_llamador->pid, pcb_llamador->prioridad, nueva_ll);
@@ -314,7 +275,6 @@ void atender_mutex_unlock(t_args_cliente* args) {
 
     pthread_mutex_unlock(&(contexto_global->m_mutexes));
 
-    // El llamador se encola DESPUÉS de recalcular, así entra directo a la cola correcta.
     agregar_proceso_a_ready(contexto_global, pcb_llamador);
     marcar_cpu_libre(args->socket_cliente);
 
@@ -326,20 +286,11 @@ void atender_mutex_unlock(t_args_cliente* args) {
 void destructor_segmento_completo(void* elemento) {
     t_segmento* s = (t_segmento*) elemento;
     if (s->bloques_swap != NULL) {
-        list_destroy(s->bloques_swap); // Borra la lista interna
+        list_destroy(s->bloques_swap);
     }
     free(s);
 }
 
-/*
- * Vuelve a pedirle a Kernel Memory la tabla de segmentos de un Proceso y la deja
- * actualizada en su PCB.
- * Hace falta cada vez que KM reubica los segmentos: tanto al compactar como al
- * des-suspender. KM actualiza su propia copia y responde OK, pero la base física que
- * quedó en el PCB sigue siendo la vieja; si no se refresca, la MMU traduce con una
- * base incorrecta (y si el proceso venía suspendido, con la base centinela -1).
- * Toma m_socket_km_operaciones: el que llama NO debe tenerlo tomado.
- */
 void refrescar_tabla_segmentos(t_pcb* pcb) {
     if (pcb == NULL) return;
     if (pcb->tabla_segmentos == NULL) pcb->tabla_segmentos = list_create();
@@ -365,11 +316,10 @@ void refrescar_tabla_segmentos(t_pcb* pcb) {
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 }
 
-
 void atender_mem_alloc(t_args_cliente* args) {
     uint32_t id_segmento = recv_uint32(args->socket_cliente);
-    uint32_t tamanio = recv_uint32(args->socket_cliente); 
-    recibir_operacion(args->socket_cliente); 
+    uint32_t tamanio = recv_uint32(args->socket_cliente);
+    recibir_operacion(args->socket_cliente);
     t_pcb* pcb_actual = recibir_pcb(args->socket_cliente);
 
     reemplazar_pcb_viejo(pcb_actual);
@@ -388,7 +338,7 @@ void atender_mem_alloc(t_args_cliente* args) {
     if (respuesta == REQUIERE_COMPACTACION) {
         se_compacto = true;
         log_info(logger_global, "## Inicio de compactación");
-        
+
         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
         contexto_global->planificacion_pausada = true;
 
@@ -407,11 +357,10 @@ void atender_mem_alloc(t_args_cliente* args) {
 
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, EJECUTAR_COMPACTACION);
-        recibir_operacion(contexto_global->socket_km_operaciones); 
+        recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
         log_info(logger_global, "## Fin de compactación");
 
-        // La compactación movió todos los segmentos: cada PCB necesita su tabla al día.
         t_list* todos_los_pcbs = dictionary_elements(contexto_global->diccionario_pcbs);
         for (int i = 0; i < list_size(todos_los_pcbs); i++) {
             refrescar_tabla_segmentos(list_get(todos_los_pcbs, i));
@@ -441,28 +390,24 @@ void atender_mem_alloc(t_args_cliente* args) {
         nuevo_segmento->tamanio = tamanio;
         nuevo_segmento->base_fisica = base_fisica_recibida;
         nuevo_segmento->bloques_swap = list_create();
-        
+
         list_add(pcb_actual->tabla_segmentos, nuevo_segmento);
 
         enviar_pcb(args->socket_cliente, pcb_actual, PCB_DISPATCH);
-        // Re-despacho del mismo proceso: bajo RR arranca un quantum nuevo
         lanzar_quantum_si_corresponde(args->socket_cliente, pcb_actual);
     }
     else {
-        // No hay espacio ni siquiera compactando: el proceso finaliza por Out Of Memory.
         pcb_actual->estado_actual = EXIT;
         pcb_actual->motivo_exit = MOTIVO_OUT_OF_MEMORY;
 
         log_info(args->logger, "## (%d) finalizó su ejecución con motivo de OUT_OF_MEMORY", pcb_actual->pid);
 
-        // Avisar a Kernel Memory para que libere las estructuras del proceso.
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, FINALIZAR_PROCESO);
         send(contexto_global->socket_km_operaciones, &(pcb_actual->pid), sizeof(uint32_t), 0);
         recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-        // Sacar del diccionario (el proceso muere) antes de moverlo a EXIT.
         char pid_str_oom[15];
         sprintf(pid_str_oom, "%d", pcb_actual->pid);
         dictionary_remove(contexto_global->diccionario_pcbs, pid_str_oom);
@@ -473,11 +418,9 @@ void atender_mem_alloc(t_args_cliente* args) {
         marcar_cpu_libre(args->socket_cliente);
         sem_post(&(contexto_global->sem_cpu_libre));
 
-        // El proceso finalizó por OOM y liberó su memoria: reevaluar los suspendidos
         sem_post(&(contexto_global->sem_recursos_liberados));
     }
 
-    // Si hubo compactación, la memoria se defragmentó: reevaluar los suspendidos
     if (se_compacto) sem_post(&(contexto_global->sem_recursos_liberados));
 }
 
@@ -494,25 +437,22 @@ void atender_mem_free(t_args_cliente* args) {
     enviar_codigo_operacion(contexto_global->socket_km_operaciones, ELIMINACION_SEGMENTO);
     send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
     send(contexto_global->socket_km_operaciones, &id_segmento, sizeof(int), 0);
-    recibir_operacion(contexto_global->socket_km_operaciones); 
+    recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
     log_info(args->logger, "Segmento %d liberado para PID %d", id_segmento, pcb->pid);
 
     enviar_pcb(args->socket_cliente, pcb, PCB_DISPATCH);
-    // Re-despacho del mismo proceso: bajo RR arranca un quantum nuevo
     lanzar_quantum_si_corresponde(args->socket_cliente, pcb);
 
-    // Se liberó memoria: reevaluar los procesos suspendidos
     sem_post(&(contexto_global->sem_recursos_liberados));
 }
-
 
 void atender_io_syscall(t_args_cliente* args) {
     int socket_cpu = args->socket_cliente;
 
     char* nombre_interfaz = recv_string(socket_cpu);
-    
+
     uint32_t param1 = 0, param2 = 0;
     if (strcmp(nombre_interfaz, "SLEEP") == 0) {
         param1 = recv_uint32(socket_cpu);
@@ -521,13 +461,13 @@ void atender_io_syscall(t_args_cliente* args) {
         param2 = recv_uint32(socket_cpu);
     }
     int opcode_desalojo = recibir_operacion(socket_cpu);
-    
+
     t_pcb* pcb = recibir_pcb(socket_cpu);
     log_info(args->logger, "## (%d) - Solicitó syscall: %s", pcb->pid, nombre_interfaz);
     reemplazar_pcb_viejo(pcb);
 
     log_info(logger_global, "## (%d) Pasa del estado EXEC al estado BLOCK", pcb->pid);
-    pcb->estado_actual = BLOCK; 
+    pcb->estado_actual = BLOCK;
 
     pthread_mutex_lock(&(contexto_global->m_diccionario_io));
     t_io_informacion* io = dictionary_get(contexto_global->diccionario_io, nombre_interfaz);
@@ -535,14 +475,12 @@ void atender_io_syscall(t_args_cliente* args) {
 
     if (io == NULL) {
         log_error(logger_global, "Interfaz %s no encontrada", nombre_interfaz);
-        
-        //  LIMPIEZA ADICIONAL SI FALLA LA IO 
-        // Como falló la IO, el proceso crashea, lo mandamos a exit
+
         pcb->estado_actual = EXIT;
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
         queue_push(contexto_global->cola_exit, pcb);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
-        
+
         free(nombre_interfaz);
         return;
     }
@@ -557,7 +495,6 @@ void atender_io_syscall(t_args_cliente* args) {
     sem_init(&(task->sem_fin_io), 0, 0);
     list_add(io->cola_bloqueados, task);
 
-    //  LANZAMOS EL TIMER DE SUSPENSIÓN 
     pthread_create(&(task->timer_thread), NULL, hilo_timer_suspension, (void*)task);
 
     if (list_size(io->cola_bloqueados) == 1) {
@@ -568,7 +505,6 @@ void atender_io_syscall(t_args_cliente* args) {
     sem_post(&(contexto_global->sem_cpu_libre));
     free(nombre_interfaz);
 }
-
 
 void lanzar_hilo_io(void* io_void, void* task_void) {
     t_io_informacion* io = (t_io_informacion*) io_void;
@@ -618,13 +554,12 @@ void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
         agregar_proceso_a_ready(contexto_global, pcb);
 
         sem_post(&(contexto_global->sem_procesos_ready));
-    } 
+    }
     else if (pcb->estado_actual == SUSP_BLOCK) {
         log_info(logger_global, "## (%d) finalizó IO y pasa a SUSP. READY", pcb->pid);
         log_info(logger_global, "## (%d) Pasa del estado SUSP_BLOCK al estado SUSP_READY", pcb->pid);
         pcb->estado_actual = SUSP_READY;
 
-        // Queda como candidato a des-suspender (orden de inserción = antigüedad) y despertamos el barrido
         pthread_mutex_lock(&(contexto_global->m_susp_ready));
         list_add(contexto_global->lista_susp_ready, pcb);
         pthread_mutex_unlock(&(contexto_global->m_susp_ready));
@@ -657,25 +592,21 @@ void* hilo_io_sleep(void* args) {
 void* hilo_io_stdin(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_fisica = thread_data->task->p1; 
+    uint32_t dir_fisica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
     send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
-    send(thread_data->io->socket, &tamanio, sizeof(uint32_t), 0); 
+    send(thread_data->io->socket, &tamanio, sizeof(uint32_t), 0);
 
-    int respuesta_io = recibir_operacion(thread_data->io->socket); 
-    
-    if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) { 
+    int respuesta_io = recibir_operacion(thread_data->io->socket);
+
+    if(respuesta_io == RESPUESTA_OK || respuesta_io == MENSAJE) {
         char* texto_leido = recv_string(thread_data->io->socket);
 
-        // El modulo de IO devuelve solo lo que se tipeo, que puede ser menos que los
-        // 'tamanio' bytes que pidio el proceso (recv_string reserva justo lo que llego).
-        // Copiamos a un buffer del tamaño pedido y completamos con ceros: escribir
-        // 'tamanio' bytes tomandolos del buffer chico seria leer fuera de sus limites.
         char* datos = calloc(1, tamanio);
         if (texto_leido != NULL) {
-            size_t recibidos = strlen(texto_leido) + 1; // el IO siempre manda el '\0'
+            size_t recibidos = strlen(texto_leido) + 1;
             if (recibidos > tamanio) recibidos = tamanio;
             memcpy(datos, texto_leido, recibidos);
         }
@@ -688,7 +619,7 @@ void* hilo_io_stdin(void* args) {
 
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, datos, tamanio);
-        int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones); 
+        int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
         if (respuesta_km == RESPUESTA_OK) {
@@ -699,10 +630,10 @@ void* hilo_io_stdin(void* args) {
             pthread_mutex_lock(&(contexto_global->m_cola_exit));
             queue_push(contexto_global->cola_exit, pcb);
             pthread_mutex_unlock(&(contexto_global->m_cola_exit));
-            
+
             finalizar_y_replanificar_io(thread_data->io, pcb);
         }
-        
+
         list_destroy_and_destroy_elements(accesos, free);
         free(datos);
         free(texto_leido);
@@ -720,7 +651,7 @@ void* hilo_io_stdin(void* args) {
 void* hilo_io_stdout(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_fisica = thread_data->task->p1; 
+    uint32_t dir_fisica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
     t_list* accesos = list_create();
@@ -732,7 +663,7 @@ void* hilo_io_stdout(void* args) {
     pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
-    
+
     if (respuesta_km == RESPUESTA_OK) {
         void* datos_leidos = recv_memory_buffer(contexto_global->socket_km_operaciones, tamanio);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
@@ -744,8 +675,8 @@ void* hilo_io_stdout(void* args) {
         enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
         send(thread_data->io->socket, &(pcb->pid), sizeof(uint32_t), 0);
         send_message(thread_data->io->socket, texto_a_imprimir);
-        
-        recibir_operacion(thread_data->io->socket); 
+
+        recibir_operacion(thread_data->io->socket);
 
         finalizar_y_replanificar_io(thread_data->io, pcb);
         free(datos_leidos);
@@ -754,7 +685,7 @@ void* hilo_io_stdout(void* args) {
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
         log_error(logger_global, "Error: Kernel Memory rechazó la lectura de STDOUT para PID %d", pcb->pid);
         pcb->estado_actual = EXIT;
-        
+
         pthread_mutex_lock(&(contexto_global->m_cola_exit));
         queue_push(contexto_global->cola_exit, pcb);
         pthread_mutex_unlock(&(contexto_global->m_cola_exit));
@@ -796,7 +727,7 @@ void* hilo_timer_suspension(void* arg) {
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
         enviar_codigo_operacion(contexto_global->socket_km_operaciones, SUSPENDER_PROCESO);
         send(contexto_global->socket_km_operaciones, &(pcb->pid), sizeof(uint32_t), 0);
-        recibir_operacion(contexto_global->socket_km_operaciones); 
+        recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
     }
     return NULL;

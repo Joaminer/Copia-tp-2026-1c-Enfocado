@@ -1,9 +1,4 @@
 #!/bin/bash
-# aplica los parametros de una prueba y arranca lo que corre esta pc. no toca las ip (eso lo hizo ips.sh).
-# uso: correr.sh <PRUEBA> <rol> [args]
-#   rol: todo [N] | kernels | cpu-mem [N] | km | ks | swap | io | sticks | cpu <id>
-#   agregar 'manual' al final (todo/kernels/io) = IO sin STDIN automatico, se tipea con stdin.sh
-# ej: correr.sh BASE todo   /   correr.sh PMP kernels manual   /   correr.sh BASE cpu 1
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,7 +22,6 @@ PDIR="$DEPLOY/pruebas/$PRUEBA"
 
 bash "$DEPLOY/config_maquina.sh" --prueba="$PRUEBA"
 
-# script de la prueba (por si el rol lo necesita y no lo pasaron)
 PRC=""
 eval "$(sed 's/\r$//' "$PDIR/prueba.env" | grep -E '^PRC=')"
 DEFSCRIPT="${PRC%% *}"

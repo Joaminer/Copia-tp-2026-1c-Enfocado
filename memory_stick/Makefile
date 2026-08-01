@@ -1,17 +1,10 @@
-# Nombre del ejecutable final
 TARGET = bin/memory_stick
 
-# Compilador y banderas
 CC = gcc
-# -I../utils/src le dice al compilador dónde buscar estructura.h, sockets.h, etc.
 CFLAGS = -Wall -Wextra -g -I../utils/src
 
-# Linkeo de bibliotecas (orden importante)
-# -L../utils le dice dónde buscar el archivo libutils.a
-# -lutils linkea biblioteca, -lcommons la de la cátedra, -lpthread para los hilos
 LDFLAGS = -L../utils -lutils -lcommons -lpthread
 
-# Archivos fuente (por ahora solo  main.c)
 SRCS = src/main.c
 OBJS = $(SRCS:.c=.o)
 
