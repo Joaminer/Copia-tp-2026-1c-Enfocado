@@ -720,18 +720,15 @@ void* hilo_io_stdin(void* args) {
 void* hilo_io_stdout(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_logica = thread_data->task->p1;
-    t_list* accesos = translate_logical_to_list(pcb, dir_logica, tamanio);
-    
-    // Validación de Segmentation Fault
-    if (accesos == NULL) {
-        // translate_logical_to_list ya pasó el proceso a EXIT y avisó a la Memoria
-        finalizar_y_replanificar_io(thread_data->io, pcb);
-        sem_destroy(&(thread_data->task->sem_fin_io));
-        free(thread_data->task);
-        free(thread_data);
-        return NULL;
-    }
+    uint32_t dir_fisica = thread_data->task->p1; 
+    uint32_t tamanio = thread_data->task->p2;
+
+    t_list* accesos = list_create();
+    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
+    acceso->direccion_fisica = dir_fisica;
+    acceso->tamanio = tamanio;
+    list_add(accesos, acceso);
+
     pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
     send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
