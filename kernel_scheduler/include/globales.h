@@ -74,6 +74,10 @@ typedef struct
     bool planificacion_pausada;
     pthread_mutex_t m_pausa_planificacion;
     sem_t sem_compactacion;
+
+    int procesos_en_io;
+    bool compactacion_pendiente;
+    pthread_mutex_t mx_barrera_io;
 } t_informacion_planificador;
 
 typedef struct
