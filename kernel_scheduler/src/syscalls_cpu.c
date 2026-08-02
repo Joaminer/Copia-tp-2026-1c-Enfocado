@@ -384,7 +384,7 @@ void atender_mem_alloc(t_args_cliente* args) {
     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-bool se_compacto = false;
+    bool se_compacto = false;
     if (respuesta == REQUIERE_COMPACTACION) {
         se_compacto = true;
         log_info(logger_global, "## Inicio de compactación");
@@ -442,7 +442,7 @@ bool se_compacto = false;
         respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-           contexto_global->planificacion_pausada = false;
+        contexto_global->planificacion_pausada = false;
         pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
 
         // --- NUEVO: LIBERAR LA COMPUERTA PARA NUEVAS IO ---
@@ -450,8 +450,7 @@ bool se_compacto = false;
         contexto_global->compactacion_pendiente = false;
         pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
         // -------------------------------------------------
-    }
-    }
+    } // ¡Acá estaba la llave duplicada que rompía todo!
 
     if (respuesta == RESPUESTA_OK) {
         uint32_t base_fisica_recibida;
