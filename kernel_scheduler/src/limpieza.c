@@ -100,6 +100,8 @@ void terminar_programa(int señal) {
         pthread_mutex_destroy(&(contexto_global->m_diccionario_io));
         pthread_mutex_destroy(&(contexto_global->m_susp_ready));
         pthread_mutex_destroy(&(contexto_global->m_pausa_planificacion));
+        // NUEVO: DESTRUIR BARRERA
+        pthread_mutex_destroy(&(contexto_global->mx_barrera_io));
         
         sem_destroy(&(contexto_global->sem_procesos_ready));
         sem_destroy(&(contexto_global->sem_cpu_libre));
