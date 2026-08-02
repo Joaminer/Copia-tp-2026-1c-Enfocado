@@ -164,6 +164,10 @@ t_informacion_planificador *cargar_informacion_planificador(t_kernel_info_inicia
     pthread_mutex_init(&(info->m_pausa_planificacion), NULL);
     sem_init(&(info->sem_compactacion), 0, 0); // Arranca en 0
 
+    // NUEVO: INICIALIZAR BARRERA
+    info->procesos_en_io = 0;
+    info->compactacion_pendiente = false;
+    pthread_mutex_init(&(info->mx_barrera_io), NULL);
     // Semáforo para el Mediano Plazo (barrido de des-suspensión)
     sem_init(&(info->sem_recursos_liberados), 0, 0);
 
