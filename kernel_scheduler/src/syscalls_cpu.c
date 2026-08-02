@@ -384,13 +384,29 @@ void atender_mem_alloc(t_args_cliente* args) {
     op_code respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
     pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-    bool se_compacto = false;
+bool se_compacto = false;
     if (respuesta == REQUIERE_COMPACTACION) {
         se_compacto = true;
         log_info(logger_global, "## Inicio de compactación");
         
         pthread_mutex_lock(&(contexto_global->m_pausa_planificacion));
         contexto_global->planificacion_pausada = true;
+
+        // --- NUEVO: ESPERAR A QUE TERMINEN LAS IO EN CURSO ---
+        pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+        contexto_global->compactacion_pendiente = true; // Nadie más entra a IO
+        pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+
+        while (1) {
+            pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+            if (contexto_global->procesos_en_io == 0) {
+                pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+                break;
+            }
+            pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+            usleep(20000); // Polling 20ms
+        }
+        // -----------------------------------------------------
 
         pthread_mutex_lock(&(contexto_global->m_cpus));
         int cpus_a_esperar = 0;
@@ -426,8 +442,15 @@ void atender_mem_alloc(t_args_cliente* args) {
         respuesta = recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
-        contexto_global->planificacion_pausada = false;
+           contexto_global->planificacion_pausada = false;
         pthread_mutex_unlock(&(contexto_global->m_pausa_planificacion));
+
+        // --- NUEVO: LIBERAR LA COMPUERTA PARA NUEVAS IO ---
+        pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+        contexto_global->compactacion_pendiente = false;
+        pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+        // -------------------------------------------------
+    }
     }
 
     if (respuesta == RESPUESTA_OK) {
@@ -546,8 +569,18 @@ void atender_io_syscall(t_args_cliente* args) {
         free(nombre_interfaz);
         return;
     }
-
     log_info(logger_global, "## (%d) - Bloqueado por interfaz: %s", pcb->pid, nombre_interfaz);
+
+    // --- NUEVO: ENTRADA A LA COMPUERTA ---
+    pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+    while (contexto_global->compactacion_pendiente) {
+        pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+        usleep(20000); // Duerme 20ms si hay compactación esperando
+        pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+    }
+    contexto_global->procesos_en_io++;
+    pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+    // -------------------------------------
 
     pthread_mutex_lock(&(io->m_cola));
     t_io_generico_args* task = malloc(sizeof(t_io_generico_args));
@@ -596,6 +629,12 @@ void lanzar_hilo_io(void* io_void, void* task_void) {
 void finalizar_y_replanificar_io(void* io_void, void* pcb_void) {
     t_io_informacion* io = (t_io_informacion*) io_void;
     t_pcb* pcb = (t_pcb*) pcb_void;
+
+    // --- NUEVO: SALIDA DE LA COMPUERTA ---
+    pthread_mutex_lock(&(contexto_global->mx_barrera_io));
+    contexto_global->procesos_en_io--;
+    pthread_mutex_unlock(&(contexto_global->mx_barrera_io));
+    // -------------------------------------
 
     pthread_mutex_lock(&(io->m_cola));
     t_io_generico_args* task_finalizado = list_remove(io->cola_bloqueados, 0);
