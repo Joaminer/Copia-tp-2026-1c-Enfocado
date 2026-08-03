@@ -187,6 +187,12 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
 
+    if (ctx == NULL) {
+        log_error(logger, "## PID: %d - Contexto inexistente. No se puede des-suspender.", pid);
+        enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+        return;
+    }
+
     log_info(logger, "## PID: %d - Iniciando Des-suspensión", pid);
 
     for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
@@ -202,6 +208,11 @@ void procesar_des_suspension(int socket_cliente, t_log* logger) {
         t_segmento* seg = list_get(ctx->tabla_segmentos, i);
 
         int indice_hoyo = buscar_indice_bloque_libre(seg->tamanio);
+        if (indice_hoyo == -1) {
+            log_info(logger, "## PID: %d - No hay espacio contiguo para des-suspender. Requiere compactación.", pid);
+            enviar_codigo_operacion(socket_cliente, REQUIERE_COMPACTACION);
+            return;
+        }
         t_bloque* bloque_elegido = list_get(mapa_memoria, indice_hoyo);
 
         if (bloque_elegido->tamanio > seg->tamanio) {
@@ -710,6 +721,7 @@ void liberar_espacio_fisico_memoria(uint32_t pid, int id_seg, t_log* logger) {
 }
 
 int buscar_bloque_libre_swap() {
+    if (bitmap_swap == NULL) return -1;
     for(int i = 0; i < bitarray_get_max_bit(bitmap_swap); i++) {
         if(!bitarray_test_bit(bitmap_swap, i)) {
             return i;
@@ -725,7 +737,16 @@ void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
     char pid_key[20]; sprintf(pid_key, "%d", pid);
     t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
 
-    if (ctx == NULL) return;
+    if (ctx == NULL) {
+        enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+        return;
+    }
+
+    if (bitmap_swap == NULL || socket_swap == -1) {
+        log_error(logger, "## PID: %d - SWAP no disponible. No se puede suspender.", pid);
+        enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+        return;
+    }
 
     log_info(logger, "Iniciando suspensión del PID: %d", pid);
 
@@ -740,6 +761,9 @@ void procesar_suspension_proceso(int socket_cliente, t_log* logger) {
             int bloque_libre = buscar_bloque_libre_swap();
             if (bloque_libre == -1) {
                 log_error(logger, "SWAP LLENO. No se puede suspender.");
+                free(datos_segmento);
+                enviar_codigo_operacion(socket_cliente, RESPUESTA_ERROR);
+                return;
             }
 
             bitarray_set_bit(bitmap_swap, bloque_libre);
