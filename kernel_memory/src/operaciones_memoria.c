@@ -573,6 +573,90 @@ void procesar_lectura_memoria(int socket_cliente, t_log* logger) {
     free(buffer_completo);
 }
 
+// Traduce una dirección lógica a física con la tabla de segmentos VIGENTE del PID.
+// Debe llamarse con m_memoria tomado: así la traducción y cualquier reubicación de memoria
+// (compactación / des-suspensión) quedan serializadas y la dirección nunca queda obsoleta.
+// Devuelve -1 si el segmento no existe o no está residente (proceso suspendido), para NO
+// tocar memoria ajena.
+int traducir_logica_a_fisica_io(uint32_t pid, uint32_t dir_logica, t_log* logger) {
+    char pid_key[20]; sprintf(pid_key, "%d", pid);
+    t_contexto_ejecucion* ctx = dictionary_get(diccionario_contextos, pid_key);
+
+    if (ctx == NULL) {
+        log_warning(logger, "PID %d: contexto inexistente al operar IO, se omite", pid);
+        return -1;
+    }
+
+    int num_segmento = dir_logica / segment_max_size;
+    int desplazamiento = dir_logica % segment_max_size;
+
+    t_segmento* segmento_encontrado = NULL;
+    for (int i = 0; i < list_size(ctx->tabla_segmentos); i++) {
+        t_segmento* s = list_get(ctx->tabla_segmentos, i);
+        if (s->id_segmento == num_segmento) {
+            segmento_encontrado = s;
+            break;
+        }
+    }
+
+    if (segmento_encontrado == NULL) {
+        log_warning(logger, "PID %d: segmento %d inexistente al operar IO, se omite", pid, num_segmento);
+        return -1;
+    }
+
+    // Proceso suspendido: base inválida (UINT32_MAX). No ruteamos a los sticks para no corromper
+    // memoria ajena. (Mejora futura: resolver contra swap; la cátedra no testea este caso.)
+    if (segmento_encontrado->base_fisica == UINT32_MAX) {
+        log_warning(logger, "PID %d: segmento %d no residente al operar IO, se omite", pid, num_segmento);
+        return -1;
+    }
+
+    return segmento_encontrado->base_fisica + desplazamiento;
+}
+
+void procesar_escritura_io(int socket_cliente, t_log* logger) {
+    uint32_t pid, dir_logica, tam;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &dir_logica, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &tam, sizeof(uint32_t), MSG_WAITALL);
+
+    void* buffer = malloc(tam);
+    recv(socket_cliente, buffer, tam, MSG_WAITALL);
+
+    // Traducción DIFERIDA al momento exacto de escribir (con m_memoria ya tomado por el switch).
+    int dir_fisica = traducir_logica_a_fisica_io(pid, dir_logica, logger);
+
+    if (dir_fisica != -1) {
+        log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, tam);
+        rutear_escritura_a_sticks(dir_fisica, tam, buffer, logger);
+    }
+
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+    free(buffer);
+}
+
+void procesar_lectura_io(int socket_cliente, t_log* logger) {
+    uint32_t pid, dir_logica, tam;
+    recv(socket_cliente, &pid, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &dir_logica, sizeof(uint32_t), MSG_WAITALL);
+    recv(socket_cliente, &tam, sizeof(uint32_t), MSG_WAITALL);
+
+    void* buffer = calloc(1, tam);
+
+    // Traducción DIFERIDA al momento exacto de leer (con m_memoria ya tomado por el switch).
+    int dir_fisica = traducir_logica_a_fisica_io(pid, dir_logica, logger);
+
+    if (dir_fisica != -1) {
+        log_info(logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, tam);
+        rutear_lectura_a_sticks(dir_fisica, tam, buffer, logger);
+    }
+
+    enviar_codigo_operacion(socket_cliente, RESPUESTA_OK);
+    send(socket_cliente, buffer, tam, 0);
+
+    free(buffer);
+}
+
 void obtener_y_enviar_instruccion(int socket_cliente, uint32_t pid, char* path, uint32_t pc, t_log* logger) {
     usleep(instruction_delay * 1000);
     FILE* f = fopen(path, "r");

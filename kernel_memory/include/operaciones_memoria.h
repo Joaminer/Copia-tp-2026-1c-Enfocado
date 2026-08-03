@@ -19,6 +19,9 @@ void procesar_eliminacion_segmento(int socket_cliente, t_log* logger);
 void procesar_pedido_marco(int socket_cliente, t_log* logger);
 void procesar_lectura_memoria(int socket_cliente, t_log* logger);
 void procesar_escritura_memoria(int socket_cliente, t_log* logger);
+void procesar_lectura_io(int socket_cliente, t_log* logger);
+void procesar_escritura_io(int socket_cliente, t_log* logger);
+int traducir_logica_a_fisica_io(uint32_t pid, uint32_t dir_logica, t_log* logger);
 void rutear_escritura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_origen, t_log* logger);
 
 void rutear_lectura_a_sticks(uint32_t dir_fisica_global, uint32_t tamanio_total, void* buffer_destino, t_log* logger);

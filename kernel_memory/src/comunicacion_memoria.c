@@ -123,16 +123,24 @@ void* manejar_cliente_memoria(void* arg) {
                 break;
 
             case LECTURA_MEMORIA:
-            case LECTURA_IO:
                 pthread_mutex_lock(&m_memoria);
                 procesar_lectura_memoria(socket_cliente, logger);
                 pthread_mutex_unlock(&m_memoria);
                 break;
+            case LECTURA_IO:
+                pthread_mutex_lock(&m_memoria);
+                procesar_lectura_io(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
+                break;
 
             case ESCRITURA_MEMORIA:
-            case ESCRITURA_IO:
                 pthread_mutex_lock(&m_memoria);
                 procesar_escritura_memoria(socket_cliente, logger);
+                pthread_mutex_unlock(&m_memoria);
+                break;
+            case ESCRITURA_IO:
+                pthread_mutex_lock(&m_memoria);
+                procesar_escritura_io(socket_cliente, logger);
                 pthread_mutex_unlock(&m_memoria);
                 break;
 

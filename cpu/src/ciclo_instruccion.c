@@ -109,6 +109,7 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
 
             log_info(logger, "## PID: %u - Ejecutando: %s - Logica: %u Tam: %u", pcb_actual->pid, opcode, dir_logica, tamanio);
 
+            // Traducimos sólo para validar el SEG_FAULT en el momento del EXEC.
             int dir_fisica = mmu_traducir(pcb_actual, dir_logica, tamanio, variable_global_tam_max_segmento);
 
             if (dir_fisica == -1) {
@@ -125,7 +126,9 @@ void iniciar_ciclo_instruccion(t_pcb* pcb_actual, int conexion_dispatch, int con
                 send(conexion_dispatch, &len_opcode, sizeof(uint32_t), 0);
                 send(conexion_dispatch, opcode, len_opcode, 0);
 
-                send(conexion_dispatch, &dir_fisica, sizeof(uint32_t), 0);
+                // Mandamos la dirección LÓGICA (no la física ya traducida): la IO se resuelve tarde
+                // y la memoria puede reubicarse en el medio. Kernel Memory traduce al momento de operar.
+                send(conexion_dispatch, &dir_logica, sizeof(uint32_t), 0);
                 send(conexion_dispatch, &tamanio, sizeof(uint32_t), 0);
                 pcb_actual->program_counter++;
             }

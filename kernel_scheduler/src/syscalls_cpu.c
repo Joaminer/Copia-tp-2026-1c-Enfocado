@@ -592,7 +592,7 @@ void* hilo_io_sleep(void* args) {
 void* hilo_io_stdin(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_fisica = thread_data->task->p1;
+    uint32_t dir_logica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
     enviar_codigo_operacion(thread_data->io->socket, IO_SYSCALL);
@@ -611,14 +611,9 @@ void* hilo_io_stdin(void* args) {
             memcpy(datos, texto_leido, recibidos);
         }
 
-        t_list* accesos = list_create();
-        t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
-        acceso->direccion_fisica = dir_fisica;
-        acceso->tamanio = tamanio;
-        list_add(accesos, acceso);
-
+        // Mandamos la dirección LÓGICA a Kernel Memory; él la traduce a física al momento de escribir.
         pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-        send_memory_write_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, datos, tamanio);
+        enviar_pedido_escritura_io(contexto_global->socket_km_operaciones, pcb->pid, dir_logica, tamanio, datos);
         int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
         pthread_mutex_unlock(&(contexto_global->m_socket_km_operaciones));
 
@@ -634,7 +629,6 @@ void* hilo_io_stdin(void* args) {
             finalizar_y_replanificar_io(thread_data->io, pcb);
         }
 
-        list_destroy_and_destroy_elements(accesos, free);
         free(datos);
         free(texto_leido);
     } else {
@@ -651,17 +645,12 @@ void* hilo_io_stdin(void* args) {
 void* hilo_io_stdout(void* args) {
     t_io_thread_args* thread_data = (t_io_thread_args*) args;
     t_pcb* pcb = thread_data->task->pcb;
-    uint32_t dir_fisica = thread_data->task->p1;
+    uint32_t dir_logica = thread_data->task->p1;
     uint32_t tamanio = thread_data->task->p2;
 
-    t_list* accesos = list_create();
-    t_acceso_memoria* acceso = malloc(sizeof(t_acceso_memoria));
-    acceso->direccion_fisica = dir_fisica;
-    acceso->tamanio = tamanio;
-    list_add(accesos, acceso);
-
+    // Mandamos la dirección LÓGICA a Kernel Memory; él la traduce a física al momento de leer.
     pthread_mutex_lock(&(contexto_global->m_socket_km_operaciones));
-    send_memory_read_request(contexto_global->socket_km_operaciones, pcb->pid, accesos, tamanio);
+    enviar_pedido_lectura_io(contexto_global->socket_km_operaciones, pcb->pid, dir_logica, tamanio);
     int respuesta_km = recibir_operacion(contexto_global->socket_km_operaciones);
 
     if (respuesta_km == RESPUESTA_OK) {
@@ -693,7 +682,6 @@ void* hilo_io_stdout(void* args) {
         finalizar_y_replanificar_io(thread_data->io, pcb);
     }
 
-    list_destroy_and_destroy_elements(accesos, free);
     sem_destroy(&(thread_data->task->sem_fin_io));
     free(thread_data->task);
     free(thread_data);
